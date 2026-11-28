@@ -23,6 +23,8 @@ const newParentId = ref<Id | null>(null)
 const editing = ref<{ id: Id, name: string, parentId: Id | null } | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
+// Which form was submitted with a blank name.
+const nameMissing = ref<'new' | 'edit' | null>(null)
 
 const label = (category: CategoryView): string => category.path.join(' / ')
 
@@ -52,7 +54,8 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
 }
 
 const create = async () => {
-  if (newName.value.trim() === '') return
+  nameMissing.value = newName.value.trim() === '' ? 'new' : null
+  if (nameMissing.value) return
   if (await run(() => categoryService.create({ name: newName.value, parentId: newParentId.value }))) {
     newName.value = ''
   }
@@ -60,12 +63,15 @@ const create = async () => {
 
 const startEditing = (category: CategoryView) => {
   error.value = null
+  nameMissing.value = null
   editing.value = { id: category.id, name: category.name, parentId: category.parentId }
 }
 
 const save = async () => {
   const draft = editing.value
   if (!draft) return
+  nameMissing.value = draft.name.trim() === '' ? 'edit' : null
+  if (nameMissing.value) return
   if (await run(() => categoryService.update(draft.id, { name: draft.name, parentId: draft.parentId }))) {
     editing.value = null
   }
@@ -82,6 +88,7 @@ const restore = (category: CategoryView) => run(() => categoryService.restore(ca
 const inputClass = `
   max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2
   focus:border-blue-500 focus:outline-none
+  aria-invalid:border-red-500
 `
 </script>
 
@@ -93,12 +100,14 @@ const inputClass = `
 
     <form
       class="flex flex-wrap gap-2 rounded-xl bg-white p-4 ring-1 ring-gray-200"
+      novalidate
       @submit.prevent="create"
     >
       <input
         v-model="newName"
         :placeholder="t('categories.name')"
         :aria-label="t('categories.name')"
+        :aria-invalid="nameMissing === 'new'"
         class="min-w-48 flex-1"
         :class="inputClass"
       >
@@ -129,6 +138,13 @@ const inputClass = `
       >
         {{ t('categories.add') }}
       </button>
+      <p
+        v-if="nameMissing === 'new'"
+        class="w-full text-sm text-red-600"
+        role="alert"
+      >
+        {{ t('categories.nameMissing') }}
+      </p>
     </form>
 
     <p
@@ -157,11 +173,13 @@ const inputClass = `
         <form
           v-if="editing?.id === category.id"
           class="flex flex-wrap gap-2"
+          novalidate
           @submit.prevent="save"
         >
           <input
             v-model="editing.name"
             :aria-label="t('categories.name')"
+            :aria-invalid="nameMissing === 'edit'"
             class="min-w-48 flex-1"
             :class="inputClass"
           >
@@ -201,6 +219,13 @@ const inputClass = `
           >
             {{ t('categories.cancel') }}
           </button>
+          <p
+            v-if="nameMissing === 'edit'"
+            class="w-full text-sm text-red-600"
+            role="alert"
+          >
+            {{ t('categories.nameMissing') }}
+          </p>
         </form>
         <div
           v-else
