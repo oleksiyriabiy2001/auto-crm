@@ -64,6 +64,11 @@ export class SyncService {
     const bootstrap = await this.loadBootstrap(session.userId)
     const deviceId = await this.deps.device.getDeviceId()
 
+    // TODO(phase 2, step 5.3): pull sends the audit log to admins only, under
+    // the shared cursor. When the role differs from the one this database was
+    // synced with, drop the local audit log and pull it again from the start:
+    // a promoted admin's cursor is already past the older entries, and a
+    // demoted user must lose the ones they had.
     const db = this.deps.openDatabase(bootstrap.tenant.id)
     const context: ShopContext = {
       tenantId: bootstrap.tenant.id,
