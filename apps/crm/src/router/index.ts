@@ -6,6 +6,7 @@ import { attentionRoutes } from '@/features/attention/attention.routes'
 import { authRoutes } from '@/features/auth/auth.routes'
 import { categoriesRoutes } from '@/features/categories/categories.routes'
 import { productsRoutes } from '@/features/products/products.routes'
+import { i18n } from '@/i18n'
 import AppLayout from '@/shared/components/AppLayout.vue'
 import { useSessionStore } from '@/shared/stores/session.store'
 
@@ -17,6 +18,8 @@ declare module 'vue-router' {
     guestOnly?: boolean
     // Only for roles with this capability; others are sent to the products.
     capability?: Capability
+    // The page's name for the browser tab and screen readers.
+    title?: () => string
   }
 }
 
@@ -55,6 +58,12 @@ router.beforeEach((to) => {
     return { name: 'products' }
   }
   return true
+})
+
+// "Товари · Auto CRM"; a page without a title gets the app name.
+router.afterEach((to) => {
+  const app = i18n.global.t('app.title')
+  document.title = to.meta.title ? `${to.meta.title()} · ${app}` : app
 })
 
 export default router

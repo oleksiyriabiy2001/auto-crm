@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id, ProductUnit } from '@auto-crm/core'
 import { ProductUnitSchema } from '@auto-crm/core'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -42,6 +42,7 @@ const loadError = ref<string | null>(null)
 const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
 const submitting = ref(false)
+const formEl = useTemplateRef<HTMLFormElement>('form')
 
 // The form is filled once, not live, so a sync never overwrites what the
 // user is typing.
@@ -85,7 +86,12 @@ const submit = async () => {
     locationNote: locationNote.value,
   })
   invalid.value = form.success ? {} : invalidFields(form.error)
-  if (!form.success) return
+  if (!form.success) {
+    // The field's label holds the error, so a screen reader reads both.
+    await nextTick()
+    formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    return
+  }
 
   submitting.value = true
   try {
@@ -152,6 +158,7 @@ const inputClass = `
 
     <form
       v-else
+      ref="form"
       class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-gray-200"
       novalidate
       @submit.prevent="submit"

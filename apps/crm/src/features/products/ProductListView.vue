@@ -75,24 +75,23 @@ const restore = async (product: ProductView) => {
       <div
         v-if="canRestore"
         class="flex rounded-lg border border-gray-300 bg-white p-0.5 text-sm"
-        role="tablist"
+        role="group"
+        :aria-label="t('products.list.show')"
       >
         <button
           type="button"
-          role="tab"
           class="rounded-md px-3 py-1"
           :class="!store.showDeleted ? 'bg-gray-900 text-white' : 'text-gray-700'"
-          :aria-selected="!store.showDeleted"
+          :aria-pressed="!store.showDeleted"
           @click="store.showDeleted = false"
         >
           {{ t('products.list.active') }}
         </button>
         <button
           type="button"
-          role="tab"
           class="rounded-md px-3 py-1"
           :class="store.showDeleted ? 'bg-gray-900 text-white' : 'text-gray-700'"
-          :aria-selected="store.showDeleted"
+          :aria-pressed="store.showDeleted"
           @click="store.showDeleted = true"
         >
           {{ t('products.list.deleted') }}

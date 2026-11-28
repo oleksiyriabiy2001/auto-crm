@@ -109,7 +109,7 @@ const signOut = async () => {
       </div>
     </div>
 
-    <main class="mx-auto max-w-6xl p-4">
+    <main class="mx-auto max-w-6xl p-4 outline-none">
       <RouterView />
     </main>
   </div>

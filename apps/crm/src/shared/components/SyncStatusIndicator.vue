@@ -24,13 +24,22 @@ const phase = computed(() => {
       return { label: t('sync.status.idle'), dot: 'bg-green-500' }
   }
 })
+
+// What screen readers announce: not every routine sync, only a stop, an
+// error, going offline and changes the server refused.
+const announcement = computed(() => {
+  const parts = sync.status.phase === 'idle' || sync.status.phase === 'syncing' ? [] : [phase.value.label]
+  if (sync.status.rejectedCount > 0) parts.push(t('sync.status.rejected', { count: sync.status.rejectedCount }))
+  return parts.join('. ')
+})
 </script>
 
 <template>
-  <div
-    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600"
-    role="status"
-  >
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
+    <span
+      class="sr-only"
+      role="status"
+    >{{ announcement }}</span>
     <span class="flex items-center gap-1.5">
       <span
         class="size-2 rounded-full"

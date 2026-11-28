@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MovementType } from '@auto-crm/core'
 import { movementCapability, MovementTypeSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { unitLabel } from '../products.labels'
@@ -28,6 +28,7 @@ const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
 const saved = ref<string | null>(null)
 const submitting = ref(false)
+const formEl = useTemplateRef<HTMLFormElement>('form')
 
 // Stock after this movement, while the quantity typed is valid. A missing
 // adjustment note does not change the stock, so the preview fills one in.
@@ -42,7 +43,12 @@ const submit = async () => {
   saved.value = null
   const form = MovementFormSchema.safeParse({ type: type.value, quantity: quantity.value, note: note.value })
   invalid.value = form.success ? {} : invalidFields(form.error)
-  if (!form.success) return
+  if (!form.success) {
+    // The field's label holds the error, so a screen reader reads both.
+    await nextTick()
+    formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    return
+  }
 
   submitting.value = true
   try {
@@ -66,6 +72,7 @@ const inputClass = `
 
 <template>
   <form
+    ref="form"
     class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200"
     novalidate
     @submit.prevent="submit"
