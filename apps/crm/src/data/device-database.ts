@@ -1,15 +1,17 @@
-import type { BootstrapResponse, DeviceRepository, Id } from '@auto-crm/core'
+import type { AuthSession, BootstrapResponse, DeviceRepository, Id, UtcTimestamp } from '@auto-crm/core'
 import type { DexieOptions, EntityTable } from 'dexie'
 import { Dexie } from 'dexie'
 
-interface DeviceRow {
-  key: 'deviceId'
-  value: Id
-}
+type DeviceRow
+  = | { key: 'deviceId', value: Id }
+    | { key: 'lastSession', value: AuthSession }
 
+// `onlineAt` is missing on rows saved before the offline window existed; such a
+// user signs in online once more before working offline.
 interface BootstrapRow {
   userId: Id
   bootstrap: BootstrapResponse
+  onlineAt?: UtcTimestamp
 }
 
 // What the device keeps outside any one shop's database: its own id, and who
@@ -35,18 +37,35 @@ export class DexieDeviceRepository implements DeviceRepository {
   getDeviceId(): Promise<Id> {
     return this.db.transaction('rw', this.db.device, async () => {
       const existing = await this.db.device.get('deviceId')
-      if (existing) return existing.value
+      if (existing?.key === 'deviceId') return existing.value
       const value = crypto.randomUUID()
       await this.db.device.add({ key: 'deviceId', value })
       return value
     })
   }
 
-  async saveBootstrap(userId: Id, bootstrap: BootstrapResponse): Promise<void> {
-    await this.db.bootstraps.put({ userId, bootstrap })
+  async saveBootstrap(userId: Id, bootstrap: BootstrapResponse, onlineAt: UtcTimestamp): Promise<void> {
+    await this.db.bootstraps.put({ userId, bootstrap, onlineAt })
   }
 
   async getBootstrap(userId: Id): Promise<BootstrapResponse | undefined> {
     return (await this.db.bootstraps.get(userId))?.bootstrap
+  }
+
+  async getLastOnlineAt(userId: Id): Promise<UtcTimestamp | undefined> {
+    return (await this.db.bootstraps.get(userId))?.onlineAt
+  }
+
+  async saveLastSession(session: AuthSession): Promise<void> {
+    await this.db.device.put({ key: 'lastSession', value: session })
+  }
+
+  async getLastSession(): Promise<AuthSession | undefined> {
+    const row = await this.db.device.get('lastSession')
+    return row?.key === 'lastSession' ? row.value : undefined
+  }
+
+  async clearLastSession(): Promise<void> {
+    await this.db.device.delete('lastSession')
   }
 }

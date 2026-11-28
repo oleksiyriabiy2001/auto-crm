@@ -22,7 +22,11 @@ let gateway: FakeGateway
 let online: boolean
 let service: SyncService
 
+const NOW = '2026-11-22T10:00:00.000Z'
+let now: Date
+
 const createService = () => new SyncService({
+  now: () => now,
   gateway,
   device,
   openDatabase: (tenantId) => new LocalDatabase(tenantId, { indexedDB, IDBKeyRange }),
@@ -48,6 +52,7 @@ beforeEach(() => {
   device = new DexieDeviceRepository(deviceDb)
   gateway = new FakeGateway()
   online = true
+  now = new Date(NOW)
   service = createService()
 })
 
@@ -79,7 +84,7 @@ describe('SyncService', () => {
   })
 
   it('starts offline from the saved bootstrap', async () => {
-    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse)
+    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse, NOW)
     online = false
     const bootstrap = vi.spyOn(gateway, 'bootstrap')
 
@@ -88,7 +93,7 @@ describe('SyncService', () => {
   })
 
   it('falls back to the saved bootstrap when the server cannot be reached', async () => {
-    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse)
+    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse, NOW)
     vi.spyOn(gateway, 'bootstrap').mockRejectedValue(new GatewayError('network'))
 
     expect((await service.start(session)).tenant.id).toBe(FAKE_TENANT)
@@ -121,8 +126,39 @@ describe('SyncService', () => {
     expect(service.getContext()).toBeNull()
   })
 
+  it('remembers the session and when the server was last reached', async () => {
+    await service.start(session)
+    expect(await device.getLastSession()).toStrictEqual(session)
+    expect(await device.getLastOnlineAt(FAKE_USER)).toBe(NOW)
+  })
+
+  it('offers the last session for an offline start within the offline window only', async () => {
+    expect(await service.offlineSession()).toBeNull()
+    await service.start(session)
+    service.stop()
+
+    now = new Date('2026-12-06T10:00:00.000Z')
+    expect(await service.offlineSession()).toStrictEqual(session)
+    now = new Date('2026-12-06T10:00:00.001Z')
+    expect(await service.offlineSession()).toBeNull()
+  })
+
+  it('does not move the offline window when starting offline', async () => {
+    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse, NOW)
+    online = false
+    now = new Date('2026-11-30T10:00:00.000Z')
+    await service.start(session)
+    expect(await device.getLastOnlineAt(FAKE_USER)).toBe(NOW)
+  })
+
+  it('forgets the session on sign-out', async () => {
+    await service.start(session)
+    await service.forgetSession()
+    expect(await service.offlineSession()).toBeNull()
+  })
+
   it('does not fall back when the server denies access', async () => {
-    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse)
+    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse, NOW)
     vi.spyOn(gateway, 'bootstrap').mockRejectedValue(new GatewayError('accessDenied'))
 
     await expect(service.start(session)).rejects.toMatchObject({ code: 'accessDenied' })
@@ -130,6 +166,21 @@ describe('SyncService', () => {
 })
 
 describe('DexieDeviceRepository', () => {
+  it('remembers when each user last reached the server, with their bootstrap', async () => {
+    expect(await device.getLastOnlineAt(FAKE_USER)).toBeUndefined()
+    await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse, '2026-11-22T10:00:00.000Z')
+    expect(await device.getLastOnlineAt(FAKE_USER)).toBe('2026-11-22T10:00:00.000Z')
+    expect(await device.getBootstrap(FAKE_USER)).toStrictEqual(gateway.bootstrapResponse)
+  })
+
+  it('keeps the last session until it is cleared', async () => {
+    expect(await device.getLastSession()).toBeUndefined()
+    await device.saveLastSession(session)
+    expect(await device.getLastSession()).toStrictEqual(session)
+    await device.clearLastSession()
+    expect(await device.getLastSession()).toBeUndefined()
+  })
+
   it('keeps one device id across restarts', async () => {
     const id = await device.getDeviceId()
     const reopened = new DeviceDatabase({ indexedDB, IDBKeyRange })

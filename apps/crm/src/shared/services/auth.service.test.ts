@@ -14,12 +14,14 @@ const session: AuthSession = { userId: FAKE_USER, email: 'staff@example.com', ex
 let gateway: FakeGateway
 let calls: string[]
 let start: (session: AuthSession) => Promise<unknown>
+let offline: AuthSession | null
 let service: AuthService
 
 beforeEach(() => {
   gateway = new FakeGateway()
   calls = []
   start = () => Promise.resolve(gateway.bootstrapResponse)
+  offline = null
   gateway.auth = {
     ...gateway.auth,
     signIn: () => Promise.resolve(session),
@@ -38,6 +40,11 @@ beforeEach(() => {
     stop: () => {
       calls.push('stop')
     },
+    offlineSession: () => Promise.resolve(offline),
+    forgetSession: () => {
+      calls.push('forget')
+      return Promise.resolve()
+    },
   })
 })
 
@@ -53,6 +60,24 @@ describe('AuthService', () => {
     expect(await service.restore()).toBeNull()
   })
 
+  it('opens the device\'s last session when the backend cannot be reached', async () => {
+    gateway.auth.getSession = () => Promise.reject(new GatewayError('network'))
+    offline = session
+    expect(await service.restore()).toStrictEqual({ session, shop: gateway.bootstrapResponse })
+  })
+
+  it('goes to sign-in when offline with no session it may use', async () => {
+    gateway.auth.getSession = () => Promise.reject(new GatewayError('network'))
+    expect(await service.restore()).toBeNull()
+    expect(calls).toStrictEqual([])
+  })
+
+  it('passes on other failures to read the session', async () => {
+    gateway.auth.getSession = () => Promise.reject(new GatewayError('unknown'))
+    offline = session
+    await expect(service.restore()).rejects.toMatchObject({ code: 'unknown' })
+  })
+
   it('signs out again when the shop cannot open, and passes the reason on', async () => {
     start = () => Promise.reject(new GatewayError('accessDenied'))
     await expect(service.signIn('staff@example.com', 'password123')).rejects.toMatchObject({ code: 'accessDenied' })
@@ -66,8 +91,8 @@ describe('AuthService', () => {
     await expect(service.signIn('staff@example.com', 'password123')).rejects.toMatchObject({ code: 'network' })
   })
 
-  it('stops syncing before signing out', async () => {
+  it('stops syncing and forgets the session before signing out', async () => {
     await service.signOut()
-    expect(calls).toStrictEqual(['stop', 'signOut'])
+    expect(calls).toStrictEqual(['stop', 'forget', 'signOut'])
   })
 })

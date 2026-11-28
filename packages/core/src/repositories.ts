@@ -1,4 +1,5 @@
 import type { AuditLogEntry, Category, Product, ProductBarcode, StockMovement } from './entities'
+import type { AuthSession } from './gateway'
 import type { Operation } from './operations'
 import type { Id, UtcTimestamp } from './primitives'
 import type { BootstrapResponse, Cursor, RejectReason } from './sync'
@@ -99,7 +100,15 @@ export interface SyncStateRepository {
 export interface DeviceRepository {
   // Generated on first use, then the same forever. Sent on every operation.
   getDeviceId: () => Promise<Id>
-  // The last bootstrap per user, so an offline start knows the shop and role.
-  saveBootstrap: (userId: Id, bootstrap: BootstrapResponse) => Promise<void>
+  // The last bootstrap per user, so an offline start knows the shop and role,
+  // with when it came from the server, for the offline window.
+  saveBootstrap: (userId: Id, bootstrap: BootstrapResponse, onlineAt: UtcTimestamp) => Promise<void>
   getBootstrap: (userId: Id) => Promise<BootstrapResponse | undefined>
+  getLastOnlineAt: (userId: Id) => Promise<UtcTimestamp | undefined>
+  // The session of the user who last opened a shop here, so an offline start
+  // can open it again when the backend cannot confirm the session. Cleared on
+  // sign-out.
+  saveLastSession: (session: AuthSession) => Promise<void>
+  getLastSession: () => Promise<AuthSession | undefined>
+  clearLastSession: () => Promise<void>
 }

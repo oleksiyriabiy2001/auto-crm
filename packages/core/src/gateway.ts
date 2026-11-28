@@ -14,6 +14,13 @@ export interface AuthSession {
   expiresAt: UtcTimestamp
 }
 
+// SPEC "Sessions while offline": how long a device keeps working on its cached
+// session without reaching the server. After that the user signs in online.
+export const OFFLINE_WINDOW_DAYS = 14
+
+export const isWithinOfflineWindow = (lastOnlineAt: UtcTimestamp, now: Date): boolean =>
+  now.getTime() - new Date(lastOnlineAt).getTime() <= OFFLINE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+
 // Why a gateway call failed, independent of the backend. Adapters translate
 // their own errors into these so screens can show the right message.
 export type GatewayErrorCode

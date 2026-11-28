@@ -14,12 +14,13 @@ export const useSessionStore = defineStore('session', () => {
   const role = computed(() => shop.value?.membership.role ?? null)
   const isSignedIn = computed(() => signedIn.value !== null)
 
-  // Loads the cached session on start-up, before the first navigation.
+  // Loads the cached session on start-up, before the first navigation. An
+  // offline start is handled by the service; what still fails here (the shop
+  // cannot open, access denied) leaves the user at sign-in.
   const restore = async (): Promise<void> => {
     try {
       signedIn.value = await authService.restore()
     } catch {
-      // TODO(phase 2): an offline start must keep the cached session.
       signedIn.value = null
     }
   }

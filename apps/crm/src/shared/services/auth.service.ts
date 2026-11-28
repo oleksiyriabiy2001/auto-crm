@@ -1,4 +1,5 @@
 import type { AuthSession, BootstrapResponse, RemoteGateway } from '@auto-crm/core'
+import { GatewayError } from '@auto-crm/core'
 
 import { gateway } from '@/gateway'
 import type { SyncService } from '@/sync/sync.service'
@@ -16,22 +17,32 @@ export interface SignedIn {
 export class AuthService {
   constructor(
     private readonly gateway: RemoteGateway,
-    private readonly sync: Pick<SyncService, 'start' | 'stop'>,
+    private readonly sync: Pick<SyncService, 'start' | 'stop' | 'offlineSession' | 'forgetSession'>,
   ) {}
 
   async signIn(email: string, password: string): Promise<SignedIn> {
     return this.openShop(await this.gateway.auth.signIn(email, password))
   }
 
-  // The stored session with its shop open, or null when signed out.
+  // The stored session with its shop open, or null when signed out. When the
+  // backend cannot confirm the session (offline, or its auth server down), the
+  // device's last session opens instead while the offline window allows it;
+  // the backend keeps its own copy and refreshes it once reachable.
   async restore(): Promise<SignedIn | null> {
-    const session = await this.gateway.auth.getSession()
+    let session: AuthSession | null
+    try {
+      session = await this.gateway.auth.getSession()
+    } catch (error) {
+      if (!(error instanceof GatewayError && error.code === 'network')) throw error
+      session = await this.sync.offlineSession()
+    }
     return session ? this.openShop(session) : null
   }
 
-  // TODO(phase 2): warn when the outbox still has unsynced changes.
+  // TODO(phase 2, step 6.2): warn when the outbox still has unsynced changes.
   async signOut(): Promise<void> {
     this.sync.stop()
+    await this.sync.forgetSession()
     await this.gateway.auth.signOut()
   }
 

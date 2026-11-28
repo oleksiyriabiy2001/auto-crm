@@ -1,5 +1,5 @@
 import type { AuthSession, BootstrapResponse, DeviceRepository, Id, RemoteGateway, Role, TransactionRunner } from '@auto-crm/core'
-import { can, GatewayError } from '@auto-crm/core'
+import { can, GatewayError, isWithinOfflineWindow } from '@auto-crm/core'
 
 import { DeviceDatabase, DexieDeviceRepository } from '@/data/device-database'
 import { LocalDatabase } from '@/data/local-database'
@@ -19,6 +19,7 @@ import type { SyncEngineOptions, SyncRepositories, SyncStatus } from './sync-eng
 import { SyncEngine } from './sync-engine'
 
 export interface SyncServiceDeps {
+  now?: () => Date
   gateway: RemoteGateway
   device: DeviceRepository
   openDatabase: (tenantId: Id) => LocalDatabase
@@ -64,6 +65,7 @@ export class SyncService {
     this.stop()
     const bootstrap = await this.loadBootstrap(session.userId)
     const deviceId = await this.deps.device.getDeviceId()
+    await this.deps.device.saveLastSession(session)
 
     const db = this.deps.openDatabase(bootstrap.tenant.id)
     const context: ShopContext = {
@@ -123,6 +125,23 @@ export class SyncService {
     this.active = null
   }
 
+  // The session of the user who last opened a shop on this device, for an
+  // offline start when the backend cannot confirm the session. Only within
+  // the offline window since that user's last online start (SPEC "Sessions
+  // while offline"); after it they sign in online.
+  async offlineSession(): Promise<AuthSession | null> {
+    const { device } = this.deps
+    const session = await device.getLastSession()
+    if (!session) return null
+    const onlineAt = await device.getLastOnlineAt(session.userId)
+    return onlineAt !== undefined && isWithinOfflineWindow(onlineAt, this.now()) ? session : null
+  }
+
+  // On sign-out: an offline start must not open this user's shop again.
+  async forgetSession(): Promise<void> {
+    await this.deps.device.clearLastSession()
+  }
+
   // The signed-in user's shop, or null while no one is signed in.
   getContext(): ShopContext | null {
     return this.active?.context ?? null
@@ -146,7 +165,7 @@ export class SyncService {
     if (this.deps.isOnline()) {
       try {
         const bootstrap = await this.deps.gateway.bootstrap()
-        await device.saveBootstrap(userId, bootstrap)
+        await device.saveBootstrap(userId, bootstrap, this.now().toISOString())
         return bootstrap
       } catch (error) {
         // `navigator.onLine` can say online when the server is unreachable.
@@ -156,6 +175,10 @@ export class SyncService {
     const saved = await device.getBootstrap(userId)
     if (!saved) throw new GatewayError('network')
     return saved
+  }
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date()
   }
 
   private update(status: SyncStatus): void {

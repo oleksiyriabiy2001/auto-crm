@@ -44,24 +44,31 @@ const toGatewayError = (error: unknown): GatewayError => {
 //   fetch error and resolves with status 0.
 // - 401: no valid user token. An expired or invalid JWT (PGRST30x), or no
 //   token at all, which runs the call as `anon`, which has no grant (42501).
+//   That also happens while a stored session cannot be refreshed (offline, or
+//   the auth server answers 5xx): supabase-js keeps the session but sends the
+//   call with the publishable key. getSession() then fails with a retryable
+//   error, so the engine retries instead of asking the user to sign in.
 // - 403 with 42501: signed in, but the SQL function refused: no active
 //   membership or a suspended shop.
-const toRpcErrorCode = (status: number, code: string | undefined): GatewayErrorCode => {
+export const rpcErrorCode = async (
+  getSession: () => Promise<{ error: Error | null }>,
+  status: number,
+  code: string | undefined,
+): Promise<GatewayErrorCode> => {
   if (status === 0) return 'network'
-  // TODO(phase 2, step 6): when the token refresh fails on a server error,
-  // supabase-js sends the call with the publishable key, so a user whose
-  // session is still stored gets 401 and the engine asks them to sign in
-  // again. Check auth.getSession() before treating 401 as an expired session.
-  if (status === 401) return 'sessionExpired'
+  if (status === 401) {
+    const { error } = await getSession()
+    return isAuthRetryableFetchError(error) ? 'network' : 'sessionExpired'
+  }
   if (status === 403 && code === '42501') return 'accessDenied'
   return 'unknown'
 }
 
-// The three SQL functions return the contract's JSON as is; parsing here makes
-// sure the app only ever sees data that matches the zod schemas in core.
+// The SQL functions return the contract's JSON as is; parsing here makes sure
+// the app only ever sees data that matches the zod schemas in core.
 const callRpc = async (client: SupabaseClient, name: string, args?: Record<string, unknown>): Promise<unknown> => {
   const { data, error, status } = await client.rpc(name, args)
-  if (error) throw new GatewayError(toRpcErrorCode(status, error.code), { cause: error })
+  if (error) throw new GatewayError(await rpcErrorCode(() => client.auth.getSession(), status, error.code), { cause: error })
   return data
 }
 

@@ -15,6 +15,16 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'adapter-supabase',
+          root: 'packages/adapter-supabase',
+          include: ['src/**/*.test.ts'],
+          // Run against local Supabase by `pnpm test:contract`.
+          exclude: ['src/**/*.contract.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
         resolve: {
           alias: { '@': fileURLToPath(new URL('apps/crm/src', import.meta.url)) },
         },
