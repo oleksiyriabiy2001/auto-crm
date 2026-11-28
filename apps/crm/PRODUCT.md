@@ -39,6 +39,7 @@ Target shops track stock in Excel or on paper today. The product replaces that w
 
 - The name is **Auto CRM** (final).
 - Logo, colors, typography and voice are undecided. Do not invent them.
+- The installable app's icons (`public/pwa-*.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`: "AC" on gray) and its gray `theme_color` are placeholders, to be replaced with the real logo and colors.
 
 ## Evidence on Hand
 

@@ -24,9 +24,15 @@ let service: SyncService
 
 const NOW = '2026-11-22T10:00:00.000Z'
 let now: Date
+let persistence: () => Promise<boolean>
+let persistenceRequests: number
 
 const createService = () => new SyncService({
   now: () => now,
+  requestPersistence: () => {
+    persistenceRequests += 1
+    return persistence()
+  },
   gateway,
   device,
   openDatabase: (tenantId) => new LocalDatabase(tenantId, { indexedDB, IDBKeyRange }),
@@ -53,6 +59,8 @@ beforeEach(() => {
   gateway = new FakeGateway()
   online = true
   now = new Date(NOW)
+  persistence = () => Promise.resolve(true)
+  persistenceRequests = 0
   service = createService()
 })
 
@@ -149,6 +157,16 @@ describe('SyncService', () => {
     now = new Date('2026-11-30T10:00:00.000Z')
     await service.start(session)
     expect(await device.getLastOnlineAt(FAKE_USER)).toBe(NOW)
+  })
+
+  it('asks the browser to keep the shop\'s data once the shop opens', async () => {
+    await service.start(session)
+    expect(persistenceRequests).toBe(1)
+  })
+
+  it('opens the shop even when the browser refuses or fails to keep the data', async () => {
+    persistence = () => Promise.reject(new Error('not supported'))
+    await expect(service.start(session)).resolves.toMatchObject({ tenant: { id: FAKE_TENANT } })
   })
 
   it('forgets the session on sign-out', async () => {

@@ -15,7 +15,7 @@ pnpm workspace:
 - `packages/contract-tests`: the shared suite every adapter must pass.
 - `supabase/`: local Supabase project (SQL migrations, pgTAP tests, seed).
 
-Playwright and vite-plugin-pwa are planned but not installed. When you add tooling, update the relevant CLAUDE.md.
+`vite-plugin-pwa` precaches the app shell; the service worker exists only in builds (`pnpm build`, then `pnpm --filter @auto-crm/crm preview`), not under `pnpm dev`. Playwright is planned but not installed. When you add tooling, update the relevant CLAUDE.md.
 
 ## Commands
 

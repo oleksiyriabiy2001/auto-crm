@@ -20,6 +20,8 @@ import { SyncEngine } from './sync-engine'
 
 export interface SyncServiceDeps {
   now?: () => Date
+  // Asks the browser not to evict the local databases (SPEC "Storage risks").
+  requestPersistence: () => Promise<boolean>
   gateway: RemoteGateway
   device: DeviceRepository
   openDatabase: (tenantId: Id) => LocalDatabase
@@ -109,6 +111,9 @@ export class SyncService {
         },
       ),
     }
+    // Best effort: browsers may refuse, and the unsynced count stays visible
+    // either way.
+    this.deps.requestPersistence().catch(() => false)
     // The first sync can take a while on a big shop; screens read local data
     // meanwhile.
     void engine.start()
@@ -188,6 +193,7 @@ export class SyncService {
 }
 
 export const syncService = new SyncService({
+  requestPersistence: () => ('storage' in navigator ? navigator.storage.persist() : Promise.resolve(false)),
   gateway,
   device: new DexieDeviceRepository(new DeviceDatabase()),
   openDatabase: (tenantId) => new LocalDatabase(tenantId),
