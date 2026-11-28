@@ -54,6 +54,14 @@ describe('ProductFormSchema', () => {
     expect(parse({ minStock: '0,1255' }).success).toBe(false)
   })
 
+  // Beyond these the service or the server would refuse the product, so the
+  // field says so instead of a generic error.
+  it('refuses a price or minimum stock too large to store', () => {
+    const result = parse({ salePrice: '99999999999999999', minStock: '1000000000' })
+    expect(result.error && invalidFields(result.error)).toStrictEqual({ salePrice: true, minStock: true })
+    expect(parse({ minStock: '999999999,999' }).success).toBe(true)
+  })
+
   it('needs a name', () => {
     const result = parse({ name: '   ' })
     expect(result.error && invalidFields(result.error)).toStrictEqual({ name: true })
@@ -90,6 +98,11 @@ describe('MovementFormSchema', () => {
 
   it.each(['', '0', '-1', 'abc', '1,2345'])('refuses the sale quantity "%s"', (quantity) => {
     expect(invalid({ quantity })).toStrictEqual({ quantity: true })
+  })
+
+  it('refuses a quantity too large to store', () => {
+    expect(invalid({ quantity: '1000000000' })).toStrictEqual({ quantity: true })
+    expect(invalid({ type: 'adjustment', quantity: '-1000000000', note: 'Брак' })).toStrictEqual({ quantity: true })
   })
 
   it('needs a note for an adjustment only', () => {

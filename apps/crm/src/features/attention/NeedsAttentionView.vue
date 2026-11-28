@@ -79,10 +79,13 @@ const movement = (item: AttentionItem): string | null => {
       >
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span class="font-medium">{{ operationLabel(item.operation.type) }}</span>
-          <span v-if="item.name">{{ item.name }}</span>
+          <span
+            v-if="item.name"
+            class="min-w-0 wrap-anywhere"
+          >{{ item.name }}</span>
           <span
             v-if="item.barcode"
-            class="font-mono text-sm"
+            class="min-w-0 font-mono text-sm wrap-anywhere"
           >{{ item.barcode }}</span>
           <span
             v-if="movement(item)"

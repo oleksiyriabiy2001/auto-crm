@@ -33,6 +33,7 @@ const options = computed(() => (categories.data.value ?? []).map((category) => (
 const rows = computed(() => filterProducts(source.value.data.value ?? [], store.filter, categories.data.value ?? []))
 const loadError = computed(() => (source.value.error.value ? serviceErrorMessage(source.value.error.value) : null))
 const actionError = ref<string | null>(null)
+const busy = ref(false)
 
 const columns: { key: ProductSortKey, label: () => string, numeric: boolean }[] = [
   { key: 'name', label: () => t('products.list.columns.name'), numeric: false },
@@ -54,10 +55,13 @@ const quantityClass = (product: ProductView): string => {
 
 const restore = async (product: ProductView) => {
   actionError.value = null
+  busy.value = true
   try {
     await productService.restore(product.id)
   } catch (error) {
     actionError.value = serviceErrorMessage(error)
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -119,11 +123,11 @@ const restore = async (product: ProductView) => {
           "
         >
       </label>
-      <label>
+      <label class="max-w-full min-w-0">
         <span class="sr-only">{{ t('products.list.category') }}</span>
         <select
           v-model="store.filter.categoryId"
-          class="rounded-lg border border-gray-300 bg-white px-3 py-2"
+          class="max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
         >
           <option :value="null">
             {{ t('products.list.allCategories') }}
@@ -208,7 +212,7 @@ const restore = async (product: ProductView) => {
                 <RouterLink
                   :to="{ name: 'product', params: { id: product.id } }"
                   class="
-                    font-medium text-blue-700
+                    font-medium wrap-anywhere text-blue-700
                     hover:underline
                   "
                 >
@@ -217,7 +221,7 @@ const restore = async (product: ProductView) => {
                 <PendingBadge v-if="product.pending" />
               </span>
             </td>
-            <td class="px-4 py-2 text-gray-600">
+            <td class="px-4 py-2 wrap-anywhere text-gray-600">
               {{ product.sku ?? '—' }}
             </td>
             <td
@@ -239,6 +243,7 @@ const restore = async (product: ProductView) => {
                   text-blue-600
                   hover:underline
                 "
+                :disabled="busy"
                 @click="restore(product)"
               >
                 {{ t('products.list.restore') }}
@@ -261,7 +266,7 @@ const restore = async (product: ProductView) => {
           class="rounded-xl bg-white p-3 ring-1 ring-gray-200"
         >
           <div class="flex items-start justify-between gap-3">
-            <span class="flex flex-wrap items-center gap-2 font-medium">
+            <span class="flex min-w-0 flex-wrap items-center gap-2 font-medium wrap-anywhere">
               <RouterLink
                 :to="{ name: 'product', params: { id: product.id } }"
                 class="
@@ -281,8 +286,8 @@ const restore = async (product: ProductView) => {
             </span>
           </div>
           <div class="mt-1 flex justify-between gap-3 text-sm text-gray-600">
-            <span>{{ product.sku ?? '' }}</span>
-            <span>{{ product.salePriceMinor === null ? '' : formatMoney(product.salePriceMinor, product.currency) }}</span>
+            <span class="min-w-0 wrap-anywhere">{{ product.sku ?? '' }}</span>
+            <span class="whitespace-nowrap">{{ product.salePriceMinor === null ? '' : formatMoney(product.salePriceMinor, product.currency) }}</span>
           </div>
           <button
             v-if="showingDeleted"
@@ -291,6 +296,7 @@ const restore = async (product: ProductView) => {
               mt-2 text-sm text-blue-600
               hover:underline
             "
+            :disabled="busy"
             @click="restore(product)"
           >
             {{ t('products.list.restore') }}

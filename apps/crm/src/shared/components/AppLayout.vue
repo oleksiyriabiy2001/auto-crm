@@ -28,8 +28,8 @@ const signOut = async () => {
   <div class="min-h-dvh bg-gray-50">
     <header class="border-b border-gray-200 bg-white">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-        <span class="font-semibold">{{ session.shop?.tenant.name ?? t('app.title') }}</span>
-        <nav class="flex gap-4 text-sm">
+        <span class="min-w-0 font-semibold wrap-anywhere">{{ session.shop?.tenant.name ?? t('app.title') }}</span>
+        <nav class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <RouterLink
             :to="{ name: 'products' }"
             class="
@@ -68,7 +68,7 @@ const signOut = async () => {
         </nav>
         <SyncStatusIndicator class="ml-auto" />
         <div class="flex items-center gap-3 text-sm">
-          <span class="text-gray-600">{{ session.shop?.profile.displayName }}</span>
+          <span class="min-w-0 wrap-anywhere text-gray-600">{{ session.shop?.profile.displayName }}</span>
           <button
             type="button"
             class="

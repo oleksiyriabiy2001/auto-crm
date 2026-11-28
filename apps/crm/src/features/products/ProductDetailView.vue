@@ -109,7 +109,7 @@ const quantityClass = computed(() => {
 
     <template v-if="product && detail.data.value">
       <div class="flex flex-wrap items-center gap-3">
-        <h1 class="text-2xl font-semibold">
+        <h1 class="min-w-0 text-2xl font-semibold wrap-anywhere">
           {{ product.name }}
         </h1>
         <PendingBadge v-if="product.pending" />
@@ -199,7 +199,8 @@ const quantityClass = computed(() => {
 
         <dl
           class="
-            grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-white p-4 text-sm ring-1 ring-gray-200
+            grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-white p-4 text-sm wrap-anywhere ring-1
+            ring-gray-200
             md:col-span-2
           "
         >
@@ -258,7 +259,7 @@ const quantityClass = computed(() => {
             :key="barcode.id"
             class="flex items-center gap-3 py-1.5"
           >
-            <span class="font-mono">{{ barcode.barcode }}</span>
+            <span class="min-w-0 font-mono wrap-anywhere">{{ barcode.barcode }}</span>
             <PendingBadge v-if="barcode.pending" />
             <button
               v-if="can('editProduct')"
@@ -371,7 +372,7 @@ const quantityClass = computed(() => {
                 >
                   {{ movement.unitCostMinor === null ? '—' : formatMoney(movement.unitCostMinor, movement.currency) }}
                 </td>
-                <td class="py-1.5 text-gray-600">
+                <td class="min-w-40 py-1.5 wrap-anywhere text-gray-600">
                   {{ movement.note ?? '' }}
                 </td>
               </tr>

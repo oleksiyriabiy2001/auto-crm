@@ -26,6 +26,9 @@ const busy = ref(false)
 
 const label = (category: CategoryView): string => category.path.join(' / ')
 
+// Indent by depth, capped so a deep tree still fits a phone screen.
+const indent = (category: CategoryView): string => `${Math.min(category.path.length - 1, 4) * 1.5}rem`
+
 // Parents a category may move under: not itself and not one of its own
 // subcategories.
 const parentOptions = computed(() => {
@@ -77,7 +80,7 @@ const remove = async (category: CategoryView) => {
 const restore = (category: CategoryView) => run(() => categoryService.restore(category.id))
 
 const inputClass = `
-  rounded-lg border border-gray-300 bg-white px-3 py-2
+  max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2
   focus:border-blue-500 focus:outline-none
 `
 </script>
@@ -202,9 +205,9 @@ const inputClass = `
         <div
           v-else
           class="flex flex-wrap items-center gap-3"
-          :style="{ paddingLeft: `${(category.path.length - 1) * 1.5}rem` }"
+          :style="{ paddingLeft: indent(category) }"
         >
-          <span>{{ category.name }}</span>
+          <span class="min-w-0 wrap-anywhere">{{ category.name }}</span>
           <PendingBadge v-if="category.pending" />
           <span class="ml-auto flex gap-3 text-sm">
             <button
@@ -243,7 +246,7 @@ const inputClass = `
           :key="category.id"
           class="flex flex-wrap items-center gap-3 px-4 py-2 text-gray-600"
         >
-          <span>{{ label(category) }}</span>
+          <span class="min-w-0 wrap-anywhere">{{ label(category) }}</span>
           <PendingBadge v-if="category.pending" />
           <button
             type="button"

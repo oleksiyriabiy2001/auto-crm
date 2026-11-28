@@ -38,6 +38,7 @@ const barcodes = ref<string[]>([''])
 
 const loading = ref(false)
 const notFound = ref(false)
+const loadError = ref<string | null>(null)
 const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
 const submitting = ref(false)
@@ -64,7 +65,7 @@ onMounted(async () => {
     minStock.value = toQuantityText(product.minStock)
     locationNote.value = product.locationNote ?? ''
   } catch (e) {
-    error.value = serviceErrorMessage(e)
+    loadError.value = serviceErrorMessage(e)
   } finally {
     loading.value = false
   }
@@ -134,6 +135,13 @@ const inputClass = `
       role="alert"
     >
       {{ t('errors.service.notFound') }}
+    </p>
+    <p
+      v-else-if="loadError"
+      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+      role="alert"
+    >
+      {{ loadError }}
     </p>
     <p
       v-else-if="loading"

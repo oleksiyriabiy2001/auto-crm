@@ -1,4 +1,4 @@
-import { IdSchema, MovementTypeSchema, ProductUnitSchema, toQuantityDelta, validateMovement } from '@auto-crm/core'
+import { IdSchema, MoneyMinorSchema, MovementTypeSchema, ProductUnitSchema, QuantitySchema, toQuantityDelta, validateMovement } from '@auto-crm/core'
 import { z } from 'zod'
 
 // zod schemas for the product forms: they turn what the user typed into the
@@ -10,15 +10,16 @@ const numberText = (maxDecimals: number) =>
   z.string().transform((text) => text.replace(/\s/g, '').replace(',', '.'))
     .refine((text) => text === '' || new RegExp(`^\\d+(\\.\\d{1,${maxDecimals}})?$`).test(text))
 
-// Hryvnias as typed, e.g. "250,50", to kopiykas. Blank is no price.
+// Hryvnias as typed, e.g. "250,50", to kopiykas. Blank is no price. Too large
+// an amount fails here, like it would in the service.
 const MoneyText = numberText(2).transform((text) => {
   if (text === '') return null
   const [whole = '0', fraction = ''] = text.split('.')
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
-})
+}).pipe(MoneyMinorSchema.nullable())
 
-// A quantity with up to three decimals. Blank is none.
-const QuantityText = numberText(3).transform((text) => (text === '' ? null : Number(text)))
+// A quantity with up to three decimals that fits the database. Blank is none.
+const QuantityText = numberText(3).transform((text) => (text === '' ? null : Number(text))).pipe(QuantitySchema.nullable())
 
 // Trimmed text; blank is none.
 const OptionalText = z.string().trim().transform((text) => (text === '' ? null : text))
@@ -50,7 +51,8 @@ export const MovementFormSchema = z.object({
   type: MovementTypeSchema,
   quantity: z.string().transform((text) => text.replace(/\s/g, '').replace(',', '.'))
     .refine((text) => /^[+-]?\d+(\.\d{1,3})?$/.test(text))
-    .transform(Number),
+    .transform(Number)
+    .pipe(QuantitySchema),
   note: OptionalText,
 }).superRefine(({ type, quantity, note }, ctx) => {
   switch (validateMovement({ type, quantityDelta: toQuantityDelta(type, quantity), note })) {
