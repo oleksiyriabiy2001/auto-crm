@@ -15,7 +15,7 @@ pnpm workspace:
 - `packages/contract-tests`: the shared suite every adapter must pass.
 - `supabase/`: local Supabase project (SQL migrations, pgTAP tests, seed).
 
-`vite-plugin-pwa` precaches the app shell; the service worker exists only in builds (`pnpm build`, then `pnpm --filter @auto-crm/crm preview`), not under `pnpm dev`. Playwright is planned but not installed. When you add tooling, update the relevant CLAUDE.md.
+`vite-plugin-pwa` precaches the app shell; the service worker exists only in builds (`pnpm build`, then `pnpm --filter @auto-crm/crm preview`), not under `pnpm dev`. When you add tooling, update the relevant CLAUDE.md.
 
 ## Commands
 
@@ -26,8 +26,9 @@ Run from the repo root:
 - `pnpm test`, or `pnpm test --project core -t "name"` for one project or test
 - `supabase start` / `supabase stop` / `supabase db reset` / `supabase test db`: see `supabase/CLAUDE.md`
 - `pnpm test:contract`: contract suite against local Supabase (needs `supabase start`; not part of `pnpm test`)
+- `pnpm test:e2e`: Playwright tests in `apps/crm/e2e` against a production build on local Supabase (needs `supabase start`; first run `pnpm --filter @auto-crm/crm exec playwright install chromium`). They include the phase 2 offline gate.
 
-Git hooks (`.githooks.gitconfig`): pre-commit lints staged files, pre-push runs type-check and tests. CI (`.github/workflows/ci.yml`) runs lint, type-check, test and build, plus a job with local Supabase for pgTAP and contract tests. Actions are pinned to commit SHAs; keep them pinned.
+Git hooks (`.githooks.gitconfig`): pre-commit lints staged files, pre-push runs type-check and tests. CI (`.github/workflows/ci.yml`) runs lint, type-check, test and build, plus a job with local Supabase for pgTAP, contract and end-to-end tests. Actions are pinned to commit SHAs; keep them pinned.
 
 ## Dependencies
 

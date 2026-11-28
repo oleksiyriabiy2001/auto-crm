@@ -71,6 +71,18 @@ describe('OutboxService', () => {
     expect(shop.syncRequests()).toBe(1)
   })
 
+  it('counts changes not on the server yet, from the outbox at the moment it is asked', async () => {
+    expect(await service.countUnsynced()).toBe(0)
+    await new ProductService(shop.access).delete(FILTER)
+    await reject('product.restore', { id: FILTER }, 'forbidden', 2)
+    expect(await service.countUnsynced()).toBe(2)
+
+    // A change the server accepted is synced, even before the pull brings it back.
+    const [pending] = await shop.outbox()
+    if (pending) await shop.context.repositories.outbox.markAccepted([pending.id])
+    expect(await service.countUnsynced()).toBe(1)
+  })
+
   it('discards a change for good, so it no longer shows', async () => {
     const id = await reject('product.update', { id: FILTER, changes: { name: 'Нове' } }, 'notFound', 2)
     const products = new ProductService(shop.access)

@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRouter } from 'vue-router'
 import AppButton from '@/shared/components/AppButton.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { outboxService } from '@/shared/services/outbox.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useSyncStore } from '@/shared/stores/sync.store'
 
@@ -20,7 +21,7 @@ const can = useCan()
 // account signs in again (SPEC "Sessions while offline"), so signing out
 // asks first.
 const signOut = async () => {
-  const unsynced = sync.status.pendingCount + sync.status.rejectedCount
+  const unsynced = await outboxService.countUnsynced().catch(() => 0)
   if (unsynced > 0 && !window.confirm(t('layout.signOutUnsynced', { count: unsynced }))) return
   try {
     await session.signOut()

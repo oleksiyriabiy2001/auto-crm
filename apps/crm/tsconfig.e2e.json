@@ -1,0 +1,10 @@
+// Playwright tests run in Node, but the callbacks they pass to the page
+// (waitForFunction, evaluate) run in the browser, so both type sets apply.
+{
+  "extends": "./tsconfig.node.json",
+  "include": ["e2e/**/*"],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo"
+  }
+}

@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@intlify/unplugin-vue-i18n": "^11.2.8",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/node24": "^24.0.5",
     "@types/node": "^24.13.4",

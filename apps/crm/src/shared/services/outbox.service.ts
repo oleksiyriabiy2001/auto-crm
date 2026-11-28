@@ -50,6 +50,16 @@ const describe = (operation: Operation, catalog: OverlaidCatalog): Pick<Attentio
 export class OutboxService {
   constructor(private readonly shop: ShopAccess) {}
 
+  // The user's changes not on the server yet: waiting to be sent or refused.
+  // Read from the outbox when asked, not from the sync status, which only
+  // catches up after the next sync cycle.
+  async countUnsynced(): Promise<number> {
+    const context = this.shop.context()
+    const { outbox } = context.repositories
+    const [pending, rejected] = await Promise.all([outbox.listPending(context.userId), outbox.listRejected(context.userId)])
+    return pending.length + rejected.length
+  }
+
   // Oldest first, in the order they were made.
   async listRejected(): Promise<AttentionItem[]> {
     const context = this.shop.context()
