@@ -1,4 +1,6 @@
 import type {
+  AuditLogEntry,
+  AuditLogRepository,
   Category,
   CategoryRepository,
   Cursor,
@@ -186,6 +188,18 @@ export class DexieOutboxRepository implements OutboxRepository {
   }
 }
 
+export class DexieAuditLogRepository implements AuditLogRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<AuditLogEntry[]> {
+    return this.db.auditLog.orderBy('at').reverse().toArray()
+  }
+
+  async put(entry: AuditLogEntry): Promise<void> {
+    await this.db.auditLog.put(entry)
+  }
+}
+
 export class DexieSyncStateRepository implements SyncStateRepository {
   constructor(private readonly db: LocalDatabase) {}
 
@@ -195,6 +209,14 @@ export class DexieSyncStateRepository implements SyncStateRepository {
 
   async setCursor(cursor: Cursor): Promise<void> {
     await this.db.syncState.put({ key: 'cursor', value: cursor })
+  }
+
+  async getAuditCursor(): Promise<Cursor | null> {
+    return (await this.db.syncState.get('auditCursor'))?.value ?? null
+  }
+
+  async setAuditCursor(cursor: Cursor): Promise<void> {
+    await this.db.syncState.put({ key: 'auditCursor', value: cursor })
   }
 
   async getLastSyncedAt(): Promise<UtcTimestamp | null> {

@@ -1,5 +1,6 @@
 import type {
   AuditLogEntry,
+  AuditLogPullResponse,
   BootstrapResponse,
   Category,
   Operation,
@@ -16,8 +17,8 @@ import { can, GatewayError } from '@auto-crm/core'
 // way the real server does (new rows at version 1, each change bumps the
 // version and the row's sequence number, edits of a missing row are rejected
 // as notFound), dedupes on the operation id, and can fail on cue. Like the
-// server it audits product edits, deletes, restores and adjustments, and only
-// pulls the audit log for roles that may see it. It does not check roles on
+// server it audits product edits, deletes, restores and adjustments, and
+// serves them from a separate stream (pullAuditLog) to roles that may see them. It does not check roles on
 // push or uniqueness: use `decide` for those rejections.
 
 export const FAKE_TENANT = '0190a5d0-0000-7000-8000-00000000000a'
@@ -34,12 +35,14 @@ interface Tables {
 type Kind = keyof Tables
 // Tables with versions; audit entries never change.
 type SyncedKind = Exclude<Kind, 'auditLog'>
+type Method = 'push' | 'pull' | 'pullAuditLog'
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 type ServerRow = { [K in Kind]: { seq: number, kind: K, row: Tables[K] } }[Kind]
 
 export class FakeGateway implements RemoteGateway {
   readonly pushed: Operation[][] = []
   readonly pulledCursors: (string | null)[] = []
+  readonly pulledAuditCursors: (string | null)[] = []
   pageSize = 1000
   // Decides a result other than "accepted" for an operation.
   decide: (operation: Operation) => PushResult | undefined = () => undefined
@@ -47,7 +50,7 @@ export class FakeGateway implements RemoteGateway {
   // The current version of each row, keyed `kind:id`, in sequence order.
   private readonly rows = new Map<string, ServerRow>()
   private seq = 0
-  private readonly failures: { method: 'push' | 'pull', error: Error, afterApplying: boolean }[] = []
+  private readonly failures: { method: Method, error: Error, afterApplying: boolean }[] = []
 
   auth: RemoteGateway['auth'] = {
     signIn: () => Promise.reject(new Error('not used')),
@@ -69,7 +72,7 @@ export class FakeGateway implements RemoteGateway {
 
   // The next call to `method` fails with `error`. With `afterApplying`, a push
   // is applied first and only the response is lost.
-  failNext(method: 'push' | 'pull', error: Error = new GatewayError('network'), afterApplying = false): void {
+  failNext(method: Method, error: Error = new GatewayError('network'), afterApplying = false): void {
     this.failures.push({ method, error, afterApplying })
   }
 
@@ -93,24 +96,39 @@ export class FakeGateway implements RemoteGateway {
     const failure = this.takeFailure('pull')
     if (failure) return Promise.reject(failure.error)
 
-    const after = Number(cursor ?? 0)
-    const newer = [...this.rows.values()].filter((row) => row.seq > after)
-    const page = newer.slice(0, this.pageSize)
-    const last = page.at(-1)
+    const { page, cursor: next, hasMore } = this.page(cursor, (row) => row.kind !== 'auditLog')
     const of = <K extends Kind>(kind: K): Tables[K][] =>
       page.flatMap((row) => (row.kind === kind ? [row.row as Tables[K]] : []))
-    const seesAudit = can(this.bootstrapResponse.membership.role, 'viewReports')
     return Promise.resolve({
       changes: {
         categories: of('categories'),
         products: of('products'),
         productBarcodes: of('productBarcodes'),
         stockMovements: of('stockMovements'),
-        auditLog: seesAudit ? of('auditLog') : [],
       },
-      cursor: String(last?.seq ?? after),
-      hasMore: newer.length > page.length,
+      cursor: next,
+      hasMore,
     })
+  }
+
+  pullAuditLog({ cursor }: { cursor: string | null }): Promise<AuditLogPullResponse> {
+    this.pulledAuditCursors.push(cursor)
+    const failure = this.takeFailure('pullAuditLog')
+    if (failure) return Promise.reject(failure.error)
+
+    if (!can(this.bootstrapResponse.membership.role, 'viewReports')) {
+      return Promise.resolve({ entries: [], cursor: cursor ?? '0', hasMore: false })
+    }
+    const { page, cursor: next, hasMore } = this.page(cursor, (row) => row.kind === 'auditLog')
+    return Promise.resolve({ entries: page.map((row) => row.row as AuditLogEntry), cursor: next, hasMore })
+  }
+
+  // The rows after `cursor` that `include` picks, one page of them.
+  private page(cursor: string | null, include: (row: ServerRow) => boolean) {
+    const after = Number(cursor ?? 0)
+    const newer = [...this.rows.values()].filter((row) => row.seq > after && include(row))
+    const page = newer.slice(0, this.pageSize)
+    return { page, cursor: String(page.at(-1)?.seq ?? after), hasMore: newer.length > page.length }
   }
 
   private apply(operation: Operation): PushResult {
@@ -220,7 +238,7 @@ export class FakeGateway implements RemoteGateway {
     return true
   }
 
-  private takeFailure(method: 'push' | 'pull') {
+  private takeFailure(method: Method) {
     const index = this.failures.findIndex((failure) => failure.method === method)
     return index === -1 ? undefined : this.failures.splice(index, 1)[0]
   }

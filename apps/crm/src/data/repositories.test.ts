@@ -1,9 +1,10 @@
-import type { Operation, ProductBarcode, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, Operation, ProductBarcode, StockMovement } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { LocalDatabase } from './local-database'
 import {
+  DexieAuditLogRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
@@ -218,6 +219,15 @@ describe('DexieSyncStateRepository', () => {
     expect(await state.getCursor()).toBe('42')
   })
 
+  it('keeps the audit log\'s cursor apart from the shop\'s cursor', async () => {
+    const state = new DexieSyncStateRepository(db)
+    expect(await state.getAuditCursor()).toBeNull()
+    await state.setCursor('7')
+    await state.setAuditCursor('5')
+    expect(await state.getAuditCursor()).toBe('5')
+    expect(await state.getCursor()).toBe('7')
+  })
+
   it('keeps the last sync time apart from the cursor', async () => {
     const state = new DexieSyncStateRepository(db)
     expect(await state.getLastSyncedAt()).toBeNull()
@@ -225,6 +235,29 @@ describe('DexieSyncStateRepository', () => {
     await state.setLastSyncedAt('2026-11-22T10:00:00.000Z')
     expect(await state.getLastSyncedAt()).toBe('2026-11-22T10:00:00.000Z')
     expect(await state.getCursor()).toBe('7')
+  })
+})
+
+describe('DexieAuditLogRepository', () => {
+  const entry = (at: string): AuditLogEntry => ({
+    id: newId(),
+    tenantId: TENANT,
+    actorId: USER,
+    entity: 'product',
+    entityId: PRODUCT,
+    action: 'update',
+    changes: { name: { old: 'Олива', new: 'Олива 5W-30' } },
+    at,
+  })
+
+  it('lists entries newest first and stores a repeated entry once', async () => {
+    const auditLog = new DexieAuditLogRepository(db)
+    const older = entry('2026-11-28T09:00:00.000000Z')
+    const newer = entry('2026-11-28T10:00:00.000000Z')
+    await auditLog.put(older)
+    await auditLog.put(newer)
+    await auditLog.put(older)
+    expect((await auditLog.list()).map((e) => e.id)).toStrictEqual([newer.id, older.id])
   })
 })
 

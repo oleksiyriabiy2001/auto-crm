@@ -122,10 +122,11 @@ Browsers can evict IndexedDB. The app requests persistent storage and always sho
 
 ### Sync API contract
 
-The whole backend surface for sync is two calls, defined as zod schemas in `core`:
+The whole backend surface for sync is three calls, defined as zod schemas in `core`:
 
 - `push(operations)` returns one result per operation: accepted, duplicate, or rejected with a reason.
 - `pull(cursor)` returns rows changed since the cursor, including tombstones, and the new cursor. Every synced row carries a monotonically increasing `server_seq`.
+- `pullAuditLog(cursor)` returns audit log entries after the device's separate audit cursor, to admins only (staff get empty pages). The audit log has its own cursor because the local database and its cursor belong to the shop: on a device an admin and a staff member share, staff pulls must not skip entries the admin has not received.
 
 Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
 

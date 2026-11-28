@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { LocalDatabase } from '@/data/local-database'
 import {
+  DexieAuditLogRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
@@ -129,6 +130,7 @@ beforeEach(() => {
     movements: new DexieStockMovementRepository(db),
     outbox: new DexieOutboxRepository(db),
     syncState: new DexieSyncStateRepository(db),
+    auditLog: new DexieAuditLogRepository(db),
   }
   engine = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
     batchSize: 2,
@@ -245,6 +247,67 @@ describe('push', () => {
 
     expect(await outboxStatuses()).toStrictEqual(['pending'])
     expect(engine.getStatus().phase).toBe('error')
+  })
+})
+
+describe('audit log', () => {
+  const editPrice = (salePriceMinor: number): Operation => ({
+    ...envelope(),
+    type: 'product.update',
+    baseVersion: 1,
+    payload: { id: PRODUCT, changes: { salePriceMinor } },
+  })
+
+  // An engine for a user who may see the audit log, on the same database.
+  const adminEngine = () => new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
+    now: () => new Date('2026-11-22T12:00:00.000Z'),
+    random: () => 1,
+    setTimer: timers.set,
+    clearTimer: timers.clear,
+    pullAuditLog: true,
+  })
+
+  beforeEach(() => {
+    gateway.addRow(remoteProduct)
+    gateway.bootstrapResponse.membership.role = 'admin'
+  })
+
+  it('pages the audit log into the local table by its own cursor', async () => {
+    gateway.pageSize = 1
+    await gateway.pushOperations({ operations: [editPrice(26_000), editPrice(27_000)] })
+    const admin = adminEngine()
+
+    await admin.syncNow()
+    expect(gateway.pulledAuditCursors).toStrictEqual([null, '3'])
+    expect((await repositories.auditLog.list()).map((entry) => entry.changes)).toStrictEqual(expect.arrayContaining([
+      { salePriceMinor: { old: 25_000, new: 26_000 } },
+      { salePriceMinor: { old: 26_000, new: 27_000 } },
+    ]))
+    expect(await repositories.syncState.getAuditCursor()).toBe('5')
+
+    await admin.syncNow()
+    expect(gateway.pulledAuditCursors.at(-1)).toBe('5')
+    admin.stop()
+  })
+
+  it('never asks for the audit log for a user who may not see it', async () => {
+    await gateway.pushOperations({ operations: [editPrice(26_000)] })
+    await engine.syncNow()
+    expect(gateway.pulledAuditCursors).toStrictEqual([])
+    expect(await repositories.auditLog.list()).toStrictEqual([])
+  })
+
+  it('on a shared device, a staff member\'s sync does not make the admin miss entries', async () => {
+    await gateway.pushOperations({ operations: [editPrice(26_000)] })
+    gateway.addRow(remoteMovement(1))
+    // Staff sync first, moving the shop's cursor past the audit entry (3).
+    await engine.syncNow()
+    expect(await repositories.syncState.getCursor()).toBe('4')
+
+    const admin = adminEngine()
+    await admin.syncNow()
+    expect(await repositories.auditLog.list()).toHaveLength(1)
+    admin.stop()
   })
 })
 

@@ -1,4 +1,5 @@
 import type {
+  AuditLogEntry,
   Category,
   Cursor,
   Id,
@@ -24,6 +25,7 @@ export interface StockLevelRow {
 export type SyncStateRow
   = | { key: 'cursor', value: Cursor }
     | { key: 'lastSyncedAt', value: UtcTimestamp }
+    | { key: 'auditCursor', value: Cursor }
 
 // The device's copy of one shop. Each shop gets its own database, so data
 // from two shops signed in on one device never mixes.
@@ -38,6 +40,7 @@ export class LocalDatabase extends Dexie {
   stockLevels!: EntityTable<StockLevelRow, 'productId'>
   outbox!: EntityTable<OutboxRow, 'seq'>
   syncState!: EntityTable<SyncStateRow, 'key'>
+  auditLog!: EntityTable<AuditLogEntry, 'id'>
 
   // `options` lets tests pass an in-memory IndexedDB.
   constructor(tenantId: Id, options?: DexieOptions) {
@@ -50,6 +53,10 @@ export class LocalDatabase extends Dexie {
       stockLevels: 'productId',
       outbox: '++seq, &operationId, [userId+status]',
       syncState: 'key',
+    })
+    // The audit log (AUD-1), newest first by `at`.
+    this.version(2).stores({
+      auditLog: 'id, at',
     })
   }
 }

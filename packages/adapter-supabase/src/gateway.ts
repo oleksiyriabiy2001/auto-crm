@@ -4,6 +4,7 @@ import type { AuthSession, GatewayErrorCode, RemoteGateway } from '@auto-crm/cor
 import {
   BootstrapResponseSchema,
   GatewayError,
+  AuditLogPullResponseSchema,
   PullResponseSchema,
   PushResponseSchema,
 } from '@auto-crm/core'
@@ -100,5 +101,7 @@ export const createSupabaseGateway = (config: SupabaseGatewayConfig): RemoteGate
       PushResponseSchema.parse(await callRpc(client, 'push', { operations })),
     pullChanges: async ({ cursor }) =>
       PullResponseSchema.parse(await callRpc(client, 'pull', { cursor })),
+    pullAuditLog: async ({ cursor }) =>
+      AuditLogPullResponseSchema.parse(await callRpc(client, 'pull_audit_log', { cursor })),
   }
 }

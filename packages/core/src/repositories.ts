@@ -1,4 +1,4 @@
-import type { Category, Product, ProductBarcode, StockMovement } from './entities'
+import type { AuditLogEntry, Category, Product, ProductBarcode, StockMovement } from './entities'
 import type { Operation } from './operations'
 import type { Id, UtcTimestamp } from './primitives'
 import type { BootstrapResponse, Cursor, RejectReason } from './sync'
@@ -76,10 +76,20 @@ export interface OutboxRepository {
   remove: (operationId: Id) => Promise<void>
 }
 
+// The server's audit log (AUD-1), written only by the sync engine.
+export interface AuditLogRepository {
+  // Newest first.
+  list: () => Promise<AuditLogEntry[]>
+  put: (entry: AuditLogEntry) => Promise<void>
+}
+
 // Where the next pull starts. Null before the first pull.
 export interface SyncStateRepository {
   getCursor: () => Promise<Cursor | null>
   setCursor: (cursor: Cursor) => Promise<void>
+  // The audit log's own stream: only admins' pulls move it.
+  getAuditCursor: () => Promise<Cursor | null>
+  setAuditCursor: (cursor: Cursor) => Promise<void>
   // When the last full sync finished, for the status indicator.
   getLastSyncedAt: () => Promise<UtcTimestamp | null>
   setLastSyncedAt: (at: UtcTimestamp) => Promise<void>

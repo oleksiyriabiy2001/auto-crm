@@ -49,12 +49,12 @@ The app is local-first: screens talk only to a local database, and the sync engi
 3. Services: one method per use case, enforcing rules from `core`
 4. Repositories: interfaces in `core`, implemented on Dexie/IndexedDB
 5. Sync engine: outbox, ordered push, cursor pull, retry with backoff
-6. `RemoteGateway`: interface in `core` (`auth`, `pushOperations`, `pullChanges`, `bootstrap`), implemented only by adapter packages
+6. `RemoteGateway`: interface in `core` (`auth`, `pushOperations`, `pullChanges`, `pullAuditLog`, `bootstrap`), implemented only by adapter packages
 
 Hard rules (ESLint enforces the import ones):
 - Only `packages/adapter-*` may import `@supabase/*`. `packages/core` may not import Vue, Pinia, Dexie, `node:*`, apps or adapters. Import workspace packages only from their entry point.
 - Business rules live in exactly two places: pure functions in `core`, and the single server-side unit that applies pushed operations (one SQL function now). DB triggers handle only `server_seq`, `updated_at` and the audit log.
-- The sync contract (`bootstrap`, `push`, `pull`) is defined once, as zod schemas in `core`.
+- The sync contract (`bootstrap`, `push`, `pull`, `pullAuditLog`) is defined once, as zod schemas in `core`.
 - Validate with zod at every boundary: forms, scanner input, CSV rows, sync payloads.
 - Only the public key ships in the client. The service-role key appears only in server functions and provisioning scripts.
 

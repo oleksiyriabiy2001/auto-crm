@@ -4,7 +4,7 @@ Load the `supabase-postgres-best-practices` skill before writing schema, RLS or 
 
 - `migrations/` holds plain SQL for standard PostgreSQL. No Supabase-only features in table design.
 - `tests/database/` holds pgTAP tests, including the tenant isolation gate.
-- The sync API is three SQL functions (`public.push`, `public.pull`, `public.bootstrap`) that take and return exactly the camelCase JSON of the zod contract in `core`; columns are snake_case.
+- The sync API is four SQL functions (`public.push`, `public.pull`, `public.pull_audit_log`, `public.bootstrap`) that take and return exactly the camelCase JSON of the zod contract in `core`; columns are snake_case.
 - `push` can't run zod, so it re-checks every payload itself and rejects malformed operations as `invalidPayload`.
 - Clients only read tables (RLS) and write only through `push`. Grants are explicit allow-lists: a new table or function gets no client access until its migration grants it.
 - `.mcp.json` configures the Supabase MCP server read-only. Use it to inspect schema, logs and advisors; schema changes go through migration files, never the MCP.

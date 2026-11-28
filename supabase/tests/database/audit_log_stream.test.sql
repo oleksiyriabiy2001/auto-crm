@@ -1,8 +1,10 @@
--- AUD-1: public.pull sends the audit log to admins only, in the contract's
--- camelCase shape, paged by the same cursor as the synced tables.
+-- AUD-1: public.pull_audit_log sends the audit log to admins only, in the
+-- contract's camelCase shape, paged by its own cursor. public.pull does not
+-- carry it, so a staff member's sync on a shared device cannot move the cursor
+-- past entries the admin has not received.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 create schema tests;
 grant usage on schema tests to authenticated;
@@ -21,17 +23,29 @@ create function tests.sign_in(p_user_id uuid) returns void language sql as $$
   select set_config('request.jwt.claim.sub', p_user_id::text, true)
 $$;
 
--- The audit entries a full pull from the start returns.
+-- Every audit entry after the cursor, across pages.
 create function tests.audit(p_cursor text default null) returns jsonb language plpgsql as $$
 declare
-  v_response jsonb := public.pull(p_cursor);
-  v_entries jsonb := v_response -> 'changes' -> 'auditLog';
+  v_response jsonb := public.pull_audit_log(p_cursor);
+  v_entries jsonb := v_response -> 'entries';
 begin
   while (v_response ->> 'hasMore')::boolean loop
-    v_response := public.pull(v_response ->> 'cursor');
-    v_entries := v_entries || (v_response -> 'changes' -> 'auditLog');
+    v_response := public.pull_audit_log(v_response ->> 'cursor');
+    v_entries := v_entries || (v_response -> 'entries');
   end loop;
   return v_entries;
+end;
+$$;
+
+-- The cursor after the last page.
+create function tests.audit_cursor() returns text language plpgsql as $$
+declare
+  v_response jsonb := public.pull_audit_log(null);
+begin
+  while (v_response ->> 'hasMore')::boolean loop
+    v_response := public.pull_audit_log(v_response ->> 'cursor');
+  end loop;
+  return v_response ->> 'cursor';
 end;
 $$;
 
@@ -41,7 +55,8 @@ insert into public.tenants (id, name) values
 insert into public.profiles (id, display_name) values
   ('aaaaaaaa-0000-4000-8000-00000000a001', 'A admin'),
   ('aaaaaaaa-0000-4000-8000-00000000a002', 'A staff'),
-  ('bbbbbbbb-0000-4000-8000-00000000b001', 'B admin');
+  ('bbbbbbbb-0000-4000-8000-00000000b001', 'B admin'),
+  ('cccccccc-0000-4000-8000-00000000c001', 'No shop');
 insert into public.memberships (tenant_id, user_id, role) values
   ('aaaaaaaa-0000-4000-8000-000000000000', 'aaaaaaaa-0000-4000-8000-00000000a001', 'admin'),
   ('aaaaaaaa-0000-4000-8000-000000000000', 'aaaaaaaa-0000-4000-8000-00000000a002', 'staff'),
@@ -79,41 +94,44 @@ select is(
   (select e -> 'changes' from jsonb_array_elements(tests.audit()) e where e ->> 'action' = 'adjustment'),
   '{"productId": "aaaaaaaa-0000-4000-8000-0000000000f1", "quantityDelta": -2.000, "note": "Перерахунок"}'::jsonb,
   'an adjustment arrives with its product, quantity and note');
+select is(
+  public.pull(null) -> 'changes' ? 'auditLog',
+  false,
+  'pull itself does not carry the audit log');
 
--- Paging: entries after the cursor only, once.
-select set_config('tests.cursor', (
-  with recursive pages(response) as (
-    select public.pull(null)
-    union all
-    select public.pull(response ->> 'cursor') from pages where (response ->> 'hasMore')::boolean
-  )
-  select response ->> 'cursor' from pages where not (response ->> 'hasMore')::boolean
-), true);
-select is(tests.audit(current_setting('tests.cursor')), '[]'::jsonb, 'audit entries are not sent again');
+-- Paging by the audit log's own cursor.
+select set_config('tests.cursor', tests.audit_cursor(), true);
+select is(
+  public.pull_audit_log(current_setting('tests.cursor')),
+  jsonb_build_object('entries', '[]'::jsonb, 'cursor', current_setting('tests.cursor'), 'hasMore', false),
+  'a pull with nothing new returns no entries and the same cursor');
 
 select public.push(jsonb_build_array(tests.op('product.delete', '{"id": "aaaaaaaa-0000-4000-8000-0000000000f1"}', 2)));
-select is(jsonb_array_length(tests.audit(current_setting('tests.cursor'))), 1, 'a new audit entry arrives after the cursor');
+select is(jsonb_array_length(tests.audit(current_setting('tests.cursor'))), 1, 'a new audit entry arrives after the cursor, once');
 select is(
   (select array_agg(key) from jsonb_object_keys(tests.audit(current_setting('tests.cursor')) -> 0 -> 'changes') key),
   array['deletedAt'],
   'a delete names the deletedAt field in camelCase');
-select is(
-  public.pull(current_setting('tests.cursor')) -> 'changes' -> 'products' -> 0 ->> 'id',
-  'aaaaaaaa-0000-4000-8000-0000000000f1',
-  'the product change and its audit entry arrive in the same pull');
 
--- Staff: same shop, no audit log, the rest still syncs.
+-- Staff: same shop, no audit log, and no error that would stop their sync.
 select tests.sign_in('aaaaaaaa-0000-4000-8000-00000000a002');
-select is(tests.audit(), '[]'::jsonb, 'staff pull no audit entries');
-select is(jsonb_array_length(public.pull(null) -> 'changes' -> 'products'), 1, 'staff still pull the products');
+select is(public.pull_audit_log(null) -> 'entries', '[]'::jsonb, 'staff pull no audit entries');
+select is(public.pull_audit_log(null) ->> 'hasMore', 'false', 'staff are told there is nothing more');
 select is(
   (select count(*)::integer from public.audit_log),
   0,
   'staff cannot read the audit log directly either');
 
--- Another shop's admin
+-- Other callers
 select tests.sign_in('bbbbbbbb-0000-4000-8000-00000000b001');
 select is(tests.audit(), '[]'::jsonb, 'an admin of another shop pulls none of shop A''s audit entries');
+
+select tests.sign_in('cccccccc-0000-4000-8000-00000000c001');
+select throws_ok($$select public.pull_audit_log(null)$$, '42501', null, 'a user with no shop cannot pull the audit log');
+
+reset role;
+set local role anon;
+select throws_ok($$select public.pull_audit_log(null)$$, '42501', null, 'anon cannot pull the audit log');
 
 select * from finish();
 rollback;

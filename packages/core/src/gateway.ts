@@ -2,6 +2,7 @@ import type { Id, UtcTimestamp } from './primitives'
 import type {
   BootstrapResponse,
   PullRequest,
+  AuditLogPullResponse,
   PullResponse,
   PushRequest,
   PushResponse,
@@ -54,4 +55,6 @@ export interface RemoteGateway {
   bootstrap: () => Promise<BootstrapResponse>
   pushOperations: (request: PushRequest) => Promise<PushResponse>
   pullChanges: (request: PullRequest) => Promise<PullResponse>
+  // The audit log after the audit cursor; empty pages for staff.
+  pullAuditLog: (request: PullRequest) => Promise<AuditLogPullResponse>
 }

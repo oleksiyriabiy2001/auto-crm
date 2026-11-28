@@ -1,4 +1,5 @@
 import type {
+  AuditLogRepository,
   CategoryRepository,
   Id,
   OutboxRepository,
@@ -13,7 +14,8 @@ import type {
 import { GatewayError } from '@auto-crm/core'
 
 // The only code that talks to the backend after sign-in. One cycle pushes this
-// user's outbox in order, then pulls every change since the stored cursor.
+// user's outbox in order, pulls every change since the stored cursor, and, for
+// a user who may see it, pulls the audit log by its own cursor.
 // Every step is saved in a local transaction before the next network call, so
 // a dropped connection or a closed tab leaves nothing half-applied: unsent
 // entries stay pending, a lost push response is answered "duplicate" on retry,
@@ -26,6 +28,7 @@ export interface SyncRepositories {
   movements: StockMovementRepository
   outbox: OutboxRepository
   syncState: SyncStateRepository
+  auditLog: AuditLogRepository
 }
 
 export type SyncPhase
@@ -55,6 +58,8 @@ export interface SyncEngineOptions {
   clearTimer: (handle: unknown) => void
   // Keeps two tabs of the same shop from syncing at once.
   withLock: <T>(work: () => Promise<T>) => Promise<T>
+  // The user may see the audit log (AUD-1).
+  pullAuditLog: boolean
 }
 
 export const DEFAULT_SYNC_OPTIONS: SyncEngineOptions = {
@@ -70,6 +75,7 @@ export const DEFAULT_SYNC_OPTIONS: SyncEngineOptions = {
     clearTimeout(handle as ReturnType<typeof setTimeout>)
   },
   withLock: (work) => work(),
+  pullAuditLog: false,
 }
 
 export class SyncEngine {
@@ -183,6 +189,7 @@ export class SyncEngine {
   private async cycle(): Promise<void> {
     await this.push()
     await this.pull()
+    if (this.options.pullAuditLog) await this.pullAuditLog()
   }
 
   private async push(): Promise<void> {
@@ -231,6 +238,24 @@ export class SyncEngine {
           await outbox.removeAccepted(this.userId)
           await syncState.setLastSyncedAt(this.options.now().toISOString())
         }
+      })
+      if (!hasMore) return
+      cursor = next
+    }
+  }
+
+  // Its own cursor, which staff never move: on a device an admin and a staff
+  // member share, the staff member's pulls skip no entry the admin needs. A
+  // newly promoted admin, or a database synced before the audit log existed,
+  // starts from a null cursor and gets every entry.
+  private async pullAuditLog(): Promise<void> {
+    const { auditLog, syncState } = this.repositories
+    let cursor = await syncState.getAuditCursor()
+    for (;;) {
+      const { entries, cursor: next, hasMore } = await this.gateway.pullAuditLog({ cursor })
+      await this.transactions.run(async () => {
+        for (const entry of entries) await auditLog.put(entry)
+        await syncState.setAuditCursor(next)
       })
       if (!hasMore) return
       cursor = next

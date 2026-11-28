@@ -62,13 +62,22 @@ export const PullResponseSchema = z.object({
     products: z.array(ProductSchema),
     productBarcodes: z.array(ProductBarcodeSchema),
     stockMovements: z.array(StockMovementSchema),
-    // Admins only; always empty for staff.
-    auditLog: z.array(AuditLogEntrySchema),
   }),
   cursor: CursorSchema,
   hasMore: z.boolean(),
 })
 export type PullResponse = z.infer<typeof PullResponseSchema>
+
+// The audit log (AUD-1) has its own stream and cursor, which only admins
+// move: on a device an admin and a staff member share, the staff member's
+// pulls must not skip entries the admin has not received. Staff get empty
+// pages. The request is a PullRequest with the audit cursor.
+export const AuditLogPullResponseSchema = z.object({
+  entries: z.array(AuditLogEntrySchema),
+  cursor: CursorSchema,
+  hasMore: z.boolean(),
+})
+export type AuditLogPullResponse = z.infer<typeof AuditLogPullResponseSchema>
 
 // Who the signed-in user is and which shop they work in. The shop's data
 // then arrives through `pull` starting from a null cursor.

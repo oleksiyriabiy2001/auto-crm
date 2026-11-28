@@ -2,7 +2,7 @@
 // Every adapter runs it against a real backend: Supabase now, the Node.js
 // backend before cutover. It only talks to the gateway interface.
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Operation, ProductFields, PullResponse, RemoteGateway } from '@auto-crm/core'
+import type { AuditLogEntry, Operation, ProductFields, PullResponse, RemoteGateway } from '@auto-crm/core'
 
 // Available in browsers and Node; declared here because this package has
 // neither DOM nor Node types.
@@ -120,6 +120,17 @@ const pullAll = async (gateway: RemoteGateway, cursor: string | null = null): Pr
     pages.push(page)
   }
   return pages
+}
+
+// Every audit entry after `cursor`, across pages.
+const pullAuditAll = async (gateway: RemoteGateway, cursor: string | null = null): Promise<{ entries: AuditLogEntry[], cursor: string }> => {
+  let page = await gateway.pullAuditLog({ cursor })
+  const entries = [...page.entries]
+  while (page.hasMore) {
+    page = await gateway.pullAuditLog({ cursor: page.cursor })
+    entries.push(...page.entries)
+  }
+  return { entries, cursor: page.cursor }
 }
 
 const productIds = (pages: PullResponse[]): string[] =>
@@ -323,12 +334,12 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
       let cursor: string | null = null
 
       const auditFor = async (user: ContractUser, from: string | null = null) =>
-        (await pullAll(user.gateway, from)).flatMap((page) => page.changes.auditLog).filter((entry) =>
+        (await pullAuditAll(user.gateway, from)).entries.filter((entry) =>
           entry.entityId === productId || (entry.action === 'adjustment' && entry.changes.productId === productId))
 
       beforeAll(async () => {
         expect(await outcome(shopA.admin.gateway, createProduct(productId, 'Audit test'))).toBe('accepted')
-        cursor = (await pullAll(shopA.admin.gateway)).at(-1)?.cursor ?? null
+        cursor = (await pullAuditAll(shopA.admin.gateway)).cursor
         expect(await outcome(shopA.admin.gateway, updateProduct(productId, 'Audited'))).toBe('accepted')
         expect(await outcome(shopA.admin.gateway, adjustment)).toBe('accepted')
       })
@@ -348,9 +359,14 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(entry).toMatchObject({ entityId: adjustment.payload.id, changes: { productId, quantityDelta: -2, note: 'Перерахунок' } })
       })
 
-      it('staff pull no audit log', async () => {
-        const pages = await pullAll(shopA.staff.gateway)
-        expect(pages.flatMap((page) => page.changes.auditLog)).toHaveLength(0)
+      it('an admin pulls each entry once, by the audit cursor', async () => {
+        const { cursor: last } = await pullAuditAll(shopA.admin.gateway, cursor)
+        const again = await shopA.admin.gateway.pullAuditLog({ cursor: last })
+        expect(again).toStrictEqual({ entries: [], cursor: last, hasMore: false })
+      })
+
+      it('staff pull no audit log, without an error', async () => {
+        expect((await pullAuditAll(shopA.staff.gateway)).entries).toHaveLength(0)
       })
 
       it('an admin of another shop pulls none of it', async () => {

@@ -1,9 +1,10 @@
 import type { AuthSession, BootstrapResponse, DeviceRepository, Id, RemoteGateway, Role, TransactionRunner } from '@auto-crm/core'
-import { GatewayError } from '@auto-crm/core'
+import { can, GatewayError } from '@auto-crm/core'
 
 import { DeviceDatabase, DexieDeviceRepository } from '@/data/device-database'
 import { LocalDatabase } from '@/data/local-database'
 import {
+  DexieAuditLogRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
@@ -64,12 +65,6 @@ export class SyncService {
     const bootstrap = await this.loadBootstrap(session.userId)
     const deviceId = await this.deps.device.getDeviceId()
 
-    // TODO(phase 2, step 5.3): pull sends the audit log to admins only, under
-    // the shared cursor. When the role differs from the one this database's
-    // audit log was synced with (none yet counts as different), drop the local
-    // audit log and pull it again from the start: a promoted admin's cursor is
-    // already past the older entries, a database synced before 5.3 skipped
-    // them, and a demoted user must lose the ones they had.
     const db = this.deps.openDatabase(bootstrap.tenant.id)
     const context: ShopContext = {
       tenantId: bootstrap.tenant.id,
@@ -83,6 +78,7 @@ export class SyncService {
         movements: new DexieStockMovementRepository(db),
         outbox: new DexieOutboxRepository(db),
         syncState: new DexieSyncStateRepository(db),
+        auditLog: new DexieAuditLogRepository(db),
       },
       transactions: new DexieTransactionRunner(db),
     }
@@ -93,6 +89,7 @@ export class SyncService {
       session.userId,
       {
         withLock: (work) => this.deps.lock(`auto-crm-sync-${bootstrap.tenant.id}`, work),
+        pullAuditLog: can(context.role, 'viewReports'),
         ...this.deps.engineOptions,
       },
     )

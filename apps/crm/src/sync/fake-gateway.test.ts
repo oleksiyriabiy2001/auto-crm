@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { FAKE_USER, FakeGateway } from './fake-gateway'
 
 // FakeGateway stands in for the server in sync tests, so its audit log must
-// follow the server's rules (supabase/tests/database/audit_log_pull.test.sql).
+// follow the server's rules (supabase/tests/database/audit_log_stream.test.sql).
 const PRODUCT = '0190a5d0-0000-7000-8000-0000000000f1'
 let counter = 0
 const envelope = () => ({
@@ -37,7 +37,7 @@ const pulledAudit = async (role: 'staff' | 'admin') => {
   const gateway = new FakeGateway()
   gateway.bootstrapResponse.membership.role = role
   await gateway.pushOperations({ operations })
-  return (await gateway.pullChanges({ cursor: null })).changes.auditLog
+  return (await gateway.pullAuditLog({ cursor: null })).entries
 }
 
 describe('FakeGateway audit log', () => {
@@ -51,5 +51,12 @@ describe('FakeGateway audit log', () => {
 
   it('pulls no audit log for staff', async () => {
     expect(await pulledAudit('staff')).toStrictEqual([])
+  })
+
+  it('keeps audit entries out of the normal pull', async () => {
+    const gateway = new FakeGateway()
+    gateway.bootstrapResponse.membership.role = 'admin'
+    await gateway.pushOperations({ operations })
+    expect((await gateway.pullChanges({ cursor: null })).changes).not.toHaveProperty('auditLog')
   })
 })

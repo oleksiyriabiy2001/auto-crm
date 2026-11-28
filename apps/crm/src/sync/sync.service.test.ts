@@ -67,6 +67,17 @@ describe('SyncService', () => {
     expect(gateway.pulledCursors).toStrictEqual([null])
   })
 
+  it.each([
+    ['staff', []],
+    ['admin', [null]],
+  ] as const)('pulls the audit log only for a role that may see it: %s', async (role, auditCursors) => {
+    gateway.bootstrapResponse.membership.role = role
+    const idle = reach('idle')
+    await service.start(session)
+    await idle
+    expect(gateway.pulledAuditCursors).toStrictEqual(auditCursors)
+  })
+
   it('starts offline from the saved bootstrap', async () => {
     await device.saveBootstrap(FAKE_USER, gateway.bootstrapResponse)
     online = false

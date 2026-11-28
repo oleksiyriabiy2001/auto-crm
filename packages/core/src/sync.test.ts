@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PullRequestSchema,
+  AuditLogPullResponseSchema,
   PullResponseSchema,
   PushRequestSchema,
   PushResponseSchema,
@@ -47,10 +48,30 @@ describe('PullRequestSchema', () => {
 describe('PullResponseSchema', () => {
   it('accepts an empty batch', () => {
     const response = {
-      changes: { categories: [], products: [], productBarcodes: [], stockMovements: [], auditLog: [] },
+      changes: { categories: [], products: [], productBarcodes: [], stockMovements: [] },
       cursor: '1042',
       hasMore: false,
     }
     expect(PullResponseSchema.parse(response)).toStrictEqual(response)
+  })
+})
+
+describe('AuditLogPullResponseSchema', () => {
+  it('accepts a page of audit entries with its own cursor', () => {
+    const response = {
+      entries: [{
+        id: '01890a5d-ac96-774b-bcce-b302099a8060',
+        tenantId: '01890a5d-ac96-774b-bcce-b302099a8058',
+        actorId: '01890a5d-ac96-774b-bcce-b302099a8061',
+        entity: 'product',
+        entityId: '01890a5d-ac96-774b-bcce-b302099a8057',
+        action: 'update',
+        changes: { name: { old: 'Олива', new: 'Олива 5W-30' } },
+        at: '2026-11-28T10:00:00.000000Z',
+      }],
+      cursor: '1042',
+      hasMore: false,
+    }
+    expect(AuditLogPullResponseSchema.parse(response)).toStrictEqual(response)
   })
 })
