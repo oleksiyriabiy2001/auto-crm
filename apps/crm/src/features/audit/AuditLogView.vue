@@ -155,7 +155,7 @@ const showAllProducts = () => router.replace({ name: 'audit' })
               class="ml-auto text-sm whitespace-nowrap text-gray-500"
             >{{ formatDateTime(item.entry.at) }}</time>
           </div>
-          <p class="text-sm text-gray-600">
+          <p class="text-sm wrap-anywhere text-gray-600">
             {{ item.entry.actorName ?? t('audit.unknownActor') }}
           </p>
           <dl
@@ -166,7 +166,7 @@ const showAllProducts = () => router.replace({ name: 'audit' })
               v-for="row in rows"
               :key="row.label"
             >
-              <dt class="text-gray-600">
+              <dt class="wrap-anywhere text-gray-600">
                 {{ row.label }}
               </dt>
               <dd class="min-w-0 wrap-anywhere whitespace-pre-line">
