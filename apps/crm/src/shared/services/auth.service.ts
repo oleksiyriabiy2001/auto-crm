@@ -39,7 +39,8 @@ export class AuthService {
     return session ? this.openShop(session) : null
   }
 
-  // TODO(phase 2, step 6.2): warn when the outbox still has unsynced changes.
+  // The screen asks first when the outbox has unsynced changes: they stay on
+  // the device and are pushed when the same account signs in again.
   async signOut(): Promise<void> {
     this.sync.stop()
     await this.sync.forgetSession()

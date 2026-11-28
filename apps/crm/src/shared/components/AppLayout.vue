@@ -16,7 +16,12 @@ const session = useSessionStore()
 const sync = useSyncStore()
 const can = useCan()
 
+// Unsynced changes stay on the device and are pushed only when the same
+// account signs in again (SPEC "Sessions while offline"), so signing out
+// asks first.
 const signOut = async () => {
+  const unsynced = sync.status.pendingCount + sync.status.rejectedCount
+  if (unsynced > 0 && !window.confirm(t('layout.signOutUnsynced', { count: unsynced }))) return
   try {
     await session.signOut()
   } finally {
