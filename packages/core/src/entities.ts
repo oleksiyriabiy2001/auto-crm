@@ -121,15 +121,34 @@ export const StockMovementSchema = z.object({
 })
 export type StockMovement = z.infer<typeof StockMovementSchema>
 
-// Written by the server only.
-export const AuditLogEntrySchema = z.object({
+// Written by the server only (AUD-1), and pulled by admins.
+const auditFields = {
   id: IdSchema,
   tenantId: IdSchema,
   actorId: IdSchema,
-  entity: TextSchema,
   entityId: IdSchema,
-  action: TextSchema,
-  changes: z.record(z.string(), z.unknown()),
   at: UtcTimestampSchema,
-})
+}
+
+// One product field before and after, as the server stored it: an edit the
+// last-write-wins rule overwrote stays readable here.
+export const FieldChangeSchema = z.object({ old: z.unknown(), new: z.unknown() })
+export type FieldChange = z.infer<typeof FieldChangeSchema>
+
+export const AuditLogEntrySchema = z.discriminatedUnion('action', [
+  // Changed fields keyed by their camelCase name; a delete or restore changes
+  // deletedAt.
+  z.object({
+    ...auditFields,
+    entity: z.literal('product'),
+    action: z.enum(['update', 'delete', 'restore']),
+    changes: z.record(z.string(), FieldChangeSchema),
+  }),
+  z.object({
+    ...auditFields,
+    entity: z.literal('stock_movement'),
+    action: z.literal('adjustment'),
+    changes: z.object({ productId: IdSchema, quantityDelta: QuantitySchema, note: TextSchema }),
+  }),
+])
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>

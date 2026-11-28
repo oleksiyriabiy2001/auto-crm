@@ -1,4 +1,5 @@
 import type {
+  AuditLogEntry,
   BootstrapResponse,
   Category,
   Operation,
@@ -9,13 +10,15 @@ import type {
   RemoteGateway,
   StockMovement,
 } from '@auto-crm/core'
-import { GatewayError } from '@auto-crm/core'
+import { can, GatewayError } from '@auto-crm/core'
 
 // An in-memory backend for sync tests. It applies every operation type the
 // way the real server does (new rows at version 1, each change bumps the
 // version and the row's sequence number, edits of a missing row are rejected
-// as notFound), dedupes on the operation id, and can fail on cue. It does not
-// check roles or uniqueness: use `decide` for those rejections.
+// as notFound), dedupes on the operation id, and can fail on cue. Like the
+// server it audits product edits, deletes, restores and adjustments, and only
+// pulls the audit log for roles that may see it. It does not check roles on
+// push or uniqueness: use `decide` for those rejections.
 
 export const FAKE_TENANT = '0190a5d0-0000-7000-8000-00000000000a'
 export const FAKE_USER = '0190a5d0-0000-7000-8000-0000000000a1'
@@ -26,8 +29,12 @@ interface Tables {
   products: Product
   productBarcodes: ProductBarcode
   stockMovements: StockMovement
+  auditLog: AuditLogEntry
 }
 type Kind = keyof Tables
+// Tables with versions; audit entries never change.
+type SyncedKind = Exclude<Kind, 'auditLog'>
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 type ServerRow = { [K in Kind]: { seq: number, kind: K, row: Tables[K] } }[Kind]
 
 export class FakeGateway implements RemoteGateway {
@@ -92,12 +99,14 @@ export class FakeGateway implements RemoteGateway {
     const last = page.at(-1)
     const of = <K extends Kind>(kind: K): Tables[K][] =>
       page.flatMap((row) => (row.kind === kind ? [row.row as Tables[K]] : []))
+    const seesAudit = can(this.bootstrapResponse.membership.role, 'viewReports')
     return Promise.resolve({
       changes: {
         categories: of('categories'),
         products: of('products'),
         productBarcodes: of('productBarcodes'),
         stockMovements: of('stockMovements'),
+        auditLog: seesAudit ? of('auditLog') : [],
       },
       cursor: String(last?.seq ?? after),
       hasMore: newer.length > page.length,
@@ -139,29 +148,58 @@ export class FakeGateway implements RemoteGateway {
         return true
       }
       case 'product.update':
-        return this.change('products', operation.payload.id, operation.payload.changes)
+        return this.changeProduct('update', operation.payload.id, operation.payload.changes)
       case 'product.delete':
-        return this.change('products', operation.payload.id, { deletedAt: AT })
+        return this.changeProduct('delete', operation.payload.id, { deletedAt: AT })
       case 'product.restore':
-        return this.change('products', operation.payload.id, { deletedAt: null })
+        return this.changeProduct('restore', operation.payload.id, { deletedAt: null })
       case 'barcode.add':
         if (!this.get('products', operation.payload.productId)) return false
         this.save('productBarcodes', { ...created(operation.payload.id), ...operation.payload })
         return true
       case 'barcode.remove':
         return this.change('productBarcodes', operation.payload.id, { deletedAt: AT })
-      case 'stock.move':
-        if (!this.get('products', operation.payload.productId)) return false
+      case 'stock.move': {
+        const { payload } = operation
+        if (!this.get('products', payload.productId)) return false
         this.save('stockMovements', {
-          ...created(operation.payload.id),
-          ...operation.payload,
+          ...created(payload.id),
+          ...payload,
           createdBy: FAKE_USER,
           deviceId: operation.deviceId,
           sourceType: null,
           sourceId: null,
         })
+        if (payload.type === 'adjustment' && payload.note !== null) {
+          this.audit({
+            entity: 'stock_movement',
+            entityId: payload.id,
+            action: 'adjustment',
+            changes: { productId: payload.productId, quantityDelta: payload.quantityDelta, note: payload.note },
+          })
+        }
         return true
+      }
     }
+  }
+
+  // Changes a product and audits the fields that really changed, old and new.
+  private changeProduct(action: 'update' | 'delete' | 'restore', id: string, changes: Partial<Product>): boolean {
+    const before = this.get('products', id)
+    if (!this.change('products', id, changes) || !before) return false
+    const fields = Object.entries(changes).flatMap(([field, value]) => {
+      const old: unknown = before[field as keyof Product]
+      return old === value ? [] : [[field, { old, new: value }] as const]
+    })
+    if (fields.length > 0) {
+      this.audit({ entity: 'product', entityId: id, action, changes: Object.fromEntries(fields) })
+    }
+    return true
+  }
+
+  private audit(entry: DistributiveOmit<AuditLogEntry, 'id' | 'tenantId' | 'actorId' | 'at'>): void {
+    const id = `0190a5d0-0000-7000-9000-${String(this.seq + 1).padStart(12, '0')}`
+    this.save('auditLog', { ...entry, id, tenantId: FAKE_TENANT, actorId: FAKE_USER, at: AT })
   }
 
   private get<K extends Kind>(kind: K, id: string): Tables[K] | undefined {
@@ -175,7 +213,7 @@ export class FakeGateway implements RemoteGateway {
     this.rows.set(key, { seq: ++this.seq, kind, row } as ServerRow)
   }
 
-  private change<K extends Kind>(kind: K, id: string, changes: Partial<Tables[K]>): boolean {
+  private change<K extends SyncedKind>(kind: K, id: string, changes: Partial<Tables[K]>): boolean {
     const row = this.get(kind, id)
     if (!row) return false
     this.save(kind, { ...row, ...changes, updatedAt: AT, version: row.version + 1 })

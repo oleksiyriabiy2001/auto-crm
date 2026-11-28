@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ProductSchema, StockMovementSchema } from './entities'
+import { AuditLogEntrySchema, ProductSchema, StockMovementSchema } from './entities'
 
 const row = {
   id: '01890a5d-ac96-774b-bcce-b302099a8057',
@@ -68,5 +68,45 @@ describe('StockMovementSchema', () => {
 
   it('rejects an unknown movement type', () => {
     expect(StockMovementSchema.safeParse({ ...movement, type: 'transfer' }).success).toBe(false)
+  })
+})
+
+describe('AuditLogEntrySchema', () => {
+  const entry = {
+    id: '01890a5d-ac96-774b-bcce-b302099a8060',
+    tenantId: row.tenantId,
+    actorId: '01890a5d-ac96-774b-bcce-b302099a8061',
+    entityId: row.id,
+    at: '2026-11-28T10:00:00.000000Z',
+  }
+
+  it('reads a product edit as old and new values per field', () => {
+    const edit = { ...entry, entity: 'product', action: 'update', changes: { salePriceMinor: { old: 41_500, new: 45_000 } } }
+    expect(AuditLogEntrySchema.parse(edit)).toStrictEqual(edit)
+  })
+
+  it('reads a delete and a restore', () => {
+    const changes = { deletedAt: { old: null, new: '2026-11-28T10:00:00+00:00' } }
+    expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'delete', changes }).success).toBe(true)
+    expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'restore', changes }).success).toBe(true)
+  })
+
+  it('reads an adjustment with its product, quantity and note', () => {
+    const adjustment = {
+      ...entry,
+      entity: 'stock_movement',
+      action: 'adjustment',
+      changes: { productId: row.id, quantityDelta: -2, note: 'Перерахунок' },
+    }
+    expect(AuditLogEntrySchema.parse(adjustment)).toStrictEqual(adjustment)
+  })
+
+  it('refuses an action it does not know or a mismatched entity', () => {
+    expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'merge', changes: {} }).success).toBe(false)
+    expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'stock_movement', action: 'update', changes: {} }).success).toBe(false)
+  })
+
+  it('refuses a product change without old and new', () => {
+    expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'update', changes: { name: 'X' } }).success).toBe(false)
   })
 })

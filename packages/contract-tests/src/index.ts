@@ -317,6 +317,47 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
       })
     })
 
+    describe('audit log', () => {
+      const productId = newId()
+      const adjustment = moveStock(productId, 'adjustment', -2, 'Перерахунок')
+      let cursor: string | null = null
+
+      const auditFor = async (user: ContractUser, from: string | null = null) =>
+        (await pullAll(user.gateway, from)).flatMap((page) => page.changes.auditLog).filter((entry) =>
+          entry.entityId === productId || (entry.action === 'adjustment' && entry.changes.productId === productId))
+
+      beforeAll(async () => {
+        expect(await outcome(shopA.admin.gateway, createProduct(productId, 'Audit test'))).toBe('accepted')
+        cursor = (await pullAll(shopA.admin.gateway)).at(-1)?.cursor ?? null
+        expect(await outcome(shopA.admin.gateway, updateProduct(productId, 'Audited'))).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, adjustment)).toBe('accepted')
+      })
+
+      it('an admin pulls a product edit with the old and new values', async () => {
+        const edit = (await auditFor(shopA.admin, cursor)).find((entry) => entry.action === 'update')
+        expect(edit).toMatchObject({
+          tenantId: shopA.tenantId,
+          actorId: shopA.admin.userId,
+          entity: 'product',
+          changes: { name: { old: 'Audit test', new: 'Audited' } },
+        })
+      })
+
+      it('an admin pulls an adjustment with its quantity and note', async () => {
+        const entry = (await auditFor(shopA.admin, cursor)).find((e) => e.action === 'adjustment')
+        expect(entry).toMatchObject({ entityId: adjustment.payload.id, changes: { productId, quantityDelta: -2, note: 'Перерахунок' } })
+      })
+
+      it('staff pull no audit log', async () => {
+        const pages = await pullAll(shopA.staff.gateway)
+        expect(pages.flatMap((page) => page.changes.auditLog)).toHaveLength(0)
+      })
+
+      it('an admin of another shop pulls none of it', async () => {
+        expect(await auditFor(shopB.admin)).toHaveLength(0)
+      })
+    })
+
     describe('cursor paging', () => {
       it('pages through more rows than one batch without gaps or repeats', async () => {
         const created = Array.from({ length: 1001 }, () => newId())

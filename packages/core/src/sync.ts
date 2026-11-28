@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  AuditLogEntrySchema,
   CategorySchema,
   MembershipSchema,
   ProductBarcodeSchema,
@@ -61,6 +62,8 @@ export const PullResponseSchema = z.object({
     products: z.array(ProductSchema),
     productBarcodes: z.array(ProductBarcodeSchema),
     stockMovements: z.array(StockMovementSchema),
+    // Admins only; always empty for staff.
+    auditLog: z.array(AuditLogEntrySchema),
   }),
   cursor: CursorSchema,
   hasMore: z.boolean(),
