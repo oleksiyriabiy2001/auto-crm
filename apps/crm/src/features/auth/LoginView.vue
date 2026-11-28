@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { authErrorMessage } from './auth.labels'
 import { invalidFields, LoginFormSchema } from './auth.schema'
 import AuthCard from './components/AuthCard.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import FormField from '@/shared/components/FormField.vue'
 import { useSessionStore } from '@/shared/stores/session.store'
 
 const { t } = useI18n()
@@ -45,71 +49,51 @@ const submit = async () => {
       novalidate
       @submit.prevent="submit"
     >
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('auth.login.email') }}</span>
-        <input
+      <FormField
+        :label="t('auth.login.email')"
+        :error="invalid.email && t('auth.validation.email')"
+      >
+        <AppInput
           v-model="email"
           type="email"
           autocomplete="username"
-          class="
-            w-full rounded-lg border border-gray-300 px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-          :aria-invalid="invalid.email"
-        >
-        <span
-          v-if="invalid.email"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('auth.validation.email') }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid.email"
+        />
+      </FormField>
 
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('auth.login.password') }}</span>
-        <input
+      <FormField
+        :label="t('auth.login.password')"
+        :error="invalid.password && t('auth.validation.passwordRequired')"
+      >
+        <AppInput
           v-model="password"
           type="password"
           autocomplete="current-password"
-          class="
-            w-full rounded-lg border border-gray-300 px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-          :aria-invalid="invalid.password"
-        >
-        <span
-          v-if="invalid.password"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('auth.validation.passwordRequired') }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid.password"
+        />
+      </FormField>
 
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert v-if="error">
         {{ error }}
-      </p>
+      </ErrorAlert>
 
-      <button
+      <AppButton
         type="submit"
-        class="
-          w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
+        class="w-full"
         :disabled="submitting"
       >
         {{ submitting ? t('auth.login.submitting') : t('auth.login.submit') }}
-      </button>
+      </AppButton>
 
-      <RouterLink
+      <AppButton
+        variant="link"
+        class="block text-center text-sm"
         :to="{ name: 'forgot-password' }"
-        class="
-          block text-center text-sm text-blue-600
-          hover:underline
-        "
       >
         {{ t('auth.login.forgotPassword') }}
-      </RouterLink>
+      </AppButton>
     </form>
   </AuthCard>
 </template>

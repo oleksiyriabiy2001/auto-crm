@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import AppButton from '@/shared/components/AppButton.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -69,16 +70,13 @@ const signOut = async () => {
         <SyncStatusIndicator class="ml-auto" />
         <div class="flex items-center gap-3 text-sm">
           <span class="min-w-0 wrap-anywhere text-gray-600">{{ session.shop?.profile.displayName }}</span>
-          <button
-            type="button"
-            class="
-              rounded-lg border border-gray-300 px-3 py-1.5
-              hover:bg-gray-50
-            "
+          <AppButton
+            variant="secondary"
+            size="sm"
             @click="signOut"
           >
             {{ t('layout.signOut') }}
-          </button>
+          </AppButton>
         </div>
       </div>
     </header>

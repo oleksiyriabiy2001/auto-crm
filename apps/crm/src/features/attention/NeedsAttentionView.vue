@@ -4,6 +4,8 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { operationLabel, reasonLabel } from './attention.labels'
+import AppButton from '@/shared/components/AppButton.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { formatDateTime, formatQuantity } from '@/shared/format'
 import { movementTypeLabel, serviceErrorMessage } from '@/shared/labels'
@@ -54,13 +56,9 @@ const movement = (item: AttentionItem): string | null => {
       {{ t('attention.hint') }}
     </p>
 
-    <p
-      v-if="error || items.error.value"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="error || items.error.value">
       {{ error ?? serviceErrorMessage(items.error.value) }}
-    </p>
+    </ErrorAlert>
 
     <p
       v-if="items.data.value?.length === 0"
@@ -97,28 +95,22 @@ const movement = (item: AttentionItem): string | null => {
           {{ reasonLabel(item.reason) }}
         </p>
         <div class="mt-3 flex gap-2">
-          <button
-            type="button"
-            class="
-              rounded-lg border border-gray-300 px-3 py-1.5 text-sm
-              hover:bg-gray-50
-            "
+          <AppButton
+            variant="secondary"
+            size="sm"
             :disabled="busy"
             @click="retry(item.operation.id)"
           >
             {{ t('attention.retry') }}
-          </button>
-          <button
-            type="button"
-            class="
-              rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700
-              hover:bg-red-50
-            "
+          </AppButton>
+          <AppButton
+            variant="danger"
+            size="sm"
             :disabled="busy"
             @click="discard(item.operation.id)"
           >
             {{ t('attention.discard') }}
-          </button>
+          </AppButton>
         </div>
       </li>
     </ul>

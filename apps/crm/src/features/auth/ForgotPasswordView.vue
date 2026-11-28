@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
 
 import { authErrorMessage } from './auth.labels'
 import { EmailSchema } from './auth.schema'
 import AuthCard from './components/AuthCard.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import FormField from '@/shared/components/FormField.vue'
 import { authService } from '@/shared/services/auth.service'
 
 const { t } = useI18n()
@@ -56,53 +59,38 @@ const submit = async () => {
         {{ t('auth.forgot.hint') }}
       </p>
 
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('auth.login.email') }}</span>
-        <input
+      <FormField
+        :label="t('auth.login.email')"
+        :error="invalid ? t('auth.validation.email') : null"
+      >
+        <AppInput
           v-model="email"
           type="email"
           autocomplete="username"
-          class="
-            w-full rounded-lg border border-gray-300 px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-          :aria-invalid="invalid"
-        >
-        <span
-          v-if="invalid"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('auth.validation.email') }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid"
+        />
+      </FormField>
 
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert v-if="error">
         {{ error }}
-      </p>
+      </ErrorAlert>
 
-      <button
+      <AppButton
         type="submit"
-        class="
-          w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
+        class="w-full"
         :disabled="submitting"
       >
         {{ t('auth.forgot.submit') }}
-      </button>
+      </AppButton>
     </form>
 
-    <RouterLink
+    <AppButton
+      variant="link"
+      class="mt-4 block text-center text-sm"
       :to="{ name: 'login' }"
-      class="
-        mt-4 block text-center text-sm text-blue-600
-        hover:underline
-      "
     >
       {{ t('auth.forgot.backToLogin') }}
-    </RouterLink>
+    </AppButton>
   </AuthCard>
 </template>

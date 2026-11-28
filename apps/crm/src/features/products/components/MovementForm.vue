@@ -6,6 +6,10 @@ import { useI18n } from 'vue-i18n'
 
 import { unitLabel } from '../products.labels'
 import { invalidFields, MovementFormSchema } from '../products.schema'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppSelect from '@/shared/components/AppSelect.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { formatQuantity } from '@/shared/format'
 import { movementTypeLabel, serviceErrorMessage } from '@/shared/labels'
@@ -62,12 +66,6 @@ const submit = async () => {
     submitting.value = false
   }
 }
-
-const inputClass = `
-  w-full rounded-lg border border-gray-300 bg-white px-3 py-2
-  focus:border-blue-500 focus:outline-none
-  aria-invalid:border-red-500
-`
 </script>
 
 <template>
@@ -89,9 +87,9 @@ const inputClass = `
     >
       <label class="block">
         <span class="sr-only">{{ t('products.detail.columns.type') }}</span>
-        <select
+        <AppSelect
           v-model="type"
-          :class="inputClass"
+          class="w-full"
         >
           <option
             v-for="option in types"
@@ -100,17 +98,17 @@ const inputClass = `
           >
             {{ movementTypeLabel(option) }}
           </option>
-        </select>
+        </AppSelect>
       </label>
       <label class="block">
         <span class="sr-only">{{ t('products.detail.columns.quantity') }}</span>
-        <input
+        <AppInput
           v-model="quantity"
           inputmode="decimal"
           :placeholder="type === 'adjustment' ? t('products.movement.signedPlaceholder') : t('products.detail.columns.quantity')"
-          :class="inputClass"
-          :aria-invalid="invalid.quantity"
-        >
+          class="w-full"
+          :invalid="invalid.quantity"
+        />
         <span
           v-if="invalid.quantity"
           class="mt-1 block text-sm text-red-600"
@@ -120,28 +118,23 @@ const inputClass = `
       </label>
       <label class="block">
         <span class="sr-only">{{ t('products.detail.columns.note') }}</span>
-        <input
+        <AppInput
           v-model="note"
           :placeholder="type === 'adjustment' ? t('products.movement.noteRequired') : t('products.movement.noteOptional')"
-          :class="inputClass"
-          :aria-invalid="invalid.note"
-        >
+          class="w-full"
+          :invalid="invalid.note"
+        />
         <span
           v-if="invalid.note"
           class="mt-1 block text-sm text-red-600"
         >{{ t('products.movement.noteMissing') }}</span>
       </label>
-      <button
+      <AppButton
         type="submit"
-        class="
-          rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
         :disabled="submitting"
       >
         {{ t('products.movement.submit') }}
-      </button>
+      </AppButton>
     </div>
 
     <p
@@ -150,13 +143,9 @@ const inputClass = `
     >
       {{ t('products.movement.willBeNegative', { quantity: `${formatQuantity(stockAfter)} ${unitLabel(product.unit)}` }) }}
     </p>
-    <p
-      v-if="error"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="error">
       {{ error }}
-    </p>
+    </ErrorAlert>
     <p
       v-else-if="saved"
       class="text-sm text-green-700"

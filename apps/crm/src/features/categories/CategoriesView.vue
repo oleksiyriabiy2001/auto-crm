@@ -4,6 +4,10 @@ import { createsCategoryCycle } from '@auto-crm/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppSelect from '@/shared/components/AppSelect.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { serviceErrorMessage } from '@/shared/labels'
@@ -84,12 +88,6 @@ const remove = async (category: CategoryView) => {
 }
 
 const restore = (category: CategoryView) => run(() => categoryService.restore(category.id))
-
-const inputClass = `
-  max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2
-  focus:border-blue-500 focus:outline-none
-  aria-invalid:border-red-500
-`
 </script>
 
 <template>
@@ -103,18 +101,16 @@ const inputClass = `
       novalidate
       @submit.prevent="create"
     >
-      <input
+      <AppInput
         v-model="newName"
         :placeholder="t('categories.name')"
         :aria-label="t('categories.name')"
-        :aria-invalid="nameMissing === 'new'"
+        :invalid="nameMissing === 'new'"
         class="min-w-48 flex-1"
-        :class="inputClass"
-      >
-      <select
+      />
+      <AppSelect
         v-model="newParentId"
         :aria-label="t('categories.parent')"
-        :class="inputClass"
       >
         <option :value="null">
           {{ t('categories.topLevel') }}
@@ -126,18 +122,13 @@ const inputClass = `
         >
           {{ label(option) }}
         </option>
-      </select>
-      <button
+      </AppSelect>
+      <AppButton
         type="submit"
-        class="
-          rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
         :disabled="busy"
       >
         {{ t('categories.add') }}
-      </button>
+      </AppButton>
       <p
         v-if="nameMissing === 'new'"
         class="w-full text-sm text-red-600"
@@ -147,13 +138,9 @@ const inputClass = `
       </p>
     </form>
 
-    <p
-      v-if="error || live.error.value"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="error || live.error.value">
       {{ error ?? serviceErrorMessage(live.error.value) }}
-    </p>
+    </ErrorAlert>
 
     <p
       v-if="live.data.value?.length === 0"
@@ -176,17 +163,15 @@ const inputClass = `
           novalidate
           @submit.prevent="save"
         >
-          <input
+          <AppInput
             v-model="editing.name"
             :aria-label="t('categories.name')"
-            :aria-invalid="nameMissing === 'edit'"
+            :invalid="nameMissing === 'edit'"
             class="min-w-48 flex-1"
-            :class="inputClass"
-          >
-          <select
+          />
+          <AppSelect
             v-model="editing.parentId"
             :aria-label="t('categories.parent')"
-            :class="inputClass"
           >
             <option :value="null">
               {{ t('categories.topLevel') }}
@@ -198,27 +183,19 @@ const inputClass = `
             >
               {{ label(option) }}
             </option>
-          </select>
-          <button
+          </AppSelect>
+          <AppButton
             type="submit"
-            class="
-              rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white
-              hover:bg-blue-700
-            "
             :disabled="busy"
           >
             {{ t('categories.save') }}
-          </button>
-          <button
-            type="button"
-            class="
-              rounded-lg border border-gray-300 px-3 py-2 text-sm
-              hover:bg-gray-50
-            "
+          </AppButton>
+          <AppButton
+            variant="secondary"
             @click="editing = null"
           >
             {{ t('categories.cancel') }}
-          </button>
+          </AppButton>
           <p
             v-if="nameMissing === 'edit'"
             class="w-full text-sm text-red-600"
@@ -235,27 +212,19 @@ const inputClass = `
           <span class="min-w-0 wrap-anywhere">{{ category.name }}</span>
           <PendingBadge v-if="category.pending" />
           <span class="ml-auto flex gap-3 text-sm">
-            <button
-              type="button"
-              class="
-                text-blue-600
-                hover:underline
-              "
+            <AppButton
+              variant="link"
               @click="startEditing(category)"
             >
               {{ t('categories.edit') }}
-            </button>
-            <button
-              type="button"
-              class="
-                text-red-700
-                hover:underline
-              "
+            </AppButton>
+            <AppButton
+              variant="dangerLink"
               :disabled="busy"
               @click="remove(category)"
             >
               {{ t('categories.delete') }}
-            </button>
+            </AppButton>
           </span>
         </div>
       </li>
@@ -273,17 +242,14 @@ const inputClass = `
         >
           <span class="min-w-0 wrap-anywhere">{{ label(category) }}</span>
           <PendingBadge v-if="category.pending" />
-          <button
-            type="button"
-            class="
-              ml-auto text-sm text-blue-600
-              hover:underline
-            "
+          <AppButton
+            variant="link"
+            class="ml-auto text-sm"
             :disabled="busy"
             @click="restore(category)"
           >
             {{ t('categories.restore') }}
-          </button>
+          </AppButton>
         </li>
       </ul>
     </template>

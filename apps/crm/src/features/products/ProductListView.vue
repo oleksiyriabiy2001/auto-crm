@@ -7,6 +7,10 @@ import type { ProductSortKey } from './product-filter'
 import { filterProducts } from './product-filter'
 import { unitLabel } from './products.labels'
 import { useProductsStore } from './products.store'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppSelect from '@/shared/components/AppSelect.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
@@ -97,37 +101,28 @@ const restore = async (product: ProductView) => {
           {{ t('products.list.deleted') }}
         </button>
       </div>
-      <RouterLink
+      <AppButton
         v-if="can('createProduct')"
         :to="{ name: 'product-new' }"
-        class="
-          ml-auto rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white
-          hover:bg-blue-700
-        "
+        class="ml-auto"
       >
         {{ t('products.list.add') }}
-      </RouterLink>
+      </AppButton>
     </div>
 
     <div class="flex flex-wrap items-end gap-3">
       <label class="min-w-56 flex-1">
         <span class="sr-only">{{ t('products.list.search') }}</span>
-        <input
+        <AppInput
           v-model="store.filter.search"
           type="search"
           :placeholder="t('products.list.search')"
-          class="
-            w-full rounded-lg border border-gray-300 bg-white px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-        >
+          class="w-full"
+        />
       </label>
       <label class="max-w-full min-w-0">
         <span class="sr-only">{{ t('products.list.category') }}</span>
-        <select
-          v-model="store.filter.categoryId"
-          class="max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
-        >
+        <AppSelect v-model="store.filter.categoryId">
           <option :value="null">
             {{ t('products.list.allCategories') }}
           </option>
@@ -138,7 +133,7 @@ const restore = async (product: ProductView) => {
           >
             {{ option.label }}
           </option>
-        </select>
+        </AppSelect>
       </label>
       <label class="flex items-center gap-2 py-2 text-sm">
         <input
@@ -150,13 +145,9 @@ const restore = async (product: ProductView) => {
       </label>
     </div>
 
-    <p
-      v-if="loadError || actionError"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="loadError || actionError">
       {{ loadError ?? actionError }}
-    </p>
+    </ErrorAlert>
     <p
       v-else-if="source.data.value === undefined"
       class="text-gray-500"
@@ -236,17 +227,13 @@ const restore = async (product: ProductView) => {
               v-if="showingDeleted"
               class="px-4 py-2 text-right"
             >
-              <button
-                type="button"
-                class="
-                  text-blue-600
-                  hover:underline
-                "
+              <AppButton
+                variant="link"
                 :disabled="busy"
                 @click="restore(product)"
               >
                 {{ t('products.list.restore') }}
-              </button>
+              </AppButton>
             </td>
           </tr>
         </tbody>
@@ -288,18 +275,15 @@ const restore = async (product: ProductView) => {
             <span class="min-w-0 wrap-anywhere">{{ product.sku ?? '' }}</span>
             <span class="whitespace-nowrap">{{ product.salePriceMinor === null ? '' : formatMoney(product.salePriceMinor, product.currency) }}</span>
           </div>
-          <button
+          <AppButton
             v-if="showingDeleted"
-            type="button"
-            class="
-              mt-2 text-sm text-blue-600
-              hover:underline
-            "
+            variant="link"
+            class="mt-2 text-sm"
             :disabled="busy"
             @click="restore(product)"
           >
             {{ t('products.list.restore') }}
-          </button>
+          </AppButton>
         </li>
       </ul>
     </template>

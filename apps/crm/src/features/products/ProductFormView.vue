@@ -3,10 +3,16 @@ import type { Id, ProductUnit } from '@auto-crm/core'
 import { ProductUnitSchema } from '@auto-crm/core'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { unitLabel } from './products.labels'
 import { BarcodeTextSchema, invalidFields, ProductFormSchema, toMoneyText, toQuantityText } from './products.schema'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppSelect from '@/shared/components/AppSelect.vue'
+import AppTextarea from '@/shared/components/AppTextarea.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import FormField from '@/shared/components/FormField.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { serviceErrorMessage } from '@/shared/labels'
@@ -112,43 +118,27 @@ const submit = async () => {
     submitting.value = false
   }
 }
-
-const inputClass = `
-  w-full rounded-lg border border-gray-300 bg-white px-3 py-2
-  focus:border-blue-500 focus:outline-none
-  aria-invalid:border-red-500
-`
 </script>
 
 <template>
   <section class="max-w-2xl space-y-4">
-    <RouterLink
+    <AppButton
+      variant="link"
+      class="text-sm"
       :to="editingId ? { name: 'product', params: { id: editingId } } : { name: 'products' }"
-      class="
-        text-sm text-blue-600
-        hover:underline
-      "
     >
       {{ t('products.form.back') }}
-    </RouterLink>
+    </AppButton>
     <h1 class="text-2xl font-semibold">
       {{ editingId ? t('products.form.editTitle') : t('products.form.createTitle') }}
     </h1>
 
-    <p
-      v-if="notFound"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="notFound">
       {{ t('errors.service.notFound') }}
-    </p>
-    <p
-      v-else-if="loadError"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    </ErrorAlert>
+    <ErrorAlert v-else-if="loadError">
       {{ loadError }}
-    </p>
+    </ErrorAlert>
     <p
       v-else-if="loading"
       class="text-gray-500"
@@ -163,18 +153,16 @@ const inputClass = `
       novalidate
       @submit.prevent="submit"
     >
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('products.fields.name') }}</span>
-        <input
+      <FormField
+        :label="t('products.fields.name')"
+        :error="invalid.name && t('products.validation.nameRequired')"
+      >
+        <AppInput
           v-model="name"
-          :class="inputClass"
-          :aria-invalid="invalid.name"
-        >
-        <span
-          v-if="invalid.name"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('products.validation.nameRequired') }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid.name"
+        />
+      </FormField>
 
       <div
         class="
@@ -182,18 +170,16 @@ const inputClass = `
           sm:grid-cols-2
         "
       >
-        <label class="block">
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.sku') }}</span>
-          <input
+        <FormField :label="t('products.fields.sku')">
+          <AppInput
             v-model="sku"
-            :class="inputClass"
-          >
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.category') }}</span>
-          <select
+            class="w-full"
+          />
+        </FormField>
+        <FormField :label="t('products.fields.category')">
+          <AppSelect
             v-model="categoryId"
-            :class="inputClass"
+            class="w-full"
           >
             <option :value="null">
               {{ t('products.fields.noCategory') }}
@@ -205,13 +191,12 @@ const inputClass = `
             >
               {{ option.label }}
             </option>
-          </select>
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.unit') }}</span>
-          <select
+          </AppSelect>
+        </FormField>
+        <FormField :label="t('products.fields.unit')">
+          <AppSelect
             v-model="unit"
-            :class="inputClass"
+            class="w-full"
           >
             <option
               v-for="option in ProductUnitSchema.options"
@@ -220,67 +205,57 @@ const inputClass = `
             >
               {{ unitLabel(option) }}
             </option>
-          </select>
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.minStock') }}</span>
-          <input
+          </AppSelect>
+        </FormField>
+        <FormField
+          :label="t('products.fields.minStock')"
+          :error="invalid.minStock && t('products.validation.quantity')"
+        >
+          <AppInput
             v-model="minStock"
             inputmode="decimal"
-            :class="inputClass"
-            :aria-invalid="invalid.minStock"
-          >
-          <span
-            v-if="invalid.minStock"
-            class="mt-1 block text-sm text-red-600"
-          >{{ t('products.validation.quantity') }}</span>
-        </label>
-        <label class="block">
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.salePrice') }}</span>
-          <input
+            class="w-full"
+            :invalid="invalid.minStock"
+          />
+        </FormField>
+        <FormField
+          :label="t('products.fields.salePrice')"
+          :error="invalid.salePrice && t('products.validation.money')"
+        >
+          <AppInput
             v-model="salePrice"
             inputmode="decimal"
-            :class="inputClass"
-            :aria-invalid="invalid.salePrice"
-          >
-          <span
-            v-if="invalid.salePrice"
-            class="mt-1 block text-sm text-red-600"
-          >{{ t('products.validation.money') }}</span>
-        </label>
-        <label
+            class="w-full"
+            :invalid="invalid.salePrice"
+          />
+        </FormField>
+        <FormField
           v-if="showCost"
-          class="block"
+          :label="t('products.fields.costPrice')"
+          :error="invalid.costPrice && t('products.validation.money')"
         >
-          <span class="mb-1 block text-sm font-medium">{{ t('products.fields.costPrice') }}</span>
-          <input
+          <AppInput
             v-model="costPrice"
             inputmode="decimal"
-            :class="inputClass"
-            :aria-invalid="invalid.costPrice"
-          >
-          <span
-            v-if="invalid.costPrice"
-            class="mt-1 block text-sm text-red-600"
-          >{{ t('products.validation.money') }}</span>
-        </label>
+            class="w-full"
+            :invalid="invalid.costPrice"
+          />
+        </FormField>
       </div>
 
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('products.fields.locationNote') }}</span>
-        <input
+      <FormField :label="t('products.fields.locationNote')">
+        <AppInput
           v-model="locationNote"
-          :class="inputClass"
-        >
-      </label>
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('products.fields.description') }}</span>
-        <textarea
+          class="w-full"
+        />
+      </FormField>
+      <FormField :label="t('products.fields.description')">
+        <AppTextarea
           v-model="description"
           rows="3"
-          :class="inputClass"
+          class="w-full"
         />
-      </label>
+      </FormField>
 
       <fieldset
         v-if="!editingId"
@@ -289,45 +264,33 @@ const inputClass = `
         <legend class="mb-1 text-sm font-medium">
           {{ t('products.fields.barcodes') }}
         </legend>
-        <input
+        <AppInput
           v-for="(_, index) in barcodes"
           :key="index"
-          v-model="barcodes[index]"
+          v-model="barcodes[index]!"
           inputmode="numeric"
-          :class="inputClass"
+          class="w-full"
           :aria-label="t('products.fields.barcode')"
-        >
-        <button
-          type="button"
-          class="
-            text-sm text-blue-600
-            hover:underline
-          "
+        />
+        <AppButton
+          variant="link"
+          class="text-sm"
           @click="barcodes.push('')"
         >
           + {{ t('products.form.addBarcode') }}
-        </button>
+        </AppButton>
       </fieldset>
 
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert v-if="error">
         {{ error }}
-      </p>
+      </ErrorAlert>
 
-      <button
+      <AppButton
         type="submit"
-        class="
-          rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
         :disabled="submitting"
       >
         {{ editingId ? t('products.form.save') : t('products.form.create') }}
-      </button>
+      </AppButton>
     </form>
   </section>
 </template>

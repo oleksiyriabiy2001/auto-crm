@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import { authErrorMessage } from './auth.labels'
 import { invalidFields, MIN_PASSWORD_LENGTH, NewPasswordFormSchema } from './auth.schema'
 import AuthCard from './components/AuthCard.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import FormField from '@/shared/components/FormField.vue'
 import { authService } from '@/shared/services/auth.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 
@@ -42,21 +46,16 @@ const submit = async () => {
 <template>
   <AuthCard :title="t('auth.setPassword.title')">
     <template v-if="!session.isSignedIn">
-      <p
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert>
         {{ t('auth.setPassword.linkInvalid') }}
-      </p>
-      <RouterLink
+      </ErrorAlert>
+      <AppButton
+        variant="link"
+        class="mt-4 block text-center text-sm"
         :to="{ name: 'forgot-password' }"
-        class="
-          mt-4 block text-center text-sm text-blue-600
-          hover:underline
-        "
       >
         {{ t('auth.setPassword.requestNew') }}
-      </RouterLink>
+      </AppButton>
     </template>
 
     <form
@@ -65,61 +64,43 @@ const submit = async () => {
       novalidate
       @submit.prevent="submit"
     >
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('auth.setPassword.password') }}</span>
-        <input
+      <FormField
+        :label="t('auth.setPassword.password')"
+        :error="invalid.password && t('auth.validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH })"
+      >
+        <AppInput
           v-model="password"
           type="password"
           autocomplete="new-password"
-          class="
-            w-full rounded-lg border border-gray-300 px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-          :aria-invalid="invalid.password"
-        >
-        <span
-          v-if="invalid.password"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('auth.validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH }) }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid.password"
+        />
+      </FormField>
 
-      <label class="block">
-        <span class="mb-1 block text-sm font-medium">{{ t('auth.setPassword.confirm') }}</span>
-        <input
+      <FormField
+        :label="t('auth.setPassword.confirm')"
+        :error="invalid.confirm && t('auth.validation.passwordsDiffer')"
+      >
+        <AppInput
           v-model="confirm"
           type="password"
           autocomplete="new-password"
-          class="
-            w-full rounded-lg border border-gray-300 px-3 py-2
-            focus:border-blue-500 focus:outline-none
-          "
-          :aria-invalid="invalid.confirm"
-        >
-        <span
-          v-if="invalid.confirm"
-          class="mt-1 block text-sm text-red-600"
-        >{{ t('auth.validation.passwordsDiffer') }}</span>
-      </label>
+          class="w-full"
+          :invalid="invalid.confirm"
+        />
+      </FormField>
 
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert v-if="error">
         {{ error }}
-      </p>
+      </ErrorAlert>
 
-      <button
+      <AppButton
         type="submit"
-        class="
-          w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-          hover:bg-blue-700
-          disabled:opacity-60
-        "
+        class="w-full"
         :disabled="submitting"
       >
         {{ t('auth.setPassword.submit') }}
-      </button>
+      </AppButton>
     </form>
   </AuthCard>
 </template>

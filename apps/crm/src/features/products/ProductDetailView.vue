@@ -2,11 +2,14 @@
 import type { Id } from '@auto-crm/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import MovementForm from './components/MovementForm.vue'
 import { unitLabel } from './products.labels'
 import { BarcodeTextSchema } from './products.schema'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
@@ -76,36 +79,26 @@ const quantityClass = computed(() => {
 
 <template>
   <section class="space-y-4">
-    <RouterLink
+    <AppButton
+      variant="link"
+      class="text-sm"
       :to="{ name: 'products' }"
-      class="
-        text-sm text-blue-600
-        hover:underline
-      "
     >
       {{ t('products.detail.back') }}
-    </RouterLink>
+    </AppButton>
 
-    <p
-      v-if="detail.error.value"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-if="detail.error.value">
       {{ serviceErrorMessage(detail.error.value) }}
-    </p>
+    </ErrorAlert>
     <p
       v-else-if="detail.data.value === undefined"
       class="text-gray-500"
     >
       {{ t('products.list.loading') }}
     </p>
-    <p
-      v-else-if="detail.data.value === null"
-      class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-      role="alert"
-    >
+    <ErrorAlert v-else-if="detail.data.value === null">
       {{ t('errors.service.notFound') }}
-    </p>
+    </ErrorAlert>
 
     <template v-if="product && detail.data.value">
       <div class="flex flex-wrap items-center gap-3">
@@ -120,52 +113,40 @@ const quantityClass = computed(() => {
           {{ t('products.detail.deleted') }}
         </span>
         <div class="ml-auto flex gap-2">
-          <RouterLink
+          <AppButton
             v-if="can('editProduct')"
+            variant="secondary"
+            size="sm"
             :to="{ name: 'product-edit', params: { id } }"
-            class="
-              rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm
-              hover:bg-gray-50
-            "
           >
             {{ t('products.detail.edit') }}
-          </RouterLink>
+          </AppButton>
           <template v-if="can('deleteProduct')">
-            <button
+            <AppButton
               v-if="isDeleted"
-              type="button"
-              class="
-                rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm
-                hover:bg-gray-50
-              "
+              variant="secondary"
+              size="sm"
               :disabled="busy"
               @click="restore"
             >
               {{ t('products.list.restore') }}
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               v-else
-              type="button"
-              class="
-                rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700
-                hover:bg-red-50
-              "
+              variant="danger"
+              size="sm"
               :disabled="busy"
               @click="remove"
             >
               {{ t('products.detail.delete') }}
-            </button>
+            </AppButton>
           </template>
         </div>
       </div>
 
-      <p
-        v-if="error"
-        class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-      >
+      <ErrorAlert v-if="error">
         {{ error }}
-      </p>
+      </ErrorAlert>
 
       <div
         class="
@@ -261,18 +242,15 @@ const quantityClass = computed(() => {
           >
             <span class="min-w-0 font-mono wrap-anywhere">{{ barcode.barcode }}</span>
             <PendingBadge v-if="barcode.pending" />
-            <button
+            <AppButton
               v-if="can('editProduct')"
-              type="button"
-              class="
-                ml-auto text-sm text-red-700
-                hover:underline
-              "
+              variant="dangerLink"
+              class="ml-auto text-sm"
               :disabled="busy"
               @click="removeBarcode(barcode.id)"
             >
               {{ t('products.detail.removeBarcode') }}
-            </button>
+            </AppButton>
           </li>
         </ul>
         <form
@@ -280,26 +258,20 @@ const quantityClass = computed(() => {
           class="mt-3 flex gap-2"
           @submit.prevent="addBarcode"
         >
-          <input
+          <AppInput
             v-model="newBarcode"
             inputmode="numeric"
             :aria-label="t('products.fields.barcode')"
             :placeholder="t('products.fields.barcode')"
-            class="
-              min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2
-              focus:border-blue-500 focus:outline-none
-            "
-          >
-          <button
+            class="min-w-0 flex-1"
+          />
+          <AppButton
             type="submit"
-            class="
-              rounded-lg border border-gray-300 px-3 py-2 text-sm
-              hover:bg-gray-50
-            "
+            variant="secondary"
             :disabled="busy"
           >
             {{ t('products.detail.addBarcode') }}
-          </button>
+          </AppButton>
         </form>
       </div>
 
