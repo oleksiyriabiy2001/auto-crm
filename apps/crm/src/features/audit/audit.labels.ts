@@ -1,0 +1,109 @@
+import type { AuditLogEntry, Id } from '@auto-crm/core'
+import { ProductUnitSchema } from '@auto-crm/core'
+
+import { i18n } from '@/i18n'
+import { formatMoney, formatQuantity } from '@/shared/format'
+import { unitLabel } from '@/shared/labels'
+import type { AuditLogItem } from '@/shared/services/audit-log.service'
+
+const { t } = i18n.global
+
+// What happened, e.g. "Зміна товару".
+export const actionLabel = (action: AuditLogEntry['action']): string => {
+  switch (action) {
+    case 'update':
+      return t('audit.actions.update')
+    case 'delete':
+      return t('audit.actions.delete')
+    case 'restore':
+      return t('audit.actions.restore')
+    case 'adjustment':
+      return t('audit.actions.adjustment')
+  }
+}
+
+// A product field's name. A field this version does not know (added on the
+// server later) shows as the server named it.
+export const fieldLabel = (field: string): string => {
+  switch (field) {
+    case 'name':
+      return t('audit.fields.name')
+    case 'sku':
+      return t('audit.fields.sku')
+    case 'description':
+      return t('audit.fields.description')
+    case 'categoryId':
+      return t('audit.fields.categoryId')
+    case 'unit':
+      return t('audit.fields.unit')
+    case 'costPriceMinor':
+      return t('audit.fields.costPriceMinor')
+    case 'salePriceMinor':
+      return t('audit.fields.salePriceMinor')
+    case 'minStock':
+      return t('audit.fields.minStock')
+    case 'locationNote':
+      return t('audit.fields.locationNote')
+    case 'isActive':
+      return t('audit.fields.isActive')
+    default:
+      return field
+  }
+}
+
+// One line of an entry: a field before and after, or (for an adjustment) a
+// value with no "before".
+export interface ChangeRow {
+  label: string
+  before: string | null
+  after: string
+}
+
+const plainText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
+
+const withUnit = (quantity: number, item: AuditLogItem): string =>
+  item.unit === null ? formatQuantity(quantity) : `${formatQuantity(quantity)} ${unitLabel(item.unit)}`
+
+// A stored field value for reading: money, quantities, units, categories and
+// yes/no in Ukrainian; a blank value as a dash.
+const formatValue = (field: string, value: unknown, item: AuditLogItem, categoryLabel: (id: Id) => string): string => {
+  if (value === null || value === undefined || value === '') return t('audit.values.empty')
+  switch (field) {
+    case 'costPriceMinor':
+    case 'salePriceMinor':
+      return typeof value === 'number' ? formatMoney(value, item.currency) : plainText(value)
+    case 'minStock':
+      return typeof value === 'number' ? withUnit(value, item) : plainText(value)
+    case 'unit': {
+      const unit = ProductUnitSchema.safeParse(value)
+      return unit.success ? unitLabel(unit.data) : plainText(value)
+    }
+    case 'categoryId':
+      return typeof value === 'string' ? categoryLabel(value) : plainText(value)
+    case 'isActive':
+      if (typeof value !== 'boolean') return plainText(value)
+      return value ? t('audit.values.yes') : t('audit.values.no')
+    default:
+      return plainText(value)
+  }
+}
+
+// What an entry changed, line by line. A delete or restore changes only
+// deletedAt, which its action already says, so it has no lines.
+export const changeRows = (item: AuditLogItem, categoryLabel: (id: Id) => string): ChangeRow[] => {
+  const { entry } = item
+  if (entry.action === 'adjustment') {
+    const { quantityDelta, note } = entry.changes
+    return [
+      { label: t('audit.adjustment.quantity'), before: null, after: `${quantityDelta > 0 ? '+' : ''}${withUnit(quantityDelta, item)}` },
+      { label: t('audit.adjustment.note'), before: null, after: note },
+    ]
+  }
+  return Object.entries(entry.changes)
+    .filter(([field]) => field !== 'deletedAt')
+    .map(([field, change]) => ({
+      label: fieldLabel(field),
+      before: formatValue(field, change.old, item, categoryLabel),
+      after: formatValue(field, change.new, item, categoryLabel),
+    }))
+}

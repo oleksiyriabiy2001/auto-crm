@@ -344,11 +344,13 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(await outcome(shopA.admin.gateway, adjustment)).toBe('accepted')
       })
 
-      it('an admin pulls a product edit with the old and new values', async () => {
+      it('an admin pulls a product edit with who made it and the old and new values', async () => {
         const edit = (await auditFor(shopA.admin, cursor)).find((entry) => entry.action === 'update')
+        const { profile } = await shopA.admin.gateway.bootstrap()
         expect(edit).toMatchObject({
           tenantId: shopA.tenantId,
           actorId: shopA.admin.userId,
+          actorName: profile.displayName,
           entity: 'product',
           changes: { name: { old: 'Audit test', new: 'Audited' } },
         })

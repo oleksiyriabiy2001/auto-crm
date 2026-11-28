@@ -126,6 +126,9 @@ const auditFields = {
   id: IdSchema,
   tenantId: IdSchema,
   actorId: IdSchema,
+  // The actor's display name when the entry was pulled; null when the server
+  // could not read it (no membership in the shop any more).
+  actorName: TextSchema.nullable(),
   entityId: IdSchema,
   at: UtcTimestampSchema,
 }

@@ -4,7 +4,6 @@ import { movementCapability, MovementTypeSchema, sumStock, toQuantityDelta } fro
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { unitLabel } from '../products.labels'
 import { invalidFields, MovementFormSchema } from '../products.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -12,7 +11,7 @@ import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { formatQuantity } from '@/shared/format'
-import { movementTypeLabel, serviceErrorMessage } from '@/shared/labels'
+import { movementTypeLabel, serviceErrorMessage, unitLabel } from '@/shared/labels'
 import type { ProductView } from '@/shared/services/product.service'
 import { stockService } from '@/shared/services/stock.service'
 

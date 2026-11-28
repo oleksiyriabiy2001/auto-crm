@@ -1,4 +1,4 @@
-import type { MovementType } from '@auto-crm/core'
+import type { MovementType, ProductUnit } from '@auto-crm/core'
 
 import { i18n } from '@/i18n'
 import { ServiceError } from '@/shared/services/service-error'
@@ -6,6 +6,22 @@ import { ServiceError } from '@/shared/services/service-error'
 // Display text used by several features. Each value has its own case, so
 // ESLint can check every message key exists and is used.
 const { t } = i18n.global
+
+// The short label for a product's unit, e.g. "шт".
+export const unitLabel = (unit: ProductUnit): string => {
+  switch (unit) {
+    case 'pcs':
+      return t('products.units.pcs')
+    case 'l':
+      return t('products.units.l')
+    case 'kg':
+      return t('products.units.kg')
+    case 'set':
+      return t('products.units.set')
+    case 'm':
+      return t('products.units.m')
+  }
+}
 
 // What a stock movement was, e.g. "Продаж".
 export const movementTypeLabel = (type: MovementType): string => {

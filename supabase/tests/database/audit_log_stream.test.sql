@@ -4,7 +4,7 @@
 -- past entries the admin has not received.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 create schema tests;
 grant usage on schema tests to authenticated;
@@ -83,7 +83,7 @@ select is(jsonb_array_length(tests.audit()), 2, 'an admin pulls the shop''s audi
 select is(
   (select e - 'id' - 'at' from jsonb_array_elements(tests.audit()) e where e ->> 'action' = 'update'),
   '{"tenantId": "aaaaaaaa-0000-4000-8000-000000000000", "actorId": "aaaaaaaa-0000-4000-8000-00000000a001",
-    "entity": "product", "entityId": "aaaaaaaa-0000-4000-8000-0000000000f1", "action": "update",
+    "actorName": "A admin", "entity": "product", "entityId": "aaaaaaaa-0000-4000-8000-0000000000f1", "action": "update",
     "changes": {"salePriceMinor": {"old": 41500, "new": 45000}}}'::jsonb,
   'a product edit arrives in the contract''s shape, with camelCase field names');
 select matches(
@@ -98,6 +98,20 @@ select is(
   public.pull(null) -> 'changes' ? 'auditLog',
   false,
   'pull itself does not carry the audit log');
+
+-- A member whose membership row is gone has no readable name.
+reset role;
+insert into public.audit_log (tenant_id, actor_id, entity, entity_id, action, changes)
+values ('aaaaaaaa-0000-4000-8000-000000000000', 'cccccccc-0000-4000-8000-00000000c001', 'product',
+  'aaaaaaaa-0000-4000-8000-0000000000f1', 'update', '{"name": {"old": "A", "new": "B"}}');
+set local role authenticated;
+select is(
+  (select e -> 'actorName' from jsonb_array_elements(tests.audit()) e where e ->> 'actorId' = 'cccccccc-0000-4000-8000-00000000c001'),
+  'null'::jsonb,
+  'an entry by someone outside the shop has no actor name');
+reset role;
+delete from public.audit_log where actor_id = 'cccccccc-0000-4000-8000-00000000c001';
+set local role authenticated;
 
 -- Paging by the audit log's own cursor.
 select set_config('tests.cursor', tests.audit_cursor(), true);

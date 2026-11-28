@@ -76,6 +76,7 @@ describe('AuditLogEntrySchema', () => {
     id: '01890a5d-ac96-774b-bcce-b302099a8060',
     tenantId: row.tenantId,
     actorId: '01890a5d-ac96-774b-bcce-b302099a8061',
+    actorName: 'Олена',
     entityId: row.id,
     at: '2026-11-28T10:00:00.000000Z',
   }
@@ -104,6 +105,11 @@ describe('AuditLogEntrySchema', () => {
   it('refuses an action it does not know or a mismatched entity', () => {
     expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'merge', changes: {} }).success).toBe(false)
     expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'stock_movement', action: 'update', changes: {} }).success).toBe(false)
+  })
+
+  it('accepts an actor whose name is not readable', () => {
+    const edit = { ...entry, actorName: null, entity: 'product', action: 'update', changes: { name: { old: 'A', new: 'B' } } }
+    expect(AuditLogEntrySchema.safeParse(edit).success).toBe(true)
   })
 
   it('refuses a product change without old and new', () => {

@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import MovementForm from './components/MovementForm.vue'
-import { unitLabel } from './products.labels'
 import { BarcodeTextSchema } from './products.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -14,7 +13,7 @@ import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { formatDateTime, formatMoney, formatQuantity } from '@/shared/format'
-import { movementTypeLabel, serviceErrorMessage } from '@/shared/labels'
+import { movementTypeLabel, serviceErrorMessage, unitLabel } from '@/shared/labels'
 import { categoryService } from '@/shared/services/category.service'
 import { productService } from '@/shared/services/product.service'
 
@@ -112,7 +111,15 @@ const quantityClass = computed(() => {
         >
           {{ t('products.detail.deleted') }}
         </span>
-        <div class="ml-auto flex gap-2">
+        <div class="ml-auto flex flex-wrap gap-2">
+          <AppButton
+            v-if="can('viewReports')"
+            variant="secondary"
+            size="sm"
+            :to="{ name: 'audit', query: { product: id } }"
+          >
+            {{ t('products.detail.auditHistory') }}
+          </AppButton>
           <AppButton
             v-if="can('editProduct')"
             variant="secondary"

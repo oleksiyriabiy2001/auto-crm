@@ -58,5 +58,10 @@ export class LocalDatabase extends Dexie {
     this.version(2).stores({
       auditLog: 'id, at',
     })
+    // Entries now carry the actor's name: pull the audit log again.
+    this.version(3).stores({}).upgrade(async (tx) => {
+      await tx.table('auditLog').clear()
+      await tx.table('syncState').delete('auditCursor')
+    })
   }
 }

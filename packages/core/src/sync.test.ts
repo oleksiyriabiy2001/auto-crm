@@ -63,6 +63,7 @@ describe('AuditLogPullResponseSchema', () => {
         id: '01890a5d-ac96-774b-bcce-b302099a8060',
         tenantId: '01890a5d-ac96-774b-bcce-b302099a8058',
         actorId: '01890a5d-ac96-774b-bcce-b302099a8061',
+        actorName: 'Олена',
         entity: 'product',
         entityId: '01890a5d-ac96-774b-bcce-b302099a8057',
         action: 'update',

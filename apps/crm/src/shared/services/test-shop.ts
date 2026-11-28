@@ -1,4 +1,4 @@
-import type { Category, Id, Operation, Product, ProductBarcode, Role, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, Category, Id, Operation, Product, ProductBarcode, Role, StockMovement } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 
 import { LocalDatabase } from '@/data/local-database'
@@ -98,6 +98,7 @@ export interface TestShop {
     products?: Product[]
     barcodes?: ProductBarcode[]
     movements?: StockMovement[]
+    auditLog?: AuditLogEntry[]
   }) => Promise<void>
 }
 
@@ -141,12 +142,13 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       open = false
     },
     outbox: async () => (await context.repositories.outbox.listUnconfirmed(TEST_USER)).map((entry) => entry.operation),
-    seed: async ({ categories = [], products = [], barcodes = [], movements = [] }) => {
+    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [] }) => {
       const { repositories } = context
       for (const row of categories) await repositories.categories.put(row)
       for (const row of products) await repositories.products.put(row)
       for (const row of barcodes) await repositories.barcodes.put(row)
       for (const row of movements) await repositories.movements.add(row)
+      for (const row of auditLog) await repositories.auditLog.put(row)
     },
   }
 }

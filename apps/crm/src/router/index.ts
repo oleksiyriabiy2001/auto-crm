@@ -3,6 +3,7 @@ import { can } from '@auto-crm/core'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { attentionRoutes } from '@/features/attention/attention.routes'
+import { auditRoutes } from '@/features/audit/audit.routes'
 import { authRoutes } from '@/features/auth/auth.routes'
 import { categoriesRoutes } from '@/features/categories/categories.routes'
 import { productsRoutes } from '@/features/products/products.routes'
@@ -36,6 +37,7 @@ const router = createRouter({
         ...productsRoutes,
         ...categoriesRoutes,
         ...attentionRoutes,
+        ...auditRoutes,
       ],
     },
     ...authRoutes,

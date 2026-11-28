@@ -43,7 +43,7 @@ const pulledAudit = async (role: 'staff' | 'admin') => {
 describe('FakeGateway audit log', () => {
   it('audits the fields an edit really changed, and adjustments, for admins', async () => {
     expect(await pulledAudit('admin')).toMatchObject([
-      { entity: 'product', action: 'update', entityId: PRODUCT, actorId: FAKE_USER, changes: { salePriceMinor: { old: 41_500, new: 45_000 } } },
+      { entity: 'product', action: 'update', entityId: PRODUCT, actorId: FAKE_USER, actorName: 'Staff', changes: { salePriceMinor: { old: 41_500, new: 45_000 } } },
       { entity: 'stock_movement', action: 'adjustment', changes: { productId: PRODUCT, quantityDelta: -2, note: 'Перерахунок' } },
     ])
     expect((await pulledAudit('admin'))[0]?.changes).not.toHaveProperty('name')

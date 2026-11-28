@@ -215,9 +215,10 @@ export class FakeGateway implements RemoteGateway {
     return true
   }
 
-  private audit(entry: DistributiveOmit<AuditLogEntry, 'id' | 'tenantId' | 'actorId' | 'at'>): void {
+  private audit(entry: DistributiveOmit<AuditLogEntry, 'id' | 'tenantId' | 'actorId' | 'actorName' | 'at'>): void {
     const id = `0190a5d0-0000-7000-9000-${String(this.seq + 1).padStart(12, '0')}`
-    this.save('auditLog', { ...entry, id, tenantId: FAKE_TENANT, actorId: FAKE_USER, at: AT })
+    const actorName = this.bootstrapResponse.profile.displayName
+    this.save('auditLog', { ...entry, id, tenantId: FAKE_TENANT, actorId: FAKE_USER, actorName, at: AT })
   }
 
   private get<K extends Kind>(kind: K, id: string): Tables[K] | undefined {

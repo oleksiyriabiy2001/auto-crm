@@ -53,6 +53,17 @@ const signOut = async () => {
             {{ t('layout.nav.categories') }}
           </RouterLink>
           <RouterLink
+            v-if="can('viewReports')"
+            :to="{ name: 'audit' }"
+            class="
+              text-gray-700
+              hover:text-gray-900
+            "
+            active-class="font-medium text-blue-700"
+          >
+            {{ t('layout.nav.audit') }}
+          </RouterLink>
+          <RouterLink
             :to="{ name: 'attention' }"
             class="
               flex items-center gap-1.5 text-gray-700
