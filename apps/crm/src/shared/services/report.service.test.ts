@@ -1,0 +1,39 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { CategoryService } from './category.service'
+import { ProductService } from './product.service'
+import { ReportService } from './report.service'
+import { StockService } from './stock.service'
+import type { TestShop } from './test-shop'
+import { createTestShop, serverMovement, serverProduct, testId } from './test-shop'
+
+// The real gateway reads Vite env vars and `window`, which tests don't have.
+vi.mock('@/gateway', () => ({ gateway: {} }))
+
+const FILTER = testId(1)
+
+let shop: TestShop
+
+afterEach(() => {
+  shop.db.close()
+})
+
+const reports = () => new ReportService(shop.access, new ProductService(shop.access), new CategoryService(shop.access))
+
+describe('ReportService', () => {
+  it('loads products with their stock and the whole ledger, the user\'s unsynced movements included', async () => {
+    shop = createTestShop('admin')
+    await shop.seed({ products: [serverProduct(FILTER)], movements: [serverMovement(testId(30), FILTER, 5)] })
+    await new StockService(shop.access).recordMovement({ productId: FILTER, type: 'sale', quantity: 2, note: null })
+
+    const data = await reports().load()
+    expect(data.products.map((product) => [product.id, product.quantity])).toStrictEqual([[FILTER, 3]])
+    expect(data.movements.map((movement) => movement.quantityDelta).sort()).toStrictEqual([-2, 5])
+    expect(data.categories).toStrictEqual([])
+  })
+
+  it('is for roles that may see reports only', async () => {
+    shop = createTestShop('staff')
+    await expect(reports().load()).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})

@@ -1,0 +1,186 @@
+import type { MovementType } from './stock'
+import type { Id, UtcTimestamp } from './primitives'
+import { isLowStock, sumStock } from './stock'
+
+// SPEC "Analytics": reports computed on the device from the local ledger, so
+// they work offline and the same on any backend. Days are calendar days in the
+// shop's time zone, so a sale at 01:00 on the 1st counts in that month.
+
+// What reports need of a product: its fields plus its current stock and live
+// barcodes (the app's product view has these).
+export interface ReportProduct {
+  id: Id
+  name: string
+  categoryId: Id | null
+  costPriceMinor: number | null
+  salePriceMinor: number | null
+  minStock: number | null
+  quantity: number
+  barcodes: readonly string[]
+}
+
+export interface ReportMovement {
+  productId: Id
+  type: MovementType
+  quantityDelta: number
+  occurredAt: UtcTimestamp
+}
+
+// Inclusive, as calendar days: 'YYYY-MM-DD'.
+export interface ReportRange {
+  from: string
+  to: string
+}
+
+export type ReportBucket = 'week' | 'month'
+
+const OUTGOING: ReadonlySet<MovementType> = new Set(['sale', 'consume'])
+
+// Creating an Intl formatter is slow and reports format every movement, so
+// one is kept per time zone.
+const dayFormats = new Map<string, Intl.DateTimeFormat>()
+
+// The calendar day of a moment in a time zone, as 'YYYY-MM-DD'.
+export const dayInZone = (utc: UtcTimestamp, timeZone: string): string => {
+  let format = dayFormats.get(timeZone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    dayFormats.set(timeZone, format)
+  }
+  return format.format(new Date(utc))
+}
+
+const inRange = (day: string, range: ReportRange): boolean => day >= range.from && day <= range.to
+
+// The products in a category or any of its subcategories; all without one.
+export const productsInCategory = <P extends ReportProduct>(
+  products: readonly P[],
+  categories: readonly { id: Id, parentId: Id | null }[],
+  categoryId: Id | null,
+): P[] => {
+  if (categoryId === null) return [...products]
+  const included = new Set([categoryId])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const category of categories) {
+      if (category.parentId !== null && included.has(category.parentId) && !included.has(category.id)) {
+        included.add(category.id)
+        grew = true
+      }
+    }
+  }
+  return products.filter((product) => product.categoryId !== null && included.has(product.categoryId))
+}
+
+// Negative stock is a data problem (see dataQuality), not stock: it adds no
+// units and no value.
+export const stockOverview = (products: readonly ReportProduct[]) => {
+  const onHand = products.filter((product) => product.quantity > 0)
+  const value = (price: (product: ReportProduct) => number | null) =>
+    onHand.reduce((total, product) => total + Math.round(product.quantity * (price(product) ?? 0)), 0)
+  return {
+    productCount: products.length,
+    unitsOnHand: sumStock(onHand.map((product) => ({ quantityDelta: product.quantity }))),
+    valueAtCostMinor: value((product) => product.costPriceMinor),
+    valueAtSaleMinor: value((product) => product.salePriceMinor),
+  }
+}
+
+// At or below the threshold, or out of stock even without one; the most short
+// of their threshold first.
+export const lowStock = <P extends ReportProduct>(products: readonly P[]): P[] =>
+  products
+    .filter((product) => product.quantity <= 0 || isLowStock(product.quantity, product.minStock))
+    .sort((a, b) => (a.quantity - (a.minStock ?? 0)) - (b.quantity - (b.minStock ?? 0)) || a.quantity - b.quantity)
+
+const parseDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`)
+const formatDay = (date: Date): string => date.toISOString().slice(0, 10)
+
+const bucketStart = (day: string, bucket: ReportBucket): string => {
+  if (bucket === 'month') return `${day.slice(0, 7)}-01`
+  const date = parseDay(day)
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7)) // back to Monday
+  return formatDay(date)
+}
+
+const nextBucket = (start: string, bucket: ReportBucket): string => {
+  const date = parseDay(start)
+  if (bucket === 'month') date.setUTCMonth(date.getUTCMonth() + 1)
+  else date.setUTCDate(date.getUTCDate() + 7)
+  return formatDay(date)
+}
+
+// Received against sold or consumed, per week (from Monday) or month, empty
+// periods included. Opening counts, adjustments and write-offs are neither.
+export const movementsByPeriod = (
+  movements: readonly ReportMovement[],
+  range: ReportRange,
+  bucket: ReportBucket,
+  timeZone: string,
+): { start: string, received: number, outgoing: number }[] => {
+  const totals = new Map<string, { received: number[], outgoing: number[] }>()
+  for (let start = bucketStart(range.from, bucket); start <= range.to; start = nextBucket(start, bucket)) {
+    totals.set(start, { received: [], outgoing: [] })
+  }
+  for (const movement of movements) {
+    const day = dayInZone(movement.occurredAt, timeZone)
+    if (!inRange(day, range)) continue
+    const total = totals.get(bucketStart(day, bucket))
+    if (movement.type === 'receive') total?.received.push(movement.quantityDelta)
+    else if (OUTGOING.has(movement.type)) total?.outgoing.push(-movement.quantityDelta)
+  }
+  const sum = (quantities: number[]) => sumStock(quantities.map((quantityDelta) => ({ quantityDelta })))
+  return [...totals].map(([start, total]) => ({ start, received: sum(total.received), outgoing: sum(total.outgoing) }))
+}
+
+// The products with the most sold or consumed in the range.
+export const topMovers = <P extends ReportProduct>(
+  products: readonly P[],
+  movements: readonly ReportMovement[],
+  range: ReportRange,
+  timeZone: string,
+  limit: number,
+): { product: P, outgoing: number }[] => {
+  const outgoing = new Map<Id, number>()
+  for (const movement of movements) {
+    if (!OUTGOING.has(movement.type) || !inRange(dayInZone(movement.occurredAt, timeZone), range)) continue
+    outgoing.set(movement.productId, sumStock([{ quantityDelta: outgoing.get(movement.productId) ?? 0 }, { quantityDelta: -movement.quantityDelta }]))
+  }
+  return products
+    .flatMap((product) => {
+      const quantity = outgoing.get(product.id)
+      return quantity ? [{ product, outgoing: quantity }] : []
+    })
+    .sort((a, b) => b.outgoing - a.outgoing)
+    .slice(0, limit)
+}
+
+// Products in stock with nothing sold or consumed in the last `days`; never
+// sold first, then the longest idle.
+export const slowStock = <P extends ReportProduct>(
+  products: readonly P[],
+  movements: readonly ReportMovement[],
+  days: number,
+  now: Date,
+): { product: P, lastOutgoingAt: UtcTimestamp | null }[] => {
+  const last = new Map<Id, UtcTimestamp>()
+  for (const movement of movements) {
+    if (!OUTGOING.has(movement.type)) continue
+    const seen = last.get(movement.productId)
+    if (seen === undefined || movement.occurredAt > seen) last.set(movement.productId, movement.occurredAt)
+  }
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString()
+  return products
+    .filter((product) => product.quantity > 0 && (last.get(product.id) ?? '') < since)
+    .map((product) => ({ product, lastOutgoingAt: last.get(product.id) ?? null }))
+    .sort((a, b) => (a.lastOutgoingAt ?? '').localeCompare(b.lastOutgoingAt ?? ''))
+}
+
+// What makes the numbers untrustworthy: negative stock, products a scanner
+// cannot find, products with no price.
+export const dataQuality = <P extends ReportProduct>(products: readonly P[]) => ({
+  negative: products.filter((product) => product.quantity < 0),
+  noBarcode: products.filter((product) => product.barcodes.length === 0),
+  noPrice: products.filter((product) => product.salePriceMinor === null),
+})

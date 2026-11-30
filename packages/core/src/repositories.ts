@@ -38,6 +38,8 @@ export interface ProductBarcodeRepository {
 // Append-only: there is no update or delete.
 export interface StockMovementRepository {
   listByProduct: (productId: Id) => Promise<StockMovement[]>
+  // The whole ledger, for reports computed on the device.
+  list: () => Promise<StockMovement[]>
   // Ignores a movement whose id is already stored, so a pull that returns
   // the device's own movement never counts it twice.
   add: (movement: StockMovement) => Promise<void>

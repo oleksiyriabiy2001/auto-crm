@@ -97,6 +97,10 @@ export class DexieStockMovementRepository implements StockMovementRepository {
     return this.db.stockMovements.where('productId').equals(productId).toArray()
   }
 
+  list(): Promise<StockMovement[]> {
+    return this.db.stockMovements.toArray()
+  }
+
   // The movement and the stock cache change in one transaction, so the cache
   // always equals the sum of the stored movements.
   add(movement: StockMovement): Promise<void> {

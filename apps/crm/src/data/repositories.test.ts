@@ -98,6 +98,13 @@ describe('DexieStockMovementRepository', () => {
     expect(await new DexieStockMovementRepository(db).getQuantity(PRODUCT)).toBe(0)
   })
 
+  it('lists the whole ledger, for reports', async () => {
+    const movements = new DexieStockMovementRepository(db)
+    await movements.add(movement(2))
+    await movements.add(movement(-1))
+    expect((await movements.list()).map((row) => row.quantityDelta).sort()).toStrictEqual([-1, 2])
+  })
+
   it('tells whether a movement is in the ledger', async () => {
     const movements = new DexieStockMovementRepository(db)
     const sale = movement(-1)

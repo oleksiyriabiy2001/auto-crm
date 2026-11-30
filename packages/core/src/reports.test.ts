@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest'
+
+import type { ReportMovement, ReportProduct } from './reports'
+import {
+  dataQuality,
+  dayInZone,
+  lowStock,
+  movementsByPeriod,
+  productsInCategory,
+  slowStock,
+  stockOverview,
+  topMovers,
+} from './reports'
+
+const KYIV = 'Europe/Kyiv'
+const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
+
+const product = (n: number, fields: Partial<ReportProduct> = {}): ReportProduct => ({
+  id: id(n),
+  name: `P${String(n)}`,
+  categoryId: null,
+  costPriceMinor: 10_000,
+  salePriceMinor: 15_000,
+  minStock: null,
+  quantity: 0,
+  barcodes: ['4820000000017'],
+  ...fields,
+})
+
+const move = (productNumber: number, type: ReportMovement['type'], quantityDelta: number, occurredAt: string): ReportMovement =>
+  ({ productId: id(productNumber), type, quantityDelta, occurredAt })
+
+describe('dayInZone', () => {
+  it('gives the calendar day in Kyiv, not in UTC', () => {
+    expect(dayInZone('2026-11-30T23:30:00.000Z', KYIV)).toBe('2026-12-01')
+    expect(dayInZone('2026-11-30T10:00:00.000Z', KYIV)).toBe('2026-11-30')
+  })
+})
+
+describe('productsInCategory', () => {
+  const categories = [
+    { id: id(100), parentId: null },
+    { id: id(101), parentId: id(100) },
+    { id: id(102), parentId: null },
+  ]
+  const products = [product(1, { categoryId: id(100) }), product(2, { categoryId: id(101) }), product(3, { categoryId: id(102) }), product(4)]
+
+  it('keeps the category and its subcategories, or everything without a filter', () => {
+    expect(productsInCategory(products, categories, id(100)).map((p) => p.name)).toStrictEqual(['P1', 'P2'])
+    expect(productsInCategory(products, categories, null)).toHaveLength(4)
+  })
+})
+
+describe('stockOverview', () => {
+  it('counts products, units on hand and stock value at cost and at sale price, ignoring negative stock', () => {
+    expect(stockOverview([
+      product(1, { quantity: 2.5, costPriceMinor: 10_001, salePriceMinor: 15_000 }),
+      product(2, { quantity: 3, costPriceMinor: null, salePriceMinor: 1_000 }),
+      product(3, { quantity: -4 }),
+    ])).toStrictEqual({ productCount: 3, unitsOnHand: 5.5, valueAtCostMinor: 25_003, valueAtSaleMinor: 40_500 })
+  })
+})
+
+describe('lowStock', () => {
+  it('lists products at or below their threshold and those out of stock, most short first', () => {
+    const result = lowStock([
+      product(1, { quantity: 5, minStock: 3 }),
+      product(2, { quantity: 3, minStock: 3 }),
+      product(3, { quantity: 0 }),
+      product(4, { quantity: -2, minStock: 1 }),
+      product(5, { quantity: 4 }),
+    ])
+    expect(result.map((p) => p.name)).toStrictEqual(['P4', 'P3', 'P2'])
+  })
+})
+
+describe('movementsByPeriod', () => {
+  const movements = [
+    move(1, 'receive', 10, '2026-11-02T08:00:00.000Z'), // Monday
+    move(1, 'sale', -2, '2026-11-03T08:00:00.000Z'),
+    move(2, 'consume', -1.5, '2026-11-09T08:00:00.000Z'),
+    move(2, 'adjustment', -1, '2026-11-09T08:00:00.000Z'), // neither received nor sold
+    move(2, 'initial', 5, '2026-11-10T08:00:00.000Z'), // opening stock, not a delivery
+    move(1, 'sale', -1, '2026-10-30T08:00:00.000Z'), // before the range
+  ]
+
+  it('sums received and sold or consumed per week (from Monday), with empty weeks shown', () => {
+    expect(movementsByPeriod(movements, { from: '2026-11-01', to: '2026-11-22' }, 'week', KYIV)).toStrictEqual([
+      { start: '2026-10-26', received: 0, outgoing: 0 },
+      { start: '2026-11-02', received: 10, outgoing: 2 },
+      { start: '2026-11-09', received: 0, outgoing: 1.5 },
+      { start: '2026-11-16', received: 0, outgoing: 0 },
+    ])
+  })
+
+  it('sums per month', () => {
+    expect(movementsByPeriod(movements, { from: '2026-10-01', to: '2026-11-30' }, 'month', KYIV)).toStrictEqual([
+      { start: '2026-10-01', received: 0, outgoing: 1 },
+      { start: '2026-11-01', received: 10, outgoing: 3.5 },
+    ])
+  })
+})
+
+describe('topMovers', () => {
+  it('ranks products by quantity sold or consumed in the range', () => {
+    const products = [product(1), product(2), product(3)]
+    const movements = [
+      move(1, 'sale', -2, '2026-11-03T08:00:00.000Z'),
+      move(2, 'consume', -5, '2026-11-04T08:00:00.000Z'),
+      move(1, 'sale', -1, '2026-11-05T08:00:00.000Z'),
+      move(3, 'sale', -9, '2026-10-01T08:00:00.000Z'), // outside
+    ]
+    expect(topMovers(products, movements, { from: '2026-11-01', to: '2026-11-30' }, KYIV, 10))
+      .toStrictEqual([{ product: products[1], outgoing: 5 }, { product: products[0], outgoing: 3 }])
+  })
+})
+
+describe('slowStock', () => {
+  it('lists products in stock with nothing sold or consumed for the given days, longest idle first', () => {
+    const products = [product(1, { quantity: 2 }), product(2, { quantity: 3 }), product(3, { quantity: 1 }), product(4, { quantity: 0 })]
+    const movements = [
+      move(1, 'sale', -1, '2026-11-25T08:00:00.000Z'), // recent
+      move(2, 'sale', -1, '2026-07-01T08:00:00.000Z'), // long ago
+      move(2, 'receive', 5, '2026-11-20T08:00:00.000Z'), // a delivery is not a sale
+    ]
+    expect(slowStock(products, movements, 90, new Date('2026-11-30T12:00:00.000Z'))).toStrictEqual([
+      { product: products[2], lastOutgoingAt: null },
+      { product: products[1], lastOutgoingAt: '2026-07-01T08:00:00.000Z' },
+    ])
+  })
+})
+
+describe('dataQuality', () => {
+  it('lists negative stock, products without a barcode and products without a price', () => {
+    const result = dataQuality([
+      product(1, { quantity: -1 }),
+      product(2, { barcodes: [] }),
+      product(3, { salePriceMinor: null }),
+      product(4),
+    ])
+    expect({ negative: result.negative.map((p) => p.name), noBarcode: result.noBarcode.map((p) => p.name), noPrice: result.noPrice.map((p) => p.name) })
+      .toStrictEqual({ negative: ['P1'], noBarcode: ['P2'], noPrice: ['P3'] })
+  })
+})
