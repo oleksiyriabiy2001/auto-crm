@@ -1,0 +1,22 @@
+// Cloudflare Workers static assets: the built app is served as plain files,
+// with no Worker script. Deploy with `wrangler deploy -e staging` after
+// `pnpm build`; the deploy job in CI does both.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "auto-crm",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist/",
+    // Unknown paths return index.html with 200, so Vue Router's history-mode
+    // URLs survive a reload.
+    "not_found_handling": "single-page-application",
+  },
+  // Nothing is served from the top level; each environment is its own Worker.
+  "workers_dev": false,
+  "env": {
+    // Worker "auto-crm-staging" on the free workers.dev address.
+    "staging": {
+      "workers_dev": true,
+    },
+  },
+}
