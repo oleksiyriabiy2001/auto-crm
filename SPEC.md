@@ -201,7 +201,7 @@ Staff permissions are a proposed default; see the open questions.
 | INV-4 | Edit a product (admin and super admin) | Must |
 | INV-5 | Soft delete and restore (admin and super admin); deleted products disappear from lists and scans but stay in history | Must |
 | INV-6 | Simple categories | Should |
-| INV-7 | CSV import with column mapping and a preview before saving; rows matched to existing products by SKU or barcode | Should |
+| INV-7 | CSV import with column mapping and a preview before saving; rows matched to existing products by SKU (or barcode when there is no SKU). Blank cells change nothing; a quantity becomes opening stock for new products only | Should |
 | INV-8 | CSV export of products and current stock | Should |
 | SCN-1 | Hardware scanner support: fast key bursts ending in Enter are treated as a scan anywhere in the app, without focusing a field | Must |
 | SCN-2 | Camera scanning on phones and tablets | Must |
@@ -213,7 +213,7 @@ Staff permissions are a proposed default; see the open questions.
 | STK-2 | Negative stock is allowed and flagged | Must |
 | STK-3 | Adjustments require a note and the admin role | Must |
 | STK-4 | Low-stock threshold per product | Must |
-| STK-5 | Stocktake mode: scan everything counted, review the differences, then apply them as adjustments | Should |
+| STK-5 | Stocktake mode: scan everything counted, review the differences, then apply them as adjustments. Each difference is the count minus the stock when that product was counted, so sales made after counting are not counted twice | Should |
 | SYN-1 | Status indicator: online or offline, number of unsynced changes, last sync time | Must |
 | SYN-2 | "Needs attention" list for rejected operations, with retry and discard | Must |
 | USR-1 | Email and password sign-in with password reset | Must |

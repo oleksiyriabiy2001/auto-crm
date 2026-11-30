@@ -30,6 +30,32 @@ test('an unknown barcode offers to create a product with it, prefilled', async (
   await expect(page.getByLabel('Штрихкод')).toHaveValue(code)
 })
 
+test('an unknown barcode can be attached to an existing product, as the shop\'s own label', async ({ page }) => {
+  const code = `SHOP-E2E-${String(Date.now())}`
+  await scan(page, code)
+  const panel = page.getByRole('dialog', { name: /Невідомий штрихкод/ })
+  await panel.getByPlaceholder('Назва або артикул').fill('W 712')
+  await panel.getByRole('listitem').filter({ hasText: PRODUCT }).getByRole('button', { name: 'Додати' }).click()
+  await expect(page.getByRole('heading', { name: PRODUCT, level: 1 })).toBeVisible()
+  await expect(page.getByText(code)).toBeVisible()
+
+  // The label now finds the product, like its own barcode.
+  await page.getByRole('link', { name: 'Товари' }).click()
+  await scan(page, code)
+  await expect(page.getByRole('heading', { name: PRODUCT, level: 1 })).toBeVisible()
+})
+
+test('closing the panel returns focus to where it was', async ({ page }) => {
+  const link = page.getByRole('link', { name: PRODUCT, exact: true }).filter({ visible: true })
+  await link.focus()
+  await scan(page, `NOPE-${String(Date.now())}`)
+  const panel = page.getByRole('dialog', { name: /Невідомий штрихкод/ })
+  await expect(panel.getByRole('heading')).toBeFocused()
+  await panel.getByRole('button', { name: 'Закрити' }).click()
+  await expect(panel).toBeHidden()
+  await expect(link).toBeFocused()
+})
+
 test('typing in a field stays typing: a scan into the search box searches', async ({ page }) => {
   const search = page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом')
   await search.click()

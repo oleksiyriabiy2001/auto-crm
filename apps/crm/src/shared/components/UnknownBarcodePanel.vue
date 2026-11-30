@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { symbologyOf } from '@auto-crm/core'
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -58,8 +58,15 @@ const attach = async (productId: string, name: string) => {
   }
 }
 
+// Focus moves into the panel, and back where it was when the panel closes, so
+// keyboard users carry on from the same place. After "create" or "attach" the
+// route change then moves it to the new page's heading.
+const returnFocusTo = document.activeElement
 onMounted(() => {
   heading.value?.focus()
+})
+onBeforeUnmount(() => {
+  if (returnFocusTo instanceof HTMLElement && returnFocusTo !== document.body && returnFocusTo.isConnected) returnFocusTo.focus()
 })
 </script>
 
