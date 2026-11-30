@@ -3,19 +3,28 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import AppButton from '@/shared/components/AppButton.vue'
+import ScanFeedbackBar from '@/shared/components/ScanFeedbackBar.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
+import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { useScanLookup } from '@/shared/composables/useScanLookup'
+import { useScannerListener } from '@/shared/composables/useScanner'
 import { outboxService } from '@/shared/services/outbox.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useSyncStore } from '@/shared/stores/sync.store'
 
-// The frame around every signed-in page: navigation, sync status, and the
-// banners that say why syncing stopped.
+// The frame around every signed-in page: navigation, sync status, the
+// banners that say why syncing stopped, and hardware scanning anywhere.
 const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const sync = useSyncStore()
 const can = useCan()
+
+// Hardware scans on every signed-in page (SCN-1), answered by the app-wide
+// lookup unless a screen takes over.
+useScannerListener()
+const { unknownCode, dismiss } = useScanLookup()
 
 // Unsynced changes stay on the device and are pushed only when the same
 // account signs in again (SPEC "Sessions while offline"), so signing out
@@ -124,8 +133,17 @@ const signOut = async () => {
       </div>
     </div>
 
+    <ScanFeedbackBar />
+
     <main class="mx-auto max-w-6xl p-4 outline-none">
       <RouterView />
     </main>
+
+    <UnknownBarcodePanel
+      v-if="unknownCode"
+      :key="unknownCode"
+      :code="unknownCode"
+      @close="dismiss"
+    />
   </div>
 </template>

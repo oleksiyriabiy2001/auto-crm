@@ -46,3 +46,9 @@ export const recordSale = async (page: Page): Promise<string> => {
 }
 
 export const movementRow = (page: Page, note: string) => page.getByRole('row').filter({ hasText: note })
+
+// A USB scanner: the code as fast keys, then Enter (SCN-1).
+export const scan = async (page: Page, code: string): Promise<void> => {
+  await page.keyboard.type(code, { delay: 5 })
+  await page.keyboard.press('Enter')
+}

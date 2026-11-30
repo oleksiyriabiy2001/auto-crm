@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
+import { BarcodeTextSchema, symbologyOf } from '@auto-crm/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import MovementForm from './components/MovementForm.vue'
-import { BarcodeTextSchema } from './products.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
@@ -58,7 +58,7 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
 const addBarcode = async () => {
   const code = BarcodeTextSchema.safeParse(newBarcode.value)
   if (!code.success) return
-  if (await run(() => productService.addBarcode(id.value, { barcode: code.data, symbology: null }))) newBarcode.value = ''
+  if (await run(() => productService.addBarcode(id.value, { barcode: code.data, symbology: symbologyOf(code.data) }))) newBarcode.value = ''
 }
 
 const removeBarcode = (barcodeId: Id) => run(() => productService.removeBarcode(barcodeId))

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Id, ProductUnit } from '@auto-crm/core'
-import { ProductUnitSchema } from '@auto-crm/core'
+import { BarcodeTextSchema, ProductUnitSchema, symbologyOf } from '@auto-crm/core'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { BarcodeTextSchema, invalidFields, ProductFormSchema, toMoneyText, toQuantityText } from './products.schema'
+import { invalidFields, ProductFormSchema, toMoneyText, toQuantityText } from './products.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
@@ -39,7 +39,8 @@ const costPrice = ref('')
 const salePrice = ref('')
 const minStock = ref('')
 const locationNote = ref('')
-const barcodes = ref<string[]>([''])
+// A new product from an unknown scan (SCN-4) starts with that barcode.
+const barcodes = ref<string[]>([typeof route.query.barcode === 'string' ? route.query.barcode : ''])
 
 const loading = ref(false)
 const notFound = ref(false)
@@ -104,7 +105,7 @@ const submit = async () => {
     if (id === null) {
       const codes = barcodes.value.flatMap((code) => {
         const parsed = BarcodeTextSchema.safeParse(code)
-        return parsed.success ? [{ barcode: parsed.data, symbology: null }] : []
+        return parsed.success ? [{ barcode: parsed.data, symbology: symbologyOf(parsed.data) }] : []
       })
       id = await productService.create({ ...form.data, currency: 'UAH', isActive: true, barcodes: codes })
     } else {

@@ -14,8 +14,8 @@ test('work recorded offline survives a reload and reaches another user once back
 
   // Offline: the sale is saved on the device and marked unsynced.
   await staffContext.setOffline(true)
-  // The status screen readers announce, next to the visible one.
-  await expect(staff.getByRole('status')).toHaveText('Немає зв’язку')
+  // The sync status screen readers announce, next to the visible one.
+  await expect(staff.getByRole('status').filter({ hasText: 'Немає зв’язку' })).toHaveCount(1)
   const note = await recordSale(staff)
   await expect(staff.getByText('Не синхронізовано: 1')).toBeVisible()
   await expect(movementRow(staff, note).getByText('Не синхронізовано')).toBeVisible()

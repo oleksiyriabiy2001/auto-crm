@@ -42,8 +42,6 @@ export const ProductFormSchema = z.object({
 
 export type ProductForm = z.input<typeof ProductFormSchema>
 
-export const BarcodeTextSchema = z.string().trim().min(1)
-
 // A movement as typed: how much was received, sold and so on. Only an
 // adjustment takes a sign ("-2"). The ledger rules come from core, so the form
 // refuses what the service and the server would.
