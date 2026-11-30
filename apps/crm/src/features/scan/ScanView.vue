@@ -11,6 +11,7 @@ import type { ListMode, ScanMode } from './scan-list'
 import { ScanModeSchema } from './scan-list'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import CameraScanner from '@/shared/components/CameraScanner.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { isScanSoundOn, setScanSound, useScanFeedback } from '@/shared/composables/useScanFeedback'
@@ -127,6 +128,8 @@ const onRecorded = (count: number) => {
         {{ modeLabel(mode) }}
       </AppButton>
     </div>
+
+    <CameraScanner @scan="handleCode" />
 
     <form
       class="flex flex-wrap gap-2"

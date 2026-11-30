@@ -29,7 +29,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,webmanifest}'],
+        // wasm: the camera's barcode reader, so camera scanning works offline.
+        globPatterns: ['**/*.{js,css,html,ico,png,webmanifest,wasm}'],
       },
       manifest: {
         name: 'Auto CRM',
