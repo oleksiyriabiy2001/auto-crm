@@ -117,7 +117,7 @@ const main = async () => {
       break
     case 'suspend':
       await provisioning.suspend(values.tenant ?? '')
-      print('Suspended. Its devices stop syncing on their next attempt.')
+      print('Suspended. Its devices stop syncing on their next attempt and keep unsynced work until reactivation.')
       break
     case 'reactivate':
       await provisioning.reactivate(values.tenant ?? '')
