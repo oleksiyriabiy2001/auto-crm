@@ -54,6 +54,13 @@ const toThousandths = (quantity: number): number => Math.round(quantity * SCALE)
 export const sumStock = (movements: readonly { quantityDelta: number }[]): number =>
   movements.reduce((total, m) => total + toThousandths(m.quantityDelta), 0) / SCALE
 
+// STK-5: the adjustment a stocktake makes for one product. It compares the
+// count with the stock when that product was counted, not with the stock when
+// the count is applied: a sale after the shelf was counted is already in the
+// ledger and must not be counted again.
+export const countDifference = (counted: number, stockWhenCounted: number): number =>
+  sumStock([{ quantityDelta: counted }, { quantityDelta: -stockWhenCounted }])
+
 // Negative stock is allowed and flagged, never rejected.
 export const isNegativeStock = (quantity: number): boolean => quantity < 0
 

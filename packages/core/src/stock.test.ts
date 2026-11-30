@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MovementType } from './stock'
-import { isLowStock, isNegativeStock, sumStock, toQuantityDelta, validateMovement } from './stock'
+import { countDifference, isLowStock, isNegativeStock, sumStock, toQuantityDelta, validateMovement } from './stock'
 
 describe('toQuantityDelta', () => {
   it.each<[MovementType, number, number]>([
@@ -67,6 +67,15 @@ describe('sumStock', () => {
 
   it('goes negative when more is sold than received', () => {
     expect(sumStock([{ quantityDelta: 2 }, { quantityDelta: -3 }])).toBe(-1)
+  })
+})
+
+describe('countDifference', () => {
+  it('is what was counted minus the stock when the product was counted, exactly', () => {
+    expect(countDifference(5, 7)).toBe(-2)
+    expect(countDifference(0.3, 0.1)).toBe(0.2)
+    expect(countDifference(4, 4)).toBe(0)
+    expect(countDifference(3, -2)).toBe(5)
   })
 })
 

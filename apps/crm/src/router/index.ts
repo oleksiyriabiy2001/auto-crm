@@ -8,6 +8,7 @@ import { authRoutes } from '@/features/auth/auth.routes'
 import { categoriesRoutes } from '@/features/categories/categories.routes'
 import { productsRoutes } from '@/features/products/products.routes'
 import { scanRoutes } from '@/features/scan/scan.routes'
+import { stocktakeRoutes } from '@/features/stocktake/stocktake.routes'
 import { i18n } from '@/i18n'
 import AppLayout from '@/shared/components/AppLayout.vue'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -37,6 +38,7 @@ const router = createRouter({
         { path: '', redirect: { name: 'products' } },
         ...productsRoutes,
         ...scanRoutes,
+        ...stocktakeRoutes,
         ...categoriesRoutes,
         ...attentionRoutes,
         ...auditRoutes,
