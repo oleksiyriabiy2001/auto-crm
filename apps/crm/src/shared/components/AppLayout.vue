@@ -101,6 +101,17 @@ const signOut = async () => {
             {{ t('layout.nav.reports') }}
           </RouterLink>
           <RouterLink
+            v-if="can('importExport')"
+            :to="{ name: 'import-export' }"
+            class="
+              text-gray-700
+              hover:text-gray-900
+            "
+            active-class="font-medium text-blue-700"
+          >
+            {{ t('layout.nav.importExport') }}
+          </RouterLink>
+          <RouterLink
             v-if="can('viewReports')"
             :to="{ name: 'audit' }"
             class="

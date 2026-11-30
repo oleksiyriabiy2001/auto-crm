@@ -6,6 +6,7 @@ import { attentionRoutes } from '@/features/attention/attention.routes'
 import { auditRoutes } from '@/features/audit/audit.routes'
 import { authRoutes } from '@/features/auth/auth.routes'
 import { categoriesRoutes } from '@/features/categories/categories.routes'
+import { importExportRoutes } from '@/features/import-export/import-export.routes'
 import { productsRoutes } from '@/features/products/products.routes'
 import { reportsRoutes } from '@/features/reports/reports.routes'
 import { scanRoutes } from '@/features/scan/scan.routes'
@@ -41,6 +42,7 @@ const router = createRouter({
         ...scanRoutes,
         ...stocktakeRoutes,
         ...reportsRoutes,
+        ...importExportRoutes,
         ...categoriesRoutes,
         ...attentionRoutes,
         ...auditRoutes,

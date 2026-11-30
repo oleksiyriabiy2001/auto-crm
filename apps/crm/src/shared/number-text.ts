@@ -19,3 +19,11 @@ export const MoneyTextSchema = numberText(2).transform((text) => {
 
 // A quantity with up to three decimals that fits the database.
 export const QuantityTextSchema = numberText(3).transform((text) => (text === '' ? null : Number(text))).pipe(QuantitySchema.nullable())
+
+// Stored values as people type them, for forms and CSV export: kopiykas as
+// hryvnias with a decimal comma, quantities with a decimal comma.
+export const toMoneyText = (minor: number | null): string =>
+  minor === null ? '' : `${Math.floor(minor / 100)},${String(minor % 100).padStart(2, '0')}`
+
+export const toQuantityText = (quantity: number | null): string =>
+  quantity === null ? '' : String(quantity).replace('.', ',')

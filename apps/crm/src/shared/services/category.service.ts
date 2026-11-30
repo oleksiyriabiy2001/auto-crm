@@ -3,7 +3,7 @@ import { CategoryFieldsSchema, createsCategoryCycle } from '@auto-crm/core'
 import type { z } from 'zod'
 
 import { ServiceError } from './service-error'
-import type { ShopAccess } from './shop-access'
+import type { OperationBuild, ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
 export type CategoryInput = z.input<typeof CategoryFieldsSchema>
@@ -65,13 +65,22 @@ export class CategoryService {
 
   // Returns the new category's id.
   async create(input: CategoryInput): Promise<Id> {
+    const { id, build } = this.buildCreate(input)
+    await this.shop.submit(build)
+    return id
+  }
+
+  // The create as a build, for writing several operations together (import).
+  buildCreate(input: CategoryInput): { id: Id, build: OperationBuild } {
     const fields = this.shop.parse(CategoryFieldsSchema, input)
     const id = this.shop.newId()
-    await this.shop.submit((_context, catalog) => {
-      checkParent(catalog, fields.parentId)
-      return { type: 'category.create', payload: { id, ...fields } }
-    })
-    return id
+    return {
+      id,
+      build: (_context, catalog) => {
+        checkParent(catalog, fields.parentId)
+        return { type: 'category.create', payload: { id, ...fields } }
+      },
+    }
   }
 
   // Renames or moves a category. Sends only the fields that change; an edit

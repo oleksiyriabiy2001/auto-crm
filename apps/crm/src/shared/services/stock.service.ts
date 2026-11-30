@@ -25,7 +25,7 @@ export class StockService {
   // so history stays correct when the product changes later. Negative stock
   // is allowed. Returns the movement's id.
   async recordMovement(input: MovementInput): Promise<Id> {
-    const { id, build } = this.movement(input)
+    const { id, build } = this.buildMovement(input)
     await this.shop.submit(build)
     return id
   }
@@ -33,12 +33,13 @@ export class StockService {
   // SCN-3: a scanned list (received, sold or consumed) recorded together:
   // all of it or, if one movement is refused, none. Returns the ids in order.
   async recordMovements(inputs: readonly MovementInput[]): Promise<Id[]> {
-    const movements = inputs.map((input) => this.movement(input))
+    const movements = inputs.map((input) => this.buildMovement(input))
     await this.shop.submitMany(movements.map((movement) => movement.build))
     return movements.map((movement) => movement.id)
   }
 
-  private movement(input: MovementInput): { id: Id, build: OperationBuild } {
+  // A movement as a build, for writing several operations together (import).
+  buildMovement(input: MovementInput): { id: Id, build: OperationBuild } {
     const { productId, type, quantity, note } = this.shop.parse(MovementInputSchema, input)
     const id = this.shop.newId()
     const build: OperationBuild = (_context, catalog) => {

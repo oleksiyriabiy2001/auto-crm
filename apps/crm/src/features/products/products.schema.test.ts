@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MovementForm, ProductForm } from './products.schema'
-import { invalidFields, MovementFormSchema, ProductFormSchema, toMoneyText, toQuantityText } from './products.schema'
+import { invalidFields, MovementFormSchema, ProductFormSchema } from './products.schema'
+import { toMoneyText, toQuantityText } from '@/shared/number-text'
 
 const form: ProductForm = {
   name: ' Фільтр масляний ',

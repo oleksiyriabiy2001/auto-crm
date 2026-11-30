@@ -52,13 +52,6 @@ export const MovementFormSchema = z.object({
 })
 export type MovementForm = z.input<typeof MovementFormSchema>
 
-// The form's fields as text, for editing an existing product.
-export const toMoneyText = (minor: number | null): string =>
-  minor === null ? '' : `${Math.floor(minor / 100)},${String(minor % 100).padStart(2, '0')}`
-
-export const toQuantityText = (quantity: number | null): string =>
-  quantity === null ? '' : String(quantity).replace('.', ',')
-
 // The names of the fields that failed, e.g. { salePrice: true }.
 export const invalidFields = (error: z.ZodError): Partial<Record<string, true>> =>
   Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), true]))

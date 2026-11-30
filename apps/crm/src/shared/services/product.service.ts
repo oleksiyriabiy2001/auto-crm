@@ -3,7 +3,7 @@ import { BarcodeFieldsSchema, isLowStock, isNegativeStock, ProductFieldsSchema, 
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
-import type { ShopAccess } from './shop-access'
+import type { OperationBuild, ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
 const ProductInputSchema = ProductFieldsSchema.extend({ barcodes: z.array(BarcodeFieldsSchema) })
@@ -104,23 +104,37 @@ export class ProductService {
 
   // Creates a product with its barcodes in one operation. Returns its id.
   async create(input: ProductInput): Promise<Id> {
+    const { id, build } = this.buildCreate(input)
+    await this.shop.submit(build)
+    return id
+  }
+
+  // The create as a build, for writing several operations together (import).
+  buildCreate(input: ProductInput): { id: Id, build: OperationBuild } {
     const { barcodes, ...fields } = this.shop.parse(ProductInputSchema, input)
     const id = this.shop.newId()
     const withIds = barcodes.map((barcode) => ({ id: this.shop.newId(), ...barcode }))
-    await this.shop.submit((_context, catalog) => {
-      checkSku(catalog, fields.sku, id)
-      checkCategory(catalog, fields.categoryId)
-      checkBarcodesFree(catalog, barcodes.map((barcode) => barcode.barcode))
-      return { type: 'product.create', payload: { id, ...fields, barcodes: withIds } }
-    })
-    return id
+    return {
+      id,
+      build: (_context, catalog) => {
+        checkSku(catalog, fields.sku, id)
+        checkCategory(catalog, fields.categoryId)
+        checkBarcodesFree(catalog, barcodes.map((barcode) => barcode.barcode))
+        return { type: 'product.create', payload: { id, ...fields, barcodes: withIds } }
+      },
+    }
   }
 
   // Sends only the fields that change; an edit that changes nothing adds no
   // operation.
   async update(id: Id, input: ProductChanges): Promise<void> {
+    await this.shop.submit(this.buildUpdate(id, input))
+  }
+
+  // The update as a build, for writing several operations together (import).
+  buildUpdate(id: Id, input: ProductChanges): OperationBuild {
     const changes = this.shop.parse(ProductFieldsSchema.partial(), input)
-    await this.shop.submit((_context, catalog) => {
+    return (_context, catalog) => {
       const product = findProduct(catalog, id)
       // zod's `partial()` keeps a key given as `undefined`, which means unchanged.
       const entries = Object.entries(changes as Record<string, unknown>)
@@ -131,7 +145,7 @@ export class ProductService {
       if (changed.sku !== undefined) checkSku(catalog, changed.sku, id)
       if (changed.categoryId !== undefined) checkCategory(catalog, changed.categoryId)
       return { type: 'product.update', baseVersion: product.version, payload: { id, changes: changed } }
-    })
+    }
   }
 
   // Deleted products leave lists and scans but stay in history. Deleting a
@@ -155,14 +169,23 @@ export class ProductService {
 
   // Attaches a barcode to a live product. Returns the barcode's id.
   async addBarcode(productId: Id, input: BarcodeInput): Promise<Id> {
+    const { id, build } = this.buildAddBarcode(productId, input)
+    await this.shop.submit(build)
+    return id
+  }
+
+  // Adding a barcode as a build, for writing several operations together.
+  buildAddBarcode(productId: Id, input: BarcodeInput): { id: Id, build: OperationBuild } {
     const fields = this.shop.parse(BarcodeFieldsSchema, input)
     const id = this.shop.newId()
-    await this.shop.submit((_context, catalog) => {
-      if (findProduct(catalog, productId).deletedAt !== null) throw new ServiceError('notFound')
-      checkBarcodesFree(catalog, [fields.barcode])
-      return { type: 'barcode.add', payload: { id, productId, ...fields } }
-    })
-    return id
+    return {
+      id,
+      build: (_context, catalog) => {
+        if (findProduct(catalog, productId).deletedAt !== null) throw new ServiceError('notFound')
+        checkBarcodesFree(catalog, [fields.barcode])
+        return { type: 'barcode.add', payload: { id, productId, ...fields } }
+      },
+    }
   }
 
   async removeBarcode(barcodeId: Id): Promise<void> {
