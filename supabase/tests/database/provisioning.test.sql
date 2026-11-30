@@ -2,7 +2,7 @@
 -- secret key may call them, and each is all or nothing.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(19);
 
 -- ---------------------------------------------------------------------------
 -- Only service_role may execute them.
@@ -27,6 +27,27 @@ select ok(
   and has_function_privilege('service_role', 'public.add_shop_member(uuid, uuid, text, text)', 'execute')
   and has_function_privilege('service_role', 'public.set_shop_status(uuid, text)', 'execute'),
   'the secret key can call all three'
+);
+
+-- The secret key gets exactly the table rights provisioning needs, granted in
+-- a migration: hosted projects do not grant service_role new tables by default.
+select ok(
+  has_table_privilege('service_role', 'public.tenants', 'insert')
+  and has_table_privilege('service_role', 'public.profiles', 'insert')
+  and has_table_privilege('service_role', 'public.memberships', 'insert')
+  and has_column_privilege('service_role', 'public.tenants', 'status', 'update'),
+  'the secret key may create shops and people and change a shop''s status'
+);
+select ok(
+  not has_table_privilege('service_role', 'public.tenants', 'delete')
+  and not has_table_privilege('service_role', 'public.profiles', 'delete')
+  and not has_table_privilege('service_role', 'public.memberships', 'delete'),
+  'the secret key cannot delete shops or people'
+);
+select ok(
+  not has_column_privilege('service_role', 'public.tenants', 'name', 'update')
+  and not has_table_privilege('service_role', 'public.memberships', 'update'),
+  'the secret key cannot rename a shop or change a membership'
 );
 
 set local role service_role;
