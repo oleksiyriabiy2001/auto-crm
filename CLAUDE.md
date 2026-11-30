@@ -28,7 +28,7 @@ Run from the repo root:
 - `pnpm test:contract`: contract suite against local Supabase (needs `supabase start`; not part of `pnpm test`)
 - `pnpm test:e2e`: Playwright tests in `apps/crm/e2e` against a production build on local Supabase (needs `supabase start`; first run `pnpm --filter @auto-crm/crm exec playwright install chromium`). They include the phase 2 offline gate.
 
-Git hooks (`.githooks.gitconfig`): pre-commit lints staged files, pre-push runs type-check and tests. CI (`.github/workflows/ci.yml`) runs lint, type-check, test and build, plus a job with local Supabase for pgTAP, contract and end-to-end tests. Actions are pinned to commit SHAs; keep them pinned.
+Git hooks (`.githooks.gitconfig`): pre-commit lints staged files, pre-push runs type-check and tests. CI (`.github/workflows/ci.yml`) runs lint, type-check, test and build, plus a job with local Supabase for pgTAP, contract and end-to-end tests. A green push to `main` then deploys to staging (`deploy-staging`: `supabase db push --remote`, then `wrangler deploy -e staging`), with secrets and variables in the GitHub `staging` environment. Actions are pinned to commit SHAs; keep them pinned.
 
 ## Dependencies
 
