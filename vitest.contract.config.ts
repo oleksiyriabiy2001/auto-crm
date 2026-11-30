@@ -35,7 +35,7 @@ export default defineConfig({
         test: {
           name: 'contract-supabase',
           root: 'packages/adapter-supabase',
-          include: ['src/**/*.contract.test.ts'],
+          include: ['src/**/*.contract.test.ts', 'provisioning/**/*.contract.test.ts'],
           environment: 'node',
           testTimeout: 30_000,
           hookTimeout: 30_000,

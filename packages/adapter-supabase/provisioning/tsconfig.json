@@ -1,0 +1,12 @@
+// The provisioning script runs in Node (built-in type stripping), unlike the
+// browser gateway in src/: Node types, `.ts` import extensions, and only
+// syntax Node can strip.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["./**/*.ts"]
+}

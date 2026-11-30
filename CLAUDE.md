@@ -25,6 +25,7 @@ Run from the repo root:
 - `pnpm type-check`
 - `pnpm test`, or `pnpm test --project core -t "name"` for one project or test
 - `supabase start` / `supabase stop` / `supabase db reset` / `supabase test db`: see `supabase/CLAUDE.md`
+- `pnpm provision <command>`: create shops and accounts, suspend or reactivate a shop. Targets local Supabase; `--env staging` reads the git-ignored `.env.staging.local` and asks before each change. Never run `seed.sql` against a cloud project.
 - `pnpm test:contract`: contract suite against local Supabase (needs `supabase start`; not part of `pnpm test`)
 - `pnpm test:e2e`: Playwright tests in `apps/crm/e2e` against a production build on local Supabase (needs `supabase start`; first run `pnpm --filter @auto-crm/crm exec playwright install chromium`). They include the phase 2 offline gate.
 
