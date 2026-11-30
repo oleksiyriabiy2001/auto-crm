@@ -57,6 +57,17 @@ const signOut = async () => {
             {{ t('layout.nav.products') }}
           </RouterLink>
           <RouterLink
+            v-if="can('scan')"
+            :to="{ name: 'scan' }"
+            class="
+              text-gray-700
+              hover:text-gray-900
+            "
+            active-class="font-medium text-blue-700"
+          >
+            {{ t('layout.nav.scan') }}
+          </RouterLink>
+          <RouterLink
             v-if="can('manageCategories')"
             :to="{ name: 'categories' }"
             class="

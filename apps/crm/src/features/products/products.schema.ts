@@ -1,25 +1,10 @@
-import { IdSchema, MoneyMinorSchema, MovementTypeSchema, ProductUnitSchema, QuantitySchema, toQuantityDelta, validateMovement } from '@auto-crm/core'
+import { IdSchema, MovementTypeSchema, ProductUnitSchema, QuantitySchema, toQuantityDelta, validateMovement } from '@auto-crm/core'
 import { z } from 'zod'
+
+import { MoneyTextSchema, QuantityTextSchema } from '@/shared/number-text'
 
 // zod schemas for the product forms: they turn what the user typed into the
 // product service's input. The service validates again.
-
-// Spaces (including the narrow ones Intl puts in numbers) are ignored, and a
-// comma or a dot separates the decimals.
-const numberText = (maxDecimals: number) =>
-  z.string().transform((text) => text.replace(/\s/g, '').replace(',', '.'))
-    .refine((text) => text === '' || new RegExp(`^\\d+(\\.\\d{1,${maxDecimals}})?$`).test(text))
-
-// Hryvnias as typed, e.g. "250,50", to kopiykas. Blank is no price. Too large
-// an amount fails here, like it would in the service.
-const MoneyText = numberText(2).transform((text) => {
-  if (text === '') return null
-  const [whole = '0', fraction = ''] = text.split('.')
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
-}).pipe(MoneyMinorSchema.nullable())
-
-// A quantity with up to three decimals that fits the database. Blank is none.
-const QuantityText = numberText(3).transform((text) => (text === '' ? null : Number(text))).pipe(QuantitySchema.nullable())
 
 // Trimmed text; blank is none.
 const OptionalText = z.string().trim().transform((text) => (text === '' ? null : text))
@@ -30,9 +15,9 @@ export const ProductFormSchema = z.object({
   description: OptionalText,
   categoryId: IdSchema.nullable(),
   unit: ProductUnitSchema,
-  costPrice: MoneyText,
-  salePrice: MoneyText,
-  minStock: QuantityText,
+  costPrice: MoneyTextSchema,
+  salePrice: MoneyTextSchema,
+  minStock: QuantityTextSchema,
   locationNote: OptionalText,
 }).transform(({ costPrice, salePrice, ...fields }) => ({
   ...fields,

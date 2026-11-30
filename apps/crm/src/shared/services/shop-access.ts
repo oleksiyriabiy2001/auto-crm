@@ -17,6 +17,9 @@ export interface ShopAccessDeps {
 
 // An operation before the envelope is added. Distributes over the union, so
 // each operation type keeps its own payload.
+// Builds one operation from the shop's current data; see `submit`.
+export type OperationBuild = (context: ShopContext, catalog: OverlaidCatalog) => OperationDraft | null
+
 export type OperationDraft = Operation extends infer O
   ? O extends Operation ? Omit<O, 'id' | 'clientTimestamp' | 'deviceId'> : never
   : never
@@ -77,24 +80,37 @@ export class ShopAccess {
   // transaction, so the checks and the write see the same data. `build` may
   // read through the repositories and throws a ServiceError to refuse; it
   // returns null when there is nothing to change. Returns the operation added.
-  async submit(build: (context: ShopContext, catalog: OverlaidCatalog) => OperationDraft | null): Promise<Operation | null> {
+  async submit(build: OperationBuild): Promise<Operation | null> {
+    return (await this.submitMany([build]))[0] ?? null
+  }
+
+  // Like `submit` for several operations at once, all or nothing: one refusal
+  // saves none of them. Each build sees the catalog with the operations built
+  // before it applied, and the sync is requested once. Returns the operations
+  // added, in order.
+  async submitMany(builds: readonly OperationBuild[]): Promise<Operation[]> {
     const context = this.context()
-    const operation = await context.transactions.run(async () => {
-      const catalog = await this.catalog(context, await this.unconfirmed(context))
-      const draft = build(context, catalog)
-      if (draft === null) return null
-      const parsed = this.parse(OperationSchema, {
-        ...draft,
-        id: this.deps.newId(),
-        clientTimestamp: this.deps.now().toISOString(),
-        deviceId: context.deviceId,
-      })
-      if (!can(context.role, requiredCapability(parsed))) throw new ServiceError('forbidden')
-      await context.repositories.outbox.add({ operation: parsed, userId: context.userId, status: 'pending' })
-      return parsed
+    const operations = await context.transactions.run(async () => {
+      let catalog = await this.catalog(context, await this.unconfirmed(context))
+      const added: Operation[] = []
+      for (const build of builds) {
+        const draft = build(context, catalog)
+        if (draft === null) continue
+        const operation = this.parse(OperationSchema, {
+          ...draft,
+          id: this.deps.newId(),
+          clientTimestamp: this.deps.now().toISOString(),
+          deviceId: context.deviceId,
+        })
+        if (!can(context.role, requiredCapability(operation))) throw new ServiceError('forbidden')
+        await context.repositories.outbox.add({ operation, userId: context.userId, status: 'pending' })
+        catalog = replayCatalog(catalog, [operation], context)
+        added.push(operation)
+      }
+      return added
     })
-    if (operation) this.deps.requestSync()
-    return operation
+    if (operations.length > 0) this.deps.requestSync()
+    return operations
   }
 }
 

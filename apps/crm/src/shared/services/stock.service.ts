@@ -3,7 +3,7 @@ import { IdSchema, MovementTypeSchema, QuantitySchema, toQuantityDelta } from '@
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
-import type { ShopAccess } from './shop-access'
+import type { OperationBuild, ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
 // The quantity is what the user typed: how much was received, sold, consumed
@@ -25,9 +25,23 @@ export class StockService {
   // so history stays correct when the product changes later. Negative stock
   // is allowed. Returns the movement's id.
   async recordMovement(input: MovementInput): Promise<Id> {
+    const { id, build } = this.movement(input)
+    await this.shop.submit(build)
+    return id
+  }
+
+  // SCN-3: a scanned list (received, sold or consumed) recorded together:
+  // all of it or, if one movement is refused, none. Returns the ids in order.
+  async recordMovements(inputs: readonly MovementInput[]): Promise<Id[]> {
+    const movements = inputs.map((input) => this.movement(input))
+    await this.shop.submitMany(movements.map((movement) => movement.build))
+    return movements.map((movement) => movement.id)
+  }
+
+  private movement(input: MovementInput): { id: Id, build: OperationBuild } {
     const { productId, type, quantity, note } = this.shop.parse(MovementInputSchema, input)
     const id = this.shop.newId()
-    await this.shop.submit((_context, catalog) => {
+    const build: OperationBuild = (_context, catalog) => {
       // A sale of a deleted product still happened, so deleted products count.
       const product = catalog.products.find((row) => row.id === productId)
       if (!product) throw new ServiceError('notFound')
@@ -45,8 +59,8 @@ export class StockService {
           occurredAt: this.shop.now().toISOString(),
         },
       }
-    })
-    return id
+    }
+    return { id, build }
   }
 }
 

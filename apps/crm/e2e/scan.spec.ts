@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test'
 
 import { PRODUCT, scan, signIn, STAFF, waitForServiceWorker, waitForSync } from './helpers'
 
-// Seeded barcode of PRODUCT (supabase/seed.sql).
+// Seeded barcodes (supabase/seed.sql).
 const PRODUCT_BARCODE = '4011558000000'
+const ANTIFREEZE = 'Антифриз G12+, 1 л'
+const ANTIFREEZE_BARCODE = '4820000000024'
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, STAFF)
@@ -35,4 +37,40 @@ test('typing in a field stays typing: a scan into the search box searches', asyn
   await expect(search).toHaveValue(PRODUCT_BARCODE)
   await expect(page.getByRole('heading', { name: 'Товари' })).toBeVisible()
   await expect(page.getByRole('link', { name: PRODUCT, exact: true }).filter({ visible: true })).toBeVisible()
+})
+
+test.describe('scan screen', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('link', { name: 'Сканування' }).click()
+    await expect(page.getByRole('heading', { name: 'Сканування' })).toBeVisible()
+  })
+
+  test('lookup mode shows the scanned product without leaving the screen', async ({ page }) => {
+    await scan(page, PRODUCT_BARCODE)
+    await expect(page.getByRole('heading', { name: PRODUCT, level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Сканування' })).toBeVisible()
+  })
+
+  test('receive mode: scans build a list that survives a reload and is recorded together offline', async ({ page, context }) => {
+    await waitForServiceWorker(page)
+    await page.getByRole('button', { name: 'Надходження' }).click()
+    await scan(page, PRODUCT_BARCODE)
+    await scan(page, ANTIFREEZE_BARCODE)
+    await scan(page, PRODUCT_BARCODE)
+    await expect(page.getByLabel(`Кількість: ${PRODUCT}`)).toHaveValue('2')
+    await expect(page.getByLabel(`Кількість: ${ANTIFREEZE}`)).toHaveValue('1')
+
+    await page.reload()
+    await expect(page.getByLabel(`Кількість: ${PRODUCT}`)).toHaveValue('2')
+
+    await context.setOffline(true)
+    await page.getByRole('button', { name: 'Записати надходження (2)' }).click()
+    await expect(page.getByText('Записано рухів: 2')).toBeVisible()
+    await expect(page.getByText('Не синхронізовано: 2')).toBeVisible()
+    await expect(page.getByLabel(`Кількість: ${PRODUCT}`)).toBeHidden()
+
+    await context.setOffline(false)
+    await waitForSync(page)
+    await expect(page.getByText('Не синхронізовано: 2')).toBeHidden()
+  })
 })

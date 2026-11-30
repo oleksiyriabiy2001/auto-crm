@@ -92,6 +92,34 @@ describe('StockService', () => {
     expect((await shop.outbox())[1]).toMatchObject({ payload: { unitPriceMinor: 30_000 } })
   })
 
+  it('records a list of movements together, in order, with one sync request', async () => {
+    const ids = await service.recordMovements([
+      { productId: FILTER, type: 'receive', quantity: 3, note: null },
+      { productId: OLD, type: 'receive', quantity: 1, note: null },
+    ])
+    expect((await shop.outbox()).map((op) => op.type === 'stock.move' && op.payload.id)).toStrictEqual(ids)
+    expect(await quantity()).toBe(5)
+    expect(shop.syncRequests()).toBe(1)
+  })
+
+  it('saves none of a list when one movement is refused', async () => {
+    await expect(service.recordMovements([
+      { productId: FILTER, type: 'receive', quantity: 3, note: null },
+      { productId: testId(99), type: 'receive', quantity: 1, note: null },
+    ])).rejects.toMatchObject({ code: 'notFound' })
+    expect(await shop.outbox()).toStrictEqual([])
+    expect(await quantity()).toBe(2)
+    expect(shop.syncRequests()).toBe(0)
+  })
+
+  it('refuses an invalid movement in a list before saving anything', async () => {
+    await expect(service.recordMovements([
+      { productId: FILTER, type: 'receive', quantity: 3, note: null },
+      { productId: FILTER, type: 'sale', quantity: 0, note: null },
+    ])).rejects.toMatchObject({ code: 'invalid' })
+    expect(await shop.outbox()).toStrictEqual([])
+  })
+
   it('lets staff receive, sell and consume, but not adjust, write off or set an initial count', async () => {
     const staff = createTestShop('staff')
     await staff.seed({ products: [serverProduct(FILTER)] })
