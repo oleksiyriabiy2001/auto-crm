@@ -18,9 +18,9 @@ export default defineConfig({
         test: {
           name: 'adapter-supabase',
           root: 'packages/adapter-supabase',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'provisioning/**/*.test.ts'],
           // Run against local Supabase by `pnpm test:contract`.
-          exclude: ['src/**/*.contract.test.ts'],
+          exclude: ['**/*.contract.test.ts'],
           environment: 'node',
         },
       },

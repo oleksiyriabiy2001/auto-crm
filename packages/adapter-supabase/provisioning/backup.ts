@@ -6,17 +6,19 @@
 // A dump holds the rows of the public, private and auth schemas (logins with
 // their password hashes), not the schema itself: that comes from
 // supabase/migrations, so restore into a database at the dump's migration.
+// The local restore loads only logins (auth.users, auth.identities) from auth.
 // --env local (the default) dumps `supabase start`. Any other name reads
 // SUPABASE_DB_URL from .env.<name>.local in the repo root (git-ignored).
 // Needs Docker: the Supabase CLI runs pg_dump in a container, and the restore
 // runs psql in the local database container.
 import { execFileSync } from 'node:child_process'
-import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
+import { keepAuthTables } from './dump-filter.ts'
 import { loadEnvFile, REPO_ROOT } from './env-file.ts'
 
 const EnvSchema = z.object({
@@ -53,14 +55,15 @@ const backup = (envName: string, outDir: string) => {
   print(`Backup written: ${file} (${Math.round(statSync(file).size / 1024)} KiB)`)
 }
 
-const psql = (container: string, args: string[], stdin: number | 'ignore' = 'ignore') =>
+const psql = (container: string, args: string[], input = '') =>
   execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', ...args], {
     encoding: 'utf8',
-    stdio: [stdin, 'pipe', 'inherit'],
+    input,
+    stdio: ['pipe', 'pipe', 'inherit'],
   })
 
 const restore = async (file: string) => {
-  statSync(file)
+  const dump = keepAuthTables(readFileSync(file, 'utf8'), ['users', 'identities'])
   // Throws when the local stack is not running.
   execFileSync('supabase', ['status', '-o', 'json'], { cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
   const projectId = /^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(resolve(REPO_ROOT, 'supabase/config.toml'), 'utf8'))?.[1]
@@ -74,12 +77,7 @@ const restore = async (file: string) => {
   const container = `supabase_db_${projectId}`
   // The dump turns triggers off itself (session_replication_role = replica),
   // so rows keep their server_seq, updated_at and version as dumped.
-  const fd = openSync(file, 'r')
-  try {
-    psql(container, ['--single-transaction', '--quiet', '--file', '-', '--command', `select setval('private.server_seq', (select last_value from private.server_seq) + ${SEQUENCE_JUMP})`], fd)
-  } finally {
-    closeSync(fd)
-  }
+  psql(container, ['--single-transaction', '--quiet', '--file', '-', '--command', `select setval('private.server_seq', (select last_value from private.server_seq) + ${SEQUENCE_JUMP})`], dump)
   const counts = psql(container, ['--tuples-only', '--no-align', '--field-separator', ': ', '--command', `
     select 'shops', count(*) from public.tenants
     union all select 'logins', count(*) from auth.users
