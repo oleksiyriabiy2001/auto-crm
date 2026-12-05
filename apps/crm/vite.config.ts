@@ -49,7 +49,7 @@ export default defineConfig({
         ],
       },
     }),
-    // Uploads source maps to Sentry (src/plugins/monitoring.ts) so stack
+    // Uploads source maps to Sentry (src/plugins/sentry.plugin.ts) so stack
     // traces are readable, and injects the release (the commit) into the
     // app. Runs only where SENTRY_AUTH_TOKEN is set: the staging deploy job.
     // Source maps never ship: they go to Sentry and are left out of dist.

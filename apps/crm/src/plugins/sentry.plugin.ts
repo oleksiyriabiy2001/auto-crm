@@ -19,7 +19,7 @@ let enabled = false
 
 // A Vue plugin: Sentry's Vue integration installs itself as the app's error
 // handler, so component errors are reported too.
-export const monitoring: Plugin = (app) => {
+export const sentryPlugin: Plugin = (app) => {
   const env = EnvSchema.parse(import.meta.env)
   if (env.VITE_SENTRY_DSN === undefined) return
   Sentry.init({
@@ -34,7 +34,8 @@ export const monitoring: Plugin = (app) => {
     dataCollection: {
       userInfo: false,
       cookies: false,
-      httpHeaders: false,
+      // Browser and OS help with camera, barcode reader and storage bugs.
+      httpHeaders: { request: { allow: ['User-Agent'] }, response: false },
       httpBodies: [],
       urlQueryParams: false,
       stackFrameVariables: false,

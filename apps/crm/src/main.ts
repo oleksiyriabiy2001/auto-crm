@@ -5,13 +5,13 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { i18n } from './i18n'
-import { monitoring } from './plugins/monitoring'
+import { sentryPlugin } from './plugins/sentry.plugin'
 import router from './router'
 import { useSessionStore } from './shared/stores/session.store'
 
 const app = createApp(App)
 // First, so errors during start-up are reported too.
-app.use(monitoring)
+app.use(sentryPlugin)
 const pinia = createPinia()
 
 app.use(pinia)

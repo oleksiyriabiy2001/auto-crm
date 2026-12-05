@@ -14,7 +14,7 @@ import {
   DexieTransactionRunner,
 } from '@/data/repositories'
 import { gateway } from '@/gateway'
-import { reportSyncProblem, setMonitoringShop } from '@/plugins/monitoring'
+import { reportSyncProblem, setMonitoringShop } from '@/plugins/sentry.plugin'
 
 import type { SyncEngineOptions, SyncRepositories, SyncStatus } from './sync-engine'
 import { SyncEngine } from './sync-engine'
