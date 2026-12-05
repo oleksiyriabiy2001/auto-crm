@@ -4,6 +4,7 @@
 - `src/gateway.ts` is the composition root and the only place that picks the backend. Only services and the sync engine import it.
 - Supabase URL and publishable key come from `VITE_SUPABASE_*` env vars (`.env.development` holds local defaults).
 - Routes need a session unless `meta.public` is set.
+- Error tracking: `src/plugins/monitoring.ts` is the only module that imports `@sentry/vue`. It stays off unless the build sets `VITE_SENTRY_DSN`. The sync engine reports through its `report` option and `SyncService` through `onShopChange`. Reports carry ids, operation types and error details only, never shop data (names, notes, emails); keep breadcrumbs that could hold it off.
 - Hosting: Cloudflare Workers static assets, configured in `wrangler.jsonc` (SPA mode, `staging` environment). `public/_headers` makes `/assets/*` immutable; everything else revalidates, which `sw.js` and `index.html` need. Check a build locally with `pnpm build`, then `pnpm --filter @auto-crm/crm exec wrangler dev -e staging`.
 - Vitest project `crm` (`pnpm test --project crm`) runs `src/**/*.test.ts` in Node. Tests of `src/data/` pass an in-memory IndexedDB from `fake-indexeddb` to `LocalDatabase`, a fresh `IDBFactory` per test. UI code is verified with `pnpm type-check` and Playwright (`apps/crm/e2e`, `pnpm test:e2e`, run against `vite build --mode development` + `vite preview`, so the service worker is real). E2E tests share the seeded shop: make each run's data unique (e.g. a random note) and leave nothing unsynced.
 
@@ -34,6 +35,7 @@ src/
   data/                       Dexie: LocalDatabase (one per shop), DeviceDatabase, the core repository interfaces
   sync/                       SyncEngine (push, pull, backoff) and SyncService (starts it for a session)
   router/index.ts             combines feature routes, guards sign-in
+  plugins/                    app-wide Vue plugins installed in main.ts (monitoring.ts: error tracking)
   gateway.ts                  picks the backend
 ```
 

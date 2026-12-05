@@ -2,9 +2,11 @@ import type {
   AuditLogRepository,
   CategoryRepository,
   Id,
+  OperationType,
   OutboxRepository,
   ProductBarcodeRepository,
   ProductRepository,
+  RejectReason,
   RemoteGateway,
   StockMovementRepository,
   SyncStateRepository,
@@ -46,6 +48,12 @@ export interface SyncStatus {
   lastSyncedAt: UtcTimestamp | null
 }
 
+// What the engine tells error tracking. Never carries shop data: a refused
+// change is reported by its type and reason, not its payload.
+export type SyncProblem
+  = | { kind: 'syncFailed', error: unknown }
+    | { kind: 'rejected', operationType: OperationType, reason: RejectReason }
+
 export interface SyncEngineOptions {
   batchSize: number // operations per push
   pollIntervalMs: number // how often to pull other devices' changes
@@ -60,6 +68,7 @@ export interface SyncEngineOptions {
   withLock: <T>(work: () => Promise<T>) => Promise<T>
   // The user may see the audit log (AUD-1).
   pullAuditLog: boolean
+  report: (problem: SyncProblem) => void
 }
 
 export const DEFAULT_SYNC_OPTIONS: SyncEngineOptions = {
@@ -76,6 +85,7 @@ export const DEFAULT_SYNC_OPTIONS: SyncEngineOptions = {
   },
   withLock: (work) => work(),
   pullAuditLog: false,
+  report: () => undefined,
 }
 
 export class SyncEngine {
@@ -88,6 +98,9 @@ export class SyncEngine {
   private stopped = false // by stop(): the database may be closed already
   private halted = false // by stop(), an expired session or denied access
   private failures = 0
+  // A failure was reported and no cycle has succeeded since, so retries of
+  // the same failure don't report it again.
+  private failureReported = false
 
   constructor(
     private readonly gateway: RemoteGateway,
@@ -168,6 +181,7 @@ export class SyncEngine {
     try {
       await this.options.withLock(() => this.cycle())
       this.failures = 0
+      this.failureReported = false
       this.update({ phase: 'idle' })
     } catch (error) {
       if (this.stopped) return
@@ -179,6 +193,7 @@ export class SyncEngine {
     } catch (error) {
       if (this.stopped) return
       console.error('Sync status failed', error)
+      this.options.report({ kind: 'syncFailed', error })
     }
     if (nextDelay !== null && !this.halted) {
       this.schedule(this.runAgain ? 0 : nextDelay)
@@ -201,20 +216,26 @@ export class SyncEngine {
       const { results } = await this.gateway.pushOperations({ operations: batch.map((entry) => entry.operation) })
       const resultById = new Map(results.map((result) => [result.operationId, result]))
 
-      const { suspended, missing } = await this.transactions.run(async () => {
+      const { suspended, missing, rejected } = await this.transactions.run(async () => {
         const accepted: Id[] = []
-        const outcome = { suspended: false, missing: false }
+        const outcome = { suspended: false, missing: false, rejected: [] as SyncProblem[] }
         for (const { operation } of batch) {
           const result = resultById.get(operation.id)
           if (result === undefined) outcome.missing = true
           else if (result.status !== 'rejected') accepted.push(operation.id)
           // Not the user's fault: keep it pending for when the shop is active.
           else if (result.reason === 'tenantSuspended') outcome.suspended = true
-          else await outbox.markRejected(operation.id, result.reason)
+          else {
+            await outbox.markRejected(operation.id, result.reason)
+            outcome.rejected.push({ kind: 'rejected', operationType: operation.type, reason: result.reason })
+          }
         }
         await outbox.markAccepted(accepted)
         return outcome
       })
+      // Only once the transaction has committed: a rolled-back batch is
+      // pushed again and would be reported twice.
+      for (const problem of rejected) this.options.report(problem)
 
       if (suspended) throw new GatewayError('accessDenied')
       // Retrying at once would send the same batch forever.
@@ -270,7 +291,11 @@ export class SyncEngine {
       this.update({ phase: code === 'sessionExpired' ? 'signInRequired' : 'accessDenied' })
       return null
     }
-    if (code !== 'network') console.error('Sync failed', error)
+    if (code !== 'network') {
+      console.error('Sync failed', error)
+      if (!this.failureReported) this.options.report({ kind: 'syncFailed', error })
+      this.failureReported = true
+    }
     this.failures += 1
     this.update({ phase: code === 'network' ? 'offline' : 'error' })
     return this.backoff()

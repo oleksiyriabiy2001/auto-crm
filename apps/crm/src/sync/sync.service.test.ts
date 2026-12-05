@@ -8,6 +8,7 @@ import { LocalDatabase } from '@/data/local-database'
 
 import { FAKE_TENANT, FAKE_USER, FakeGateway } from './fake-gateway'
 import type { SyncStatus } from './sync-engine'
+import type { MonitoredShop } from './sync.service'
 import { SyncService } from './sync.service'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
@@ -26,6 +27,7 @@ const NOW = '2026-11-22T10:00:00.000Z'
 let now: Date
 let persistence: () => Promise<boolean>
 let persistenceRequests: number
+let shops: (MonitoredShop | null)[]
 
 const createService = () => new SyncService({
   now: () => now,
@@ -39,6 +41,9 @@ const createService = () => new SyncService({
   isOnline: () => online,
   watchNetwork: () => () => undefined,
   lock: (_name, work) => work(),
+  onShopChange: (shop) => {
+    shops.push(shop)
+  },
   engineOptions: { setTimer: () => 0, clearTimer: () => undefined },
 })
 
@@ -61,6 +66,7 @@ beforeEach(() => {
   now = new Date(NOW)
   persistence = () => Promise.resolve(true)
   persistenceRequests = 0
+  shops = []
   service = createService()
 })
 
@@ -126,6 +132,14 @@ describe('SyncService', () => {
 
     service.stop()
     expect(service.getContext()).toBeNull()
+  })
+
+  it('tells error tracking which shop is open, and when none is', async () => {
+    await service.start(session)
+    service.stop()
+    service.stop()
+
+    expect(shops).toStrictEqual([{ tenantId: FAKE_TENANT, userId: FAKE_USER, role: 'staff' }, null])
   })
 
   it('has no shop context when start fails', async () => {

@@ -14,6 +14,7 @@ import {
   DexieTransactionRunner,
 } from '@/data/repositories'
 import { gateway } from '@/gateway'
+import { reportSyncProblem, setMonitoringShop } from '@/plugins/monitoring'
 
 import type { SyncEngineOptions, SyncRepositories, SyncStatus } from './sync-engine'
 import { SyncEngine } from './sync-engine'
@@ -30,7 +31,16 @@ export interface SyncServiceDeps {
   watchNetwork: (onOnline: () => void, onOffline: () => void) => () => void
   // Runs `work` while holding the named lock, across tabs.
   lock: <T>(name: string, work: () => Promise<T>) => Promise<T>
+  // Tells error tracking whose reports these are; null when no shop is open.
+  onShopChange: (shop: MonitoredShop | null) => void
   engineOptions?: Partial<SyncEngineOptions>
+}
+
+// Ids and role only: no names or emails leave the device in error reports.
+export interface MonitoredShop {
+  tenantId: Id
+  userId: Id
+  role: Role
 }
 
 // What services need to work in the signed-in user's shop: who is acting,
@@ -111,6 +121,7 @@ export class SyncService {
         },
       ),
     }
+    this.deps.onShopChange({ tenantId: context.tenantId, userId: context.userId, role: context.role })
     // Best effort: browsers may refuse, and the unsynced count stays visible
     // either way.
     this.deps.requestPersistence().catch(() => false)
@@ -128,6 +139,7 @@ export class SyncService {
     unsubscribe()
     db.close()
     this.active = null
+    this.deps.onShopChange(null)
   }
 
   // The session of the user who last opened a shop on this device, for an
@@ -208,4 +220,6 @@ export const syncService = new SyncService({
   },
   // Web Locks keep two tabs of one shop from syncing at once.
   lock: (name, work) => ('locks' in navigator ? navigator.locks.request(name, work) : work()),
+  onShopChange: setMonitoringShop,
+  engineOptions: { report: reportSyncProblem },
 })

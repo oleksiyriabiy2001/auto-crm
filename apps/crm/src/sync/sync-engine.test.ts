@@ -16,7 +16,7 @@ import {
 } from '@/data/repositories'
 
 import { FAKE_TENANT, FAKE_USER, FakeGateway } from './fake-gateway'
-import type { SyncRepositories, SyncStatus } from './sync-engine'
+import type { SyncProblem, SyncRepositories, SyncStatus } from './sync-engine'
 import { SyncEngine } from './sync-engine'
 
 const OTHER_USER = '0190a5d0-0000-7000-8000-0000000000a2'
@@ -112,6 +112,7 @@ let gateway: FakeGateway
 let timers: ManualTimers
 let repositories: SyncRepositories
 let engine: SyncEngine
+let reports: SyncProblem[]
 
 const queue = async (operation: Operation, userId = FAKE_USER): Promise<void> => {
   await repositories.outbox.add({ operation, userId, status: 'pending' })
@@ -123,6 +124,7 @@ beforeEach(() => {
   db = new LocalDatabase(FAKE_TENANT, { indexedDB: new IDBFactory(), IDBKeyRange })
   gateway = new FakeGateway()
   timers = new ManualTimers()
+  reports = []
   repositories = {
     categories: new DexieCategoryRepository(db),
     products: new DexieProductRepository(db),
@@ -138,6 +140,9 @@ beforeEach(() => {
     random: () => 1,
     setTimer: timers.set,
     clearTimer: timers.clear,
+    report: (problem) => {
+      reports.push(problem)
+    },
   })
 })
 
@@ -429,5 +434,55 @@ describe('scheduling', () => {
     await engine.syncNow()
 
     expect(seen).toStrictEqual(['syncing', 'idle', 'idle'])
+  })
+})
+
+describe('reporting', () => {
+  beforeEach(() => {
+    gateway.addRow(remoteProduct)
+  })
+
+  it('reports a server error once while it keeps failing, and again after a success', async () => {
+    const error = new GatewayError('unknown')
+    gateway.failNext('pull')
+    gateway.failNext('pull', error)
+    gateway.failNext('pull', error)
+
+    await engine.syncNow()
+    await engine.syncNow()
+    await engine.syncNow()
+    expect(reports).toStrictEqual([{ kind: 'syncFailed', error }])
+
+    await engine.syncNow()
+    gateway.failNext('pull', error)
+    await engine.syncNow()
+    expect(reports).toHaveLength(2)
+  })
+
+  it.each(['network', 'sessionExpired', 'accessDenied'] as const)('does not report %s', async (code) => {
+    gateway.failNext('pull', new GatewayError(code))
+
+    await engine.syncNow()
+
+    expect(reports).toStrictEqual([])
+  })
+
+  it('reports a refused change by its type and reason only', async () => {
+    const refused = sale()
+    await queue(refused)
+    gateway.decide = (op) => (op.id === refused.id ? { operationId: op.id, status: 'rejected', reason: 'forbidden' } : undefined)
+
+    await engine.syncNow()
+
+    expect(reports).toStrictEqual([{ kind: 'rejected', operationType: 'stock.move', reason: 'forbidden' }])
+  })
+
+  it('does not report changes held back by a suspended shop', async () => {
+    await queue(sale())
+    gateway.decide = (op) => ({ operationId: op.id, status: 'rejected', reason: 'tenantSuspended' })
+
+    await engine.syncNow()
+
+    expect(reports).toStrictEqual([])
   })
 })
