@@ -10,7 +10,7 @@ How the app is deployed and how shops are set up. For the platform owner. No sec
 | Staging | https://auto-crm-staging.oleksiyriabiy.workers.dev | Supabase project `auto-crm-staging` (`sqwabnyhvnunkloixwpp`, London, Free plan) | Test shops only |
 | Production | Not created yet | Not created yet | See "Before the first real shop" |
 
-Staging is on the Supabase Free plan: it has **no backups** and pauses after 7 days without activity (restore it from the dashboard). Don't keep anything there you would mind losing.
+Staging is on the Supabase Free plan: it has **no backups** of its own (make one with `pnpm backup`, see "Backups and restore") and pauses after 7 days without activity (restore it from the dashboard). Don't keep anything there you would mind losing.
 
 ## Deploys
 
@@ -95,6 +95,100 @@ On their next sync attempt, a suspended shop's devices show a red "access closed
 
 If a command fails after creating the login, the script deletes that login again, so the same email can be used on the next try.
 
+## Backups and restore
+
+### What a backup is
+
+`pnpm backup` writes one SQL file with every row of the database:
+- shops, people and memberships;
+- products, categories, barcodes and stock movements;
+- the audit log;
+- logins (`auth` schema), including emails and password hashes.
+
+It does not contain the tables and functions themselves: those come from `supabase/migrations`. It also leaves out the dashboard settings and keys (see "Settings made by hand" above) and the app itself.
+
+Files go to `~/auto-crm-backups/<env>-<UTC time>.sql`, readable by your user only. A backup holds every shop's data and password hashes, so treat it like a secret:
+- keep it out of git, chats and shared or cloud-synced folders;
+- for a copy off this machine, use an encrypted drive.
+
+Each shop can also export its own products and stock to CSV from the app. That is the second safety net, not a replacement.
+
+### Making a backup
+
+Needs Docker running. Run from the repo root:
+
+```sh
+pnpm backup --env staging
+```
+
+The first time, `.env.staging.local` needs `SUPABASE_DB_URL`:
+1. In the Supabase dashboard, open **Connect → Direct → Session pooler** and copy the string (port 5432, host ending in `pooler.supabase.com`).
+2. Replace the password placeholder with the database password.
+3. If the password contains `@ : / # ? %`, URL-encode those characters.
+
+Use the Session pooler string, not "Direct connection" (IPv6 only, which many networks can't reach) or "Transaction pooler" (port 6543, where backups fail).
+
+**When to back up:**
+- Staging: before a risky migration, and before trying out a restore.
+- Production: Supabase's daily backups are the main protection (Pro plan, last 7 days). A `pnpm backup` is the copy you keep yourself:
+  - weekly;
+  - before every migration that changes or moves data;
+  - before suspending or deleting anything.
+
+### Restoring
+
+A restore puts the database back to the moment of the backup. Everything confirmed after that moment is gone from the server, but shop devices still have it. Always follow "After any restore" below.
+
+**Into local Supabase** (to check a backup, or to look at old data):
+```sh
+supabase start
+pnpm backup restore ~/auto-crm-backups/<file>.sql
+```
+It asks first, then:
+1. wipes the local database and re-applies the migrations;
+2. loads the file;
+3. moves the sync counter ahead;
+4. prints row counts to compare against the source.
+
+Hosted Supabase is often a version ahead of the local stack, so from `auth` it loads only the logins (`auth.users`, `auth.identities`). Sessions are dropped, so everyone signs in again. Staff and admins sign in at http://localhost:5173 with their real passwords; the demo accounts are gone until `supabase db reset`.
+
+**Into a new cloud project** (when the original project is lost):
+1. Create the project. Repeat "Settings made by hand", the GitHub variables and secrets, and `.env.<env>.local`.
+2. Apply the migrations from the commit the backup was taken at (or later):
+   ```sh
+   supabase link --project-ref <new project id>
+   supabase db push --remote
+   ```
+3. Load the backup. The local stack must be running, because psql runs in its container. Use the new project's Session pooler string:
+   ```sh
+   supabase start
+   docker exec -i supabase_db_auto-crm psql "<session pooler string>" --single-transaction -v ON_ERROR_STOP=1 \
+     --file - --command "select setval('private.server_seq', (select last_value from private.server_seq) + 1000000000)" \
+     < ~/auto-crm-backups/<file>.sql
+   ```
+4. Point the app at the new project (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) and redeploy.
+
+This path has not been rehearsed yet. Try it once on a throwaway project before production holds real shops.
+
+**From Supabase's own backups** (Pro plan; Database → Backups, or a point-in-time restore if that add-on is on):
+1. The restore replaces the project's data in place, and the project is offline while it runs.
+2. Afterwards, move the sync counter ahead in the SQL editor:
+   ```sql
+   select setval('private.server_seq', (select last_value from private.server_seq) + 1000000000);
+   ```
+
+To keep the current data as well, restore into a new project instead.
+
+### After any restore
+
+Every device still holds its own copy of the data, which can include work the server no longer has. Moving the sync counter ahead makes sure devices keep receiving new changes, but they never re-download what the restore took away. So each device must start over:
+
+1. **Tell the shops** the backup time: anything recorded after it must be entered again (sales, receipts, new products).
+2. **On each device**, open the app online and wait until it shows nothing left to sync. That work was never on the server, so it still goes through.
+3. **Clear the app's site data** in the browser. On Android Chrome: Settings → Site settings → All sites → the app's address → Clear & reset. On a computer: the padlock in the address bar → Site settings → Delete data. Anything still unsynced at this point is lost.
+4. **Sign in again.** The device downloads the restored data.
+5. **Re-enter** the missing work, then check stock on a few products.
+
 ## Before the first real shop
 
 Production does not exist yet. Before a shop starts using the app:
@@ -103,5 +197,5 @@ Production does not exist yet. Before a shop starts using the app:
 2. **Supabase production project** in Frankfurt on the **Pro plan**: daily backups and no pausing. Repeat the dashboard settings above with the production URL.
 3. **Custom SMTP** (Resend, Postmark, Amazon SES or similar) in Authentication → Emails. Supabase's built-in email only reaches your own team and is heavily rate limited, so "forgot password" emails would not arrive.
 4. **Production deploy:** a `production` environment in `wrangler.jsonc` and a GitHub `production` environment with its own tokens and keys, deployed on demand rather than on every push.
-5. **Backups and restore**, written up and rehearsed once (next step of phase 4).
+5. **Backups:** rehearse "Into a new cloud project" (see "Backups and restore") once on a throwaway project, and add `.env.production.local` with `SUPABASE_DB_URL` for `pnpm backup --env production`.
 6. **Error tracking**, so a failed sync on a shop's device is visible (phase 4).
