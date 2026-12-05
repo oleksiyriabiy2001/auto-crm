@@ -26,6 +26,7 @@ Run from the repo root:
 - `pnpm test`, or `pnpm test --project core -t "name"` for one project or test
 - `supabase start` / `supabase stop` / `supabase db reset` / `supabase test db`: see `supabase/CLAUDE.md`
 - `pnpm provision <command>`: create shops and accounts, suspend or reactivate a shop. Targets local Supabase; `--env staging` reads the git-ignored `.env.staging.local` and asks before each change. Never run `seed.sql` against a cloud project. Deploys, secrets and provisioning: `docs/operations.md`.
+- `pnpm backup [--env staging]`: dump a database's data to `~/auto-crm-backups` (staging needs `SUPABASE_DB_URL` in `.env.staging.local`). `pnpm backup restore <file>` replaces all local Supabase data with a dump. Both need Docker. Restores and what they mean for devices: `docs/operations.md`.
 - `pnpm test:contract`: contract suite against local Supabase (needs `supabase start`; not part of `pnpm test`)
 - `pnpm test:e2e`: Playwright tests in `apps/crm/e2e` against a production build on local Supabase (needs `supabase start`; first run `pnpm --filter @auto-crm/crm exec playwright install chromium`). They include the phase 2 offline gate.
 

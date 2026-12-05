@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:contract": "vitest run --config vitest.contract.config.ts",
     "provision": "node packages/adapter-supabase/provisioning/cli.ts",
+    "backup": "node packages/adapter-supabase/provisioning/backup.ts",
     "test:e2e": "pnpm --filter @auto-crm/crm exec playwright test",
     "prepare": "sh scripts/setup-git-hooks.sh"
   },

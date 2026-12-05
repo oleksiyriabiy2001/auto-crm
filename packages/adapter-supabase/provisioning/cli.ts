@@ -11,15 +11,12 @@
 // SUPABASE_SECRET_KEY and APP_URL, and asks before changing anything.
 // Runs on Node's built-in TypeScript support, so imports keep their `.ts`.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
-import { parseArgs, parseEnv } from 'node:util'
+import { parseArgs } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import { loadEnvFile, REPO_ROOT } from './env-file.ts'
 import { createProvisioning } from './provisioning.ts'
-
-const REPO_ROOT = resolve(import.meta.dirname, '../../..')
 
 const EnvSchema = z.object({
   SUPABASE_URL: z.url(),
@@ -33,18 +30,7 @@ const loadEnv = (name: string): Env => {
     const status = JSON.parse(execFileSync('supabase', ['status', '-o', 'json'], { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) as Record<string, string>
     return EnvSchema.parse({ SUPABASE_URL: status.API_URL, SUPABASE_SECRET_KEY: status.SECRET_KEY, APP_URL: 'http://localhost:5173' })
   }
-  // Only the file counts: variables already set in the shell must not
-  // redirect the script to another project.
-  const file = resolve(REPO_ROOT, `.env.${name}.local`)
-  let text: string
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch (error) {
-    throw new Error(`Cannot read ${file}. Create it with SUPABASE_URL, SUPABASE_SECRET_KEY and APP_URL.`, { cause: error })
-  }
-  const parsed = EnvSchema.safeParse(parseEnv(text))
-  if (!parsed.success) throw new Error(`${file}:\n${z.prettifyError(parsed.error)}`)
-  return parsed.data
+  return loadEnvFile(name, EnvSchema)
 }
 
 // The script's output is its result, so it goes to stdout.
