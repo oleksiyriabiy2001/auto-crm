@@ -1,6 +1,6 @@
 import type { BootstrapResponse } from '@auto-crm/core'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 import type { SignedIn } from '@/shared/services/auth.service'
 import { authService } from '@/shared/services/auth.service'
@@ -8,7 +8,8 @@ import { authService } from '@/shared/services/auth.service'
 // Who is signed in and which shop is open. Holds UI state only; the auth
 // service signs in and starts syncing.
 export const useSessionStore = defineStore('session', () => {
-  const signedIn = ref<SignedIn | null>(null)
+  // Replaced as a whole on every change, never mutated inside.
+  const signedIn = shallowRef<SignedIn | null>(null)
   const session = computed(() => signedIn.value?.session ?? null)
   const shop = computed<BootstrapResponse | null>(() => signedIn.value?.shop ?? null)
   const role = computed(() => shop.value?.membership.role ?? null)
@@ -38,5 +39,5 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  return { session, shop, role, isSignedIn, restore, signIn, signOut }
+  return { signedIn, session, shop, role, isSignedIn, restore, signIn, signOut }
 })

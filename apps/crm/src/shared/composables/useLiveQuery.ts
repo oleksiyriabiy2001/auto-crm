@@ -2,9 +2,10 @@ import { liveQuery } from 'dexie'
 import type { Ref, WatchSource } from 'vue'
 import { onScopeDispose, shallowRef, watch } from 'vue'
 
+// Read-only for callers: only new results from the database change them.
 export interface LiveQuery<T> {
-  data: Ref<T | undefined> // undefined until the first result
-  error: Ref<unknown> // the last failure, cleared by the next result
+  data: Readonly<Ref<T | undefined>> // undefined until the first result
+  error: Readonly<Ref<unknown>> // the last failure, cleared by the next result
 }
 
 // Runs a service read and runs it again whenever the local data it read

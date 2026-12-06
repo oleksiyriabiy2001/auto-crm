@@ -5,16 +5,16 @@ import { RouterLink } from 'vue-router'
 
 // The app's buttons. With `to` it is a link that looks like a button. Width
 // and layout come from the caller's class.
-const props = withDefaults(defineProps<{
+const { variant = 'primary', size = 'md', type = 'button', to = null } = defineProps<{
   variant?: 'primary' | 'secondary' | 'danger' | 'link' | 'dangerLink'
   size?: 'md' | 'sm'
   type?: 'button' | 'submit'
-  to?: RouteLocationRaw
-}>(), { variant: 'primary', size: 'md', type: 'button', to: undefined })
+  to?: RouteLocationRaw | null
+}>()
 
 const classes = computed(() => {
-  const boxed = props.size === 'md' ? 'rounded-lg px-4 py-2' : 'rounded-lg px-3 py-1.5 text-sm'
-  switch (props.variant) {
+  const boxed = size === 'md' ? 'rounded-lg px-4 py-2' : 'rounded-lg px-3 py-1.5 text-sm'
+  switch (variant) {
     case 'primary':
       return `${boxed} bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:opacity-60`
     case 'secondary':

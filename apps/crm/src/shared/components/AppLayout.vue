@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterView, useRouter } from 'vue-router'
 
 import AppButton from '@/shared/components/AppButton.vue'
+import AppNav from '@/shared/components/AppNav.vue'
 import ScanFeedbackBar from '@/shared/components/ScanFeedbackBar.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
-import { useCan } from '@/shared/composables/useCan'
 import { useScanLookup } from '@/shared/composables/useScanLookup'
 import { useScannerListener } from '@/shared/composables/useScanner'
 import { outboxService } from '@/shared/services/outbox.service'
@@ -19,7 +19,6 @@ const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const sync = useSyncStore()
-const can = useCan()
 
 // Hardware scans on every signed-in page (SCN-1), answered by the app-wide
 // lookup unless a screen takes over.
@@ -45,98 +44,7 @@ const signOut = async () => {
     <header class="border-b border-gray-200 bg-white">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <span class="min-w-0 font-semibold wrap-anywhere">{{ session.shop?.tenant.name ?? t('app.title') }}</span>
-        <nav class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <RouterLink
-            :to="{ name: 'products' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.products') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('scan')"
-            :to="{ name: 'scan' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.scan') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('adjustStock')"
-            :to="{ name: 'stocktake' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.stocktake') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('manageCategories')"
-            :to="{ name: 'categories' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.categories') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('viewReports')"
-            :to="{ name: 'reports' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.reports') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('importExport')"
-            :to="{ name: 'import-export' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.importExport') }}
-          </RouterLink>
-          <RouterLink
-            v-if="can('viewReports')"
-            :to="{ name: 'audit' }"
-            class="
-              text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.audit') }}
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'attention' }"
-            class="
-              flex items-center gap-1.5 text-gray-700
-              hover:text-gray-900
-            "
-            active-class="font-medium text-blue-700"
-          >
-            {{ t('layout.nav.attention') }}
-            <span
-              v-if="sync.status.rejectedCount > 0"
-              class="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
-            >{{ sync.status.rejectedCount }}</span>
-          </RouterLink>
-        </nav>
+        <AppNav />
         <SyncStatusIndicator class="ml-auto" />
         <div class="flex items-center gap-3 text-sm">
           <span class="min-w-0 wrap-anywhere text-gray-600">{{ session.shop?.profile.displayName }}</span>
