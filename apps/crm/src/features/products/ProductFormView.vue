@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { Id, ProductUnit } from '@auto-crm/core'
+import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema, ProductUnitSchema, symbologyOf } from '@auto-crm/core'
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { ProductForm } from './products.schema'
 import { invalidFields, ProductFormSchema } from './products.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -31,25 +32,39 @@ const showCost = computed(() => can('viewReports'))
 const categories = useLiveQuery(() => categoryService.list())
 const options = computed(() => (categories.data.value ?? []).map((category) => ({ id: category.id, label: category.path.join(' / ') })))
 
-const name = ref('')
-const sku = ref('')
-const description = ref('')
-const categoryId = ref<Id | null>(null)
-const unit = ref<ProductUnit>('pcs')
-const costPrice = ref('')
-const salePrice = ref('')
-const minStock = ref('')
-const locationNote = ref('')
-// A new product from an unknown scan (SCN-4) starts with that barcode.
-const barcodes = ref<string[]>([typeof route.query.barcode === 'string' ? route.query.barcode : ''])
+const form = reactive<ProductForm>({
+  name: '',
+  sku: '',
+  description: '',
+  categoryId: null,
+  unit: 'pcs',
+  costPrice: '',
+  salePrice: '',
+  minStock: '',
+  locationNote: '',
+})
+// Only on create: afterwards barcodes are managed on the product page. A new
+// product from an unknown scan (SCN-4) starts with that barcode.
+const barcodes = reactive<string[]>([typeof route.query.barcode === 'string' ? route.query.barcode : ''])
 
-const loading = ref(false)
-const notFound = ref(false)
-const loadError = ref<string | null>(null)
-const invalid = ref<Partial<Record<string, true>>>({})
-const error = ref<string | null>(null)
-const submitting = ref(false)
+const loading = shallowRef(false)
+const notFound = shallowRef(false)
+const loadError = shallowRef<string | null>(null)
+// The fields that failed validation, replaced on every submit.
+const invalid = shallowRef<Partial<Record<string, true>>>({})
+const error = shallowRef<string | null>(null)
+const submitting = shallowRef(false)
 const formEl = useTemplateRef<HTMLFormElement>('form')
+
+const title = computed(() => (editingId.value ? t('products.form.editTitle') : t('products.form.createTitle')))
+const submitLabel = computed(() => (editingId.value ? t('products.form.save') : t('products.form.create')))
+const backTo = computed(() => (editingId.value ? { name: 'product', params: { id: editingId.value } } : { name: 'products' }))
+const errors = computed(() => ({
+  name: invalid.value.name ? t('products.validation.nameRequired') : null,
+  minStock: invalid.value.minStock ? t('products.validation.quantity') : null,
+  salePrice: invalid.value.salePrice ? t('products.validation.money') : null,
+  costPrice: invalid.value.costPrice ? t('products.validation.money') : null,
+}))
 
 // The form is filled once, not live, so a sync never overwrites what the
 // user is typing.
@@ -63,15 +78,17 @@ onMounted(async () => {
       return
     }
     const { product } = detail
-    name.value = product.name
-    sku.value = product.sku ?? ''
-    description.value = product.description ?? ''
-    categoryId.value = product.categoryId
-    unit.value = product.unit
-    costPrice.value = toMoneyText(product.costPriceMinor)
-    salePrice.value = toMoneyText(product.salePriceMinor)
-    minStock.value = toQuantityText(product.minStock)
-    locationNote.value = product.locationNote ?? ''
+    Object.assign(form, {
+      name: product.name,
+      sku: product.sku ?? '',
+      description: product.description ?? '',
+      categoryId: product.categoryId,
+      unit: product.unit,
+      costPrice: toMoneyText(product.costPriceMinor),
+      salePrice: toMoneyText(product.salePriceMinor),
+      minStock: toQuantityText(product.minStock),
+      locationNote: product.locationNote ?? '',
+    } satisfies ProductForm)
   } catch (e) {
     loadError.value = serviceErrorMessage(e)
   } finally {
@@ -81,19 +98,9 @@ onMounted(async () => {
 
 const submit = async () => {
   error.value = null
-  const form = ProductFormSchema.safeParse({
-    name: name.value,
-    sku: sku.value,
-    description: description.value,
-    categoryId: categoryId.value,
-    unit: unit.value,
-    costPrice: costPrice.value,
-    salePrice: salePrice.value,
-    minStock: minStock.value,
-    locationNote: locationNote.value,
-  })
-  invalid.value = form.success ? {} : invalidFields(form.error)
-  if (!form.success) {
+  const parsed = ProductFormSchema.safeParse(form)
+  invalid.value = parsed.success ? {} : invalidFields(parsed.error)
+  if (!parsed.success) {
     // The field's label holds the error, so a screen reader reads both.
     await nextTick()
     formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -104,13 +111,13 @@ const submit = async () => {
   try {
     let id = editingId.value
     if (id === null) {
-      const codes = barcodes.value.flatMap((code) => {
+      const codes = barcodes.flatMap((code) => {
         const parsed = BarcodeTextSchema.safeParse(code)
         return parsed.success ? [{ barcode: parsed.data, symbology: symbologyOf(parsed.data) }] : []
       })
-      id = await productService.create({ ...form.data, currency: 'UAH', isActive: true, barcodes: codes })
+      id = await productService.create({ ...parsed.data, currency: 'UAH', isActive: true, barcodes: codes })
     } else {
-      await productService.update(id, form.data)
+      await productService.update(id, parsed.data)
     }
     await router.replace({ name: 'product', params: { id } })
   } catch (e) {
@@ -126,12 +133,12 @@ const submit = async () => {
     <AppButton
       variant="link"
       class="text-sm"
-      :to="editingId ? { name: 'product', params: { id: editingId } } : { name: 'products' }"
+      :to="backTo"
     >
       {{ t('products.form.back') }}
     </AppButton>
     <h1 class="text-2xl font-semibold">
-      {{ editingId ? t('products.form.editTitle') : t('products.form.createTitle') }}
+      {{ title }}
     </h1>
 
     <ErrorAlert v-if="notFound">
@@ -156,10 +163,10 @@ const submit = async () => {
     >
       <FormField
         :label="t('products.fields.name')"
-        :error="invalid.name && t('products.validation.nameRequired')"
+        :error="errors.name"
       >
         <AppInput
-          v-model="name"
+          v-model="form.name"
           class="w-full"
           :invalid="invalid.name"
         />
@@ -173,13 +180,13 @@ const submit = async () => {
       >
         <FormField :label="t('products.fields.sku')">
           <AppInput
-            v-model="sku"
+            v-model="form.sku"
             class="w-full"
           />
         </FormField>
         <FormField :label="t('products.fields.category')">
           <AppSelect
-            v-model="categoryId"
+            v-model="form.categoryId"
             class="w-full"
           >
             <option :value="null">
@@ -196,7 +203,7 @@ const submit = async () => {
         </FormField>
         <FormField :label="t('products.fields.unit')">
           <AppSelect
-            v-model="unit"
+            v-model="form.unit"
             class="w-full"
           >
             <option
@@ -210,10 +217,10 @@ const submit = async () => {
         </FormField>
         <FormField
           :label="t('products.fields.minStock')"
-          :error="invalid.minStock && t('products.validation.quantity')"
+          :error="errors.minStock"
         >
           <AppInput
-            v-model="minStock"
+            v-model="form.minStock"
             inputmode="decimal"
             class="w-full"
             :invalid="invalid.minStock"
@@ -221,10 +228,10 @@ const submit = async () => {
         </FormField>
         <FormField
           :label="t('products.fields.salePrice')"
-          :error="invalid.salePrice && t('products.validation.money')"
+          :error="errors.salePrice"
         >
           <AppInput
-            v-model="salePrice"
+            v-model="form.salePrice"
             inputmode="decimal"
             class="w-full"
             :invalid="invalid.salePrice"
@@ -233,10 +240,10 @@ const submit = async () => {
         <FormField
           v-if="showCost"
           :label="t('products.fields.costPrice')"
-          :error="invalid.costPrice && t('products.validation.money')"
+          :error="errors.costPrice"
         >
           <AppInput
-            v-model="costPrice"
+            v-model="form.costPrice"
             inputmode="decimal"
             class="w-full"
             :invalid="invalid.costPrice"
@@ -246,13 +253,13 @@ const submit = async () => {
 
       <FormField :label="t('products.fields.locationNote')">
         <AppInput
-          v-model="locationNote"
+          v-model="form.locationNote"
           class="w-full"
         />
       </FormField>
       <FormField :label="t('products.fields.description')">
         <AppTextarea
-          v-model="description"
+          v-model="form.description"
           rows="3"
           class="w-full"
         />
@@ -290,7 +297,7 @@ const submit = async () => {
         type="submit"
         :disabled="submitting"
       >
-        {{ editingId ? t('products.form.save') : t('products.form.create') }}
+        {{ submitLabel }}
       </AppButton>
     </form>
   </section>

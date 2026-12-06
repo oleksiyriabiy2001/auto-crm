@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { formatMoney, formatQuantity } from '@/shared/format'
+import { unitLabel } from '@/shared/labels'
+import type { ProductView } from '@/shared/services/product.service'
+
+// The product's stock, with a warning when it is low or negative (STK-2), and
+// its details. Cost is shown only to roles that may see it.
+const { product, categoryLabel, showCost } = defineProps<{
+  product: ProductView
+  categoryLabel: string | null
+  showCost: boolean
+}>()
+
+const { t } = useI18n()
+
+const money = (minor: number | null): string => (minor === null ? '—' : formatMoney(minor, product.currency))
+const quantity = (value: number): string => `${formatQuantity(value)} ${unitLabel(product.unit)}`
+
+const stock = computed(() => {
+  if (product.isNegativeStock) return { colour: 'text-red-700', warning: t('products.detail.negativeStock') }
+  if (product.isLowStock) return { colour: 'text-amber-700', warning: t('products.detail.lowStock') }
+  return { colour: '', warning: null }
+})
+
+interface DetailRow { label: string, value: string, multiline?: boolean }
+
+const details = computed(() => {
+  const rows: DetailRow[] = [
+    { label: t('products.fields.sku'), value: product.sku ?? '—' },
+    { label: t('products.fields.category'), value: categoryLabel ?? '—' },
+    { label: t('products.fields.salePrice'), value: money(product.salePriceMinor) },
+    ...(showCost ? [{ label: t('products.fields.costPrice'), value: money(product.costPriceMinor) }] : []),
+    { label: t('products.fields.minStock'), value: product.minStock === null ? '—' : quantity(product.minStock) },
+    { label: t('products.fields.locationNote'), value: product.locationNote ?? '—' },
+  ]
+  return product.description ? [...rows, { label: t('products.fields.description'), value: product.description, multiline: true }] : rows
+})
+</script>
+
+<template>
+  <div
+    class="
+      grid gap-4
+      md:grid-cols-3
+    "
+  >
+    <div class="rounded-xl bg-white p-4 ring-1 ring-gray-200">
+      <p class="text-sm text-gray-600">
+        {{ t('products.detail.stock') }}
+      </p>
+      <p
+        class="mt-1 text-3xl font-semibold"
+        :class="stock.colour"
+      >
+        {{ quantity(product.quantity) }}
+      </p>
+      <p
+        v-if="stock.warning"
+        class="mt-1 text-sm"
+        :class="stock.colour"
+      >
+        {{ stock.warning }}
+      </p>
+    </div>
+
+    <dl
+      class="
+        grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-white p-4 text-sm wrap-anywhere ring-1
+        ring-gray-200
+        md:col-span-2
+      "
+    >
+      <template
+        v-for="row in details"
+        :key="row.label"
+      >
+        <dt class="text-gray-600">
+          {{ row.label }}
+        </dt>
+        <dd :class="row.multiline && 'whitespace-pre-line'">
+          {{ row.value }}
+        </dd>
+      </template>
+    </dl>
+  </div>
+</template>
