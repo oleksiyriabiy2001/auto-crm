@@ -7,6 +7,7 @@ import CategoryEditForm from './components/CategoryEditForm.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
+import { useConfirm } from '@/shared/composables/useConfirm'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import type { CategoryView } from '@/shared/services/category.service'
@@ -16,6 +17,7 @@ import { categoryService } from '@/shared/services/category.service'
 // checks the role). Products and subcategories keep pointing at a deleted
 // category, so a restore brings the tree back.
 const { t } = useI18n()
+const confirm = useConfirm()
 
 const live = useLiveQuery(() => categoryService.list())
 const deleted = useLiveQuery(() => categoryService.listDeleted())
@@ -52,9 +54,8 @@ const startEditing = (category: CategoryView) => {
 }
 
 const remove = async (category: CategoryView) => {
-  if (window.confirm(t('categories.confirmDelete', { name: category.name }))) {
-    await run(() => categoryService.delete(category.id))
-  }
+  const confirmed = await confirm({ message: t('categories.confirmDelete', { name: category.name }), confirmLabel: t('categories.delete'), destructive: true })
+  if (confirmed) await run(() => categoryService.delete(category.id))
 }
 
 const restore = (category: CategoryView) => run(() => categoryService.restore(category.id))

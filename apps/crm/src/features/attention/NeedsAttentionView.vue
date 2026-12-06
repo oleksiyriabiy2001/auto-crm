@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { operationLabel, reasonLabel } from './attention.labels'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import { useConfirm } from '@/shared/composables/useConfirm'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { formatDateTime, formatQuantity } from '@/shared/utils/format'
 import { movementTypeLabel, serviceErrorMessage } from '@/shared/utils/labels'
@@ -14,6 +15,7 @@ import { outboxService } from '@/shared/services/outbox.service'
 // SYN-2: changes the server refused, with retry and discard. A refused change
 // is not shown anywhere else, so this is where the user decides about it.
 const { t } = useI18n()
+const confirm = useConfirm()
 
 const items = useLiveQuery(() => outboxService.listRejected())
 const error = ref<string | null>(null)
@@ -35,7 +37,8 @@ const run = async (action: () => Promise<unknown>) => {
 const retry = (id: Id) => run(() => outboxService.retry(id))
 
 const discard = async (id: Id) => {
-  if (window.confirm(t('attention.confirmDiscard'))) await run(() => outboxService.discard(id))
+  const confirmed = await confirm({ message: t('attention.confirmDiscard'), confirmLabel: t('attention.discard'), destructive: true })
+  if (confirmed) await run(() => outboxService.discard(id))
 }
 
 // The movement itself for stock changes, e.g. "Продаж −2".

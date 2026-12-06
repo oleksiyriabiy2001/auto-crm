@@ -10,6 +10,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { useConfirm } from '@/shared/composables/useConfirm'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { categoryService } from '@/shared/services/category.service'
@@ -20,6 +21,7 @@ import { productService } from '@/shared/services/product.service'
 const { t } = useI18n()
 const route = useRoute()
 const can = useCan()
+const confirm = useConfirm()
 
 const id = computed<Id>(() => String(route.params.id))
 // Null once the product turns out not to exist; undefined while loading.
@@ -52,7 +54,8 @@ const run = async (action: () => Promise<unknown>) => {
 }
 
 const remove = async () => {
-  if (window.confirm(t('products.detail.confirmDelete'))) await run(() => productService.delete(id.value))
+  const confirmed = await confirm({ message: t('products.detail.confirmDelete'), confirmLabel: t('products.detail.delete'), destructive: true })
+  if (confirmed) await run(() => productService.delete(id.value))
 }
 
 const restore = () => run(() => productService.restore(id.value))

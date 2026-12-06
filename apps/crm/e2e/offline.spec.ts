@@ -52,11 +52,11 @@ test('signing out with unsynced changes asks first', async ({ page, context }) =
   await context.setOffline(true)
   await recordSale(page)
 
-  const dialog = page.waitForEvent('dialog')
   await page.getByRole('button', { name: 'Вийти' }).click()
-  const asked = await dialog
-  expect(asked.message()).toContain('Несинхронізованих змін: 1')
-  await asked.dismiss()
+  const asked = page.getByRole('dialog')
+  await expect(asked).toContainText('Несинхронізованих змін: 1')
+  await asked.getByRole('button', { name: 'Скасувати' }).click()
+  await expect(asked).toBeHidden()
   await expect(page.getByRole('button', { name: 'Вийти' })).toBeVisible()
 
   // Let the sale sync, so the next run starts clean.

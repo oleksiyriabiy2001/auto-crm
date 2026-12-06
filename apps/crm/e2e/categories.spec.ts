@@ -47,9 +47,17 @@ test('an admin creates, nests, renames, moves, deletes and restores categories',
   await expect(editForm(page)).toHaveCount(0)
   await expect(page.getByLabel('Батьківська категорія').locator('option').filter({ hasText: `${other} / ${child} 2` })).toHaveCount(1)
 
-  // Delete the other group (the browser asks first), then restore it.
-  page.once('dialog', (dialog) => void dialog.accept())
-  await page.getByRole('listitem').filter({ hasText: other }).filter({ hasNotText: child }).getByRole('button', { name: 'Видалити' }).click()
+  // Delete the other group: the dialog names it, and Cancel keeps it.
+  const deleteOther = page.getByRole('listitem').filter({ hasText: other }).filter({ hasNotText: child }).getByRole('button', { name: 'Видалити' })
+  await deleteOther.click()
+  await expect(page.getByRole('dialog')).toContainText(`«${other}»`)
+  await page.getByRole('dialog').getByRole('button', { name: 'Скасувати' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(deleteOther).toBeVisible()
+
+  // Confirmed, it is deleted; then restore it.
+  await deleteOther.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
   const deleted = page.getByRole('heading', { name: 'Видалені категорії' }).locator('xpath=following-sibling::ul[1]')
   await expect(deleted.getByRole('listitem').filter({ hasText: other })).toBeVisible()
   await deleted.getByRole('listitem').filter({ hasText: other }).getByRole('button', { name: 'Відновити' }).click()

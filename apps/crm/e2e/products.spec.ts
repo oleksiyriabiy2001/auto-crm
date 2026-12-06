@@ -59,9 +59,21 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
   await page.getByRole('listitem').filter({ hasText: extra }).getByRole('button', { name: 'Видалити' }).click()
   await expect(page.getByText(extra)).toBeHidden()
 
-  // Delete (the browser asks first), then restore from the list.
-  page.once('dialog', (dialog) => void dialog.accept())
-  await page.getByRole('button', { name: 'Видалити', exact: true }).first().click()
+  // Delete asks first, in the app's dialog. Esc cancels and gives focus back.
+  const deleteButton = page.getByRole('button', { name: 'Видалити', exact: true }).first()
+  const confirmDialog = page.getByRole('dialog')
+  await deleteButton.click()
+  await expect(confirmDialog).toContainText('Видалити товар?')
+  await expect(confirmDialog.getByRole('button', { name: 'Скасувати' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(confirmDialog).toBeHidden()
+  await expect(deleteButton).toBeFocused()
+  await expect(page.getByText('Видалено', { exact: true })).toHaveCount(0)
+
+  // Confirmed, it deletes; then restore from the list.
+  await deleteButton.click()
+  await confirmDialog.getByRole('button', { name: 'Видалити' }).click()
+  await expect(confirmDialog).toBeHidden()
   await expect(page.getByText('Видалено', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: '← До списку товарів' }).click()
   await page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом').fill(renamed)

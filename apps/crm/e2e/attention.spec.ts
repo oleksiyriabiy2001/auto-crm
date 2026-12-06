@@ -40,8 +40,8 @@ test('a change the server refuses waits in "needs attention" until discarded', a
   await expect(item).toContainText('Додавання штрихкоду')
   await expect(item).toContainText('Цей штрихкод уже має інший товар.')
 
-  staff.once('dialog', (dialog) => void dialog.accept())
   await item.getByRole('button', { name: 'Відкинути' }).click()
+  await staff.getByRole('dialog').getByRole('button', { name: 'Відкинути' }).click()
   await expect(staff.getByText('Усе гаразд: немає змін, які сервер відхилив.')).toBeVisible()
   await expect(attention).toHaveText('Потребує уваги')
 

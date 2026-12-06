@@ -7,6 +7,7 @@ import AppNav from '@/shared/components/AppNav.vue'
 import ScanFeedbackBar from '@/shared/components/ScanFeedbackBar.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
+import { useConfirm } from '@/shared/composables/useConfirm'
 import { useScanLookup } from '@/shared/composables/useScanLookup'
 import { useScannerListener } from '@/shared/composables/useScanner'
 import { outboxService } from '@/shared/services/outbox.service'
@@ -19,6 +20,7 @@ const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const sync = useSyncStore()
+const confirm = useConfirm()
 
 // Hardware scans on every signed-in page (SCN-1), answered by the app-wide
 // lookup unless a screen takes over.
@@ -30,7 +32,7 @@ const { unknownCode, dismiss } = useScanLookup()
 // asks first.
 const signOut = async () => {
   const unsynced = await outboxService.countUnsynced().catch(() => 0)
-  if (unsynced > 0 && !window.confirm(t('layout.signOutUnsynced', { count: unsynced }))) return
+  if (unsynced > 0 && !(await confirm({ message: t('layout.signOutUnsynced', { count: unsynced }), confirmLabel: t('layout.signOut') }))) return
   try {
     await session.signOut()
   } finally {
