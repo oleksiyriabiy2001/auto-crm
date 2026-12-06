@@ -31,21 +31,22 @@ export default defineConfig({
     // `virtual:pwa-register`, which would reload open tabs.
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       workbox: {
         // wasm: the camera's barcode reader, so camera scanning works offline.
         // woff2: the app's font (Onest).
-        globPatterns: ['**/*.{js,css,html,ico,png,webmanifest,wasm,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,wasm,woff2}'],
       },
       manifest: {
         name: 'Auto CRM',
         short_name: 'Auto CRM',
         lang: 'uk',
         display: 'standalone',
-        // Neutral placeholders until the design pass: the brand is undecided.
-        theme_color: '#4b5563',
-        background_color: '#f9fafb',
-        // Placeholder icons ("AC" on gray), to be replaced by the real logo.
+        // The graphite of the sidebar (--color-rail) and the blue-grey ground
+        // (--color-ground) from src/styles/main.css.
+        theme_color: '#1e2430',
+        background_color: '#e9eef6',
+        // Rendered from src/assets/brand/logo-mark.svg by `pnpm icons`.
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

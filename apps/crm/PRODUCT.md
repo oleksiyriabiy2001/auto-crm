@@ -39,8 +39,8 @@ Target shops track stock in Excel or on paper today. The product replaces that w
 
 - The name is **Auto CRM** (final).
 - **Visual world (chosen 6 Dec 2026):** a collapsible graphite sidebar, a cool blue-grey ground under white panels, plate blue for actions and selection, Onest type, and product codes framed like number plates. The direction contract is in `.impeccable/surfaces/src.md`; exact values go in DESIGN.md once built.
-- The logo is to be designed from this world (visual design step V3). Voice is undecided. Do not invent either.
-- The installable app's icons (`public/pwa-*.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`: "AC" on gray) and its gray `theme_color` are placeholders until the logo exists.
+- **Logo (chosen 6 Dec 2026):** "AC" in monoline strokes inside a rounded plate frame, beside the "Auto CRM" wordmark in Onest. Master: `src/assets/brand/logo-mark.svg`. App icons are the white mark on a graphite tile; the favicon uses the letters alone so it reads at 16 px. The manifest's theme colour is the sidebar graphite, its background the blue-grey ground.
+- Voice is undecided. Do not invent it.
 
 ## Evidence on Hand
 
