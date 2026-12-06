@@ -7,8 +7,10 @@ import { RouterLink } from 'vue-router'
 const { variant = 'primary', size = 'md', type = 'button', to = null } = defineProps<{
   // rail: on the graphite sidebar and the phone's top bar.
   variant?: 'primary' | 'secondary' | 'danger' | 'link' | 'dangerLink' | 'rail'
-  // lg: a large target for one-handed phone use (the scan screen).
-  size?: 'lg' | 'md' | 'sm'
+  // lg: a large target for one-handed phone use (the scan screen). icon: a
+  // square for an icon alone, as tall as a field beside it; it needs an
+  // aria-label.
+  size?: 'lg' | 'md' | 'sm' | 'icon'
   type?: 'button' | 'submit'
   to?: RouteLocationRaw | null
 }>()
@@ -22,6 +24,7 @@ const classes = computed(() => {
     lg: 'rounded-md px-5 py-3 text-base font-semibold',
     md: 'rounded-md px-4 py-2 font-medium',
     sm: 'rounded-md px-3 py-1.5 text-sm font-medium',
+    icon: 'size-10.5 shrink-0 rounded-md',
   }[size]
   switch (variant) {
     case 'primary':

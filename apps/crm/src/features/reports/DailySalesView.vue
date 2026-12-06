@@ -1,0 +1,206 @@
+<script setup lang="ts">
+import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue'
+import type { Id } from '@auto-crm/core'
+import { dailySales, dayInZone, productsInCategory } from '@auto-crm/core'
+import { useI18n } from 'vue-i18n'
+
+import DailyConsumedTable from './components/DailyConsumedTable.vue'
+import DailySalesTable from './components/DailySalesTable.vue'
+import SummaryStrip from './components/SummaryStrip.vue'
+import { addDays } from './days'
+import { reportMoney } from './report-money'
+import AppButton from '@/shared/components/AppButton.vue'
+import AppInput from '@/shared/components/AppInput.vue'
+import AppSelect from '@/shared/components/AppSelect.vue'
+import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import { useLiveQuery } from '@/shared/composables/useLiveQuery'
+import { formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
+import { serviceErrorMessage } from '@/shared/utils/labels'
+import { reportService } from '@/shared/services/report.service'
+
+// SPEC "Analytics", daily sales (admins; the route checks the role): what the
+// shop sold on one day, at the prices it sold at, computed on this device.
+const { t } = useI18n()
+const data = useLiveQuery(() => reportService.load())
+
+const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
+const filter = reactive<{ day: string, categoryId: Id | null }>({ day: today, categoryId: null })
+
+// A cleared date field gives ''; the report waits for a day.
+const hasDay = computed(() => filter.day !== '')
+const step = (days: number) => {
+  filter.day = addDays(hasDay.value ? filter.day : today, days)
+}
+
+const categoryOptions = computed(() => (data.data.value?.categories ?? []).map((category) => ({ id: category.id, label: category.path.join(' / ') })))
+const report = computed(() => {
+  const loaded = data.data.value
+  if (!loaded || !hasDay.value) return null
+  const products = productsInCategory([...loaded.products, ...loaded.deletedProducts], loaded.categories, filter.categoryId)
+  return dailySales(products, loaded.movements, filter.day, SHOP_TIME_ZONE)
+})
+
+const cells = computed(() => {
+  const totals = report.value?.totals
+  if (!totals) return []
+  return [
+    { label: t('reports.daily.summary.revenue'), value: reportMoney(totals.revenueMinor) },
+    { label: t('reports.daily.summary.cost'), value: reportMoney(totals.costMinor) },
+    { label: t('reports.daily.summary.margin'), value: reportMoney(totals.marginMinor) },
+    { label: t('reports.daily.summary.consumed'), value: reportMoney(totals.consumedCostMinor) },
+  ]
+})
+
+// What the totals leave out, said rather than hidden.
+const gaps = computed(() => {
+  const totals = report.value?.totals
+  if (!totals) return []
+  return [
+    ...(totals.unpricedLines > 0 ? [t('reports.daily.unpriced', { count: totals.unpricedLines })] : []),
+    ...(totals.uncostedLines > 0 ? [t('reports.daily.uncosted', { count: totals.uncostedLines })] : []),
+  ]
+})
+
+const dayTitle = computed(() => (hasDay.value ? formatDay(filter.day) : ''))
+const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.error.value) : null))
+</script>
+
+<template>
+  <section class="space-y-4">
+    <AppButton
+      variant="link"
+      class="text-sm"
+      :to="{ name: 'reports' }"
+    >
+      <ArrowLeft :size="16" />
+      {{ t('reports.daily.back') }}
+    </AppButton>
+
+    <h1 class="text-2xl font-bold tracking-tight">
+      {{ t('reports.daily.title') }}
+      <span
+        v-if="dayTitle"
+        class="font-normal text-ink-muted"
+      >{{ dayTitle }}</span>
+    </h1>
+
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <label
+          for="daily-day"
+          class="mb-1 block text-sm font-medium"
+        >{{ t('reports.daily.day') }}</label>
+        <div class="flex items-center gap-1">
+          <AppButton
+            variant="secondary"
+            size="icon"
+            :aria-label="t('reports.daily.previous')"
+            @click="step(-1)"
+          >
+            <ChevronLeft />
+          </AppButton>
+          <AppInput
+            id="daily-day"
+            v-model="filter.day"
+            type="date"
+            :max="today"
+          />
+          <AppButton
+            variant="secondary"
+            size="icon"
+            :aria-label="t('reports.daily.next')"
+            :disabled="hasDay && filter.day >= today"
+            @click="step(1)"
+          >
+            <ChevronRight />
+          </AppButton>
+        </div>
+      </div>
+      <AppButton
+        v-if="filter.day !== today"
+        variant="link"
+        class="mb-2.5"
+        @click="filter.day = today"
+      >
+        {{ t('reports.daily.today') }}
+      </AppButton>
+      <label class="block max-w-full min-w-0">
+        <span class="mb-1 block text-sm font-medium">{{ t('reports.filters.category') }}</span>
+        <AppSelect v-model="filter.categoryId">
+          <option :value="null">
+            {{ t('reports.filters.allCategories') }}
+          </option>
+          <option
+            v-for="option in categoryOptions"
+            :key="option.id"
+            :value="option.id"
+          >
+            {{ option.label }}
+          </option>
+        </AppSelect>
+      </label>
+    </div>
+
+    <ErrorAlert v-if="loadError">
+      {{ loadError }}
+    </ErrorAlert>
+    <p
+      v-else-if="data.data.value === undefined"
+      class="text-ink-subtle"
+    >
+      {{ t('reports.loading') }}
+    </p>
+    <p
+      v-else-if="!report"
+      class="text-ink-subtle"
+    >
+      {{ t('reports.daily.pickDay') }}
+    </p>
+
+    <template v-else>
+      <SummaryStrip :cells="cells" />
+      <ul
+        v-if="gaps.length"
+        class="space-y-0.5 text-sm text-warning"
+      >
+        <li
+          v-for="gap in gaps"
+          :key="gap"
+        >
+          {{ gap }}
+        </li>
+      </ul>
+
+      <section
+        aria-labelledby="daily-sales-heading"
+        class="space-y-2"
+      >
+        <h2
+          id="daily-sales-heading"
+          class="font-semibold"
+        >
+          {{ t('reports.daily.sales') }} <span class="font-normal text-ink-subtle">{{ t('reports.count', { count: report.sales.length }) }}</span>
+        </h2>
+        <DailySalesTable
+          v-if="report.sales.length"
+          :lines="report.sales"
+          :totals="report.totals"
+        />
+        <p
+          v-else
+          class="
+            rounded-xl bg-surface px-4 py-8 text-center text-sm text-ink-subtle ring-1 ring-line
+          "
+        >
+          {{ t('reports.daily.noSales') }}
+        </p>
+      </section>
+
+      <DailyConsumedTable
+        v-if="report.consumed.length"
+        :lines="report.consumed"
+        :total-cost-minor="report.totals.consumedCostMinor"
+      />
+    </template>
+  </section>
+</template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarDays } from '@lucide/vue'
 import type { Id, ReportBucket } from '@auto-crm/core'
 import { dataQuality, dayInZone, lowStock, movementsByPeriod, productsInCategory, slowStock, stockOverview, topMovers } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
@@ -6,6 +7,8 @@ import { useI18n } from 'vue-i18n'
 import MovementsChart from './components/MovementsChart.vue'
 import ProductReport from './components/ProductReport.vue'
 import StockOverview from './components/StockOverview.vue'
+import { addDays } from './days'
+import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
@@ -24,11 +27,6 @@ const DEFAULT_DAYS = 84 // twelve weeks
 const { t } = useI18n()
 const data = useLiveQuery(() => reportService.load())
 
-const addDays = (day: string, days: number): string => {
-  const date = new Date(`${day}T00:00:00.000Z`)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
 
 // The controls edit it in place; each report reads only the fields it needs.
@@ -88,9 +86,18 @@ const quality = computed(() => {
 
 <template>
   <section class="space-y-4">
-    <h1 class="text-2xl font-bold tracking-tight">
-      {{ t('reports.title') }}
-    </h1>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-bold tracking-tight">
+        {{ t('reports.title') }}
+      </h1>
+      <AppButton
+        variant="secondary"
+        :to="{ name: 'daily-report' }"
+      >
+        <CalendarDays />
+        {{ t('reports.daily.title') }}
+      </AppButton>
+    </div>
     <p class="text-sm text-ink-muted">
       {{ t('reports.hint') }}
     </p>

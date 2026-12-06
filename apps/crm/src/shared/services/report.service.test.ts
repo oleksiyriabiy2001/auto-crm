@@ -32,6 +32,15 @@ describe('ReportService', () => {
     expect(data.categories).toStrictEqual([])
   })
 
+  it('also loads deleted products, so a day\'s sales of a product deleted since still show', async () => {
+    shop = createTestShop('admin')
+    await shop.seed({ products: [serverProduct(FILTER), serverProduct(testId(2), { name: 'Старий ремінь', deletedAt: '2026-12-05T15:00:00.000Z' })] })
+
+    const data = await reports().load()
+    expect(data.products.map((product) => product.id)).toStrictEqual([FILTER])
+    expect(data.deletedProducts.map((product) => product.name)).toStrictEqual(['Старий ремінь'])
+  })
+
   it('is for roles that may see reports only', async () => {
     shop = createTestShop('staff')
     await expect(reports().load()).rejects.toMatchObject({ code: 'forbidden' })

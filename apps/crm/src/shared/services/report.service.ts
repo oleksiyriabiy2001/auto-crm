@@ -1,4 +1,4 @@
-import type { ReportMovement } from '@auto-crm/core'
+import type { DailyMovement } from '@auto-crm/core'
 import { can } from '@auto-crm/core'
 
 import type { CategoryService, CategoryView } from './category.service'
@@ -9,13 +9,15 @@ import { ServiceError } from './service-error'
 import type { ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
-// What the reports screen computes from: live products with their stock and
-// barcodes, the categories, and the whole ledger with the user's movements
-// not synced yet, so reports match what the other screens show.
+// What the reports screens compute from: live products with their stock and
+// barcodes, deleted ones (the daily report still lists what they sold), the
+// categories, and the whole ledger with the user's movements not synced yet,
+// so reports match what the other screens show.
 export interface ReportData {
   products: ProductView[]
+  deletedProducts: ProductView[]
   categories: CategoryView[]
-  movements: ReportMovement[]
+  movements: DailyMovement[]
 }
 
 // SPEC "Analytics": reports are computed on the device (pure functions in
@@ -23,21 +25,22 @@ export interface ReportData {
 export class ReportService {
   constructor(
     private readonly shop: ShopAccess,
-    private readonly products: Pick<ProductService, 'list'>,
+    private readonly products: Pick<ProductService, 'list' | 'listDeleted'>,
     private readonly categories: Pick<CategoryService, 'list'>,
   ) {}
 
   async load(): Promise<ReportData> {
     const context = this.shop.context()
     if (!can(context.role, 'viewReports')) throw new ServiceError('forbidden')
-    const [products, categories, ledger, operations] = await Promise.all([
+    const [products, deletedProducts, categories, ledger, operations] = await Promise.all([
       this.products.list(),
+      this.products.listDeleted(),
       this.categories.list(),
       context.repositories.movements.list(),
       this.shop.unconfirmed(context),
     ])
     const pending = await this.shop.pendingMovements(context, operations)
-    return { products, categories, movements: [...ledger, ...pending] }
+    return { products, deletedProducts, categories, movements: [...ledger, ...pending] }
   }
 }
 

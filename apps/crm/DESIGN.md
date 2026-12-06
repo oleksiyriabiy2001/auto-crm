@@ -352,7 +352,7 @@ Quiet and solid; one blue button per view at most.
 - **Danger:** white with a 40% red border and red text; red wash on hover. Used for destructive confirmation, never filled red.
 - **Link and danger link:** bare blue or red text that underlines on hover (row actions such as "Редагувати" and "Видалити").
 - **Rail:** for the graphite sidebar and top bar: rail ink text, graphite raised with rail white on hover.
-- **Sizes:** large (12px by 20px, 16px semibold) for the phone scan screen; medium (default); small (6px by 12px, 14px).
+- **Sizes:** large (12px by 20px, 16px semibold) for the phone scan screen; medium (default); small (6px by 12px, 14px); icon (a 42px square, as tall as a field beside it) for an icon alone, which then needs an `aria-label`.
 - **Disabled:** stays readable at 55% opacity with a not-allowed cursor.
 - **Focus:** a 2px plate-blue outline offset by 2px, from the base layer, on every focusable element.
 

@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test'
+
+import { ADMIN, openProduct, PRODUCT, recordSale, signIn, waitForServiceWorker, waitForSync } from './helpers'
+
+test('a sale recorded offline shows in today\'s daily report, and the day can be changed', async ({ page, context }) => {
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+  await waitForServiceWorker(page)
+  await context.setOffline(true)
+
+  await openProduct(page, PRODUCT)
+  await recordSale(page)
+
+  await page.getByRole('link', { name: 'Звіти' }).click()
+  await page.getByRole('link', { name: 'Звіт за день' }).click()
+  await expect(page.getByRole('heading', { name: /Звіт за день/, level: 1 })).toBeVisible()
+  const sales = page.getByRole('region', { name: /Продажі/ })
+  await expect(sales.getByRole('link', { name: PRODUCT })).toBeVisible()
+  await expect(page.getByText('Виручка')).toBeVisible()
+
+  // Nothing after today; the previous day, then back.
+  await expect(page.getByRole('button', { name: 'Наступний день' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Попередній день' }).click()
+  await expect(page.getByRole('button', { name: 'Наступний день' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Сьогодні' }).click()
+  await expect(sales.getByRole('link', { name: PRODUCT })).toBeVisible()
+
+  await context.setOffline(false)
+  await waitForSync(page)
+})
