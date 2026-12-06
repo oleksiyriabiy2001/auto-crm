@@ -230,6 +230,7 @@ Reports are computed on the device from the local movement ledger, so they work 
 - **Top movers:** products with the most outgoing quantity in the period.
 - **Slow stock:** products with no outgoing movement for a chosen number of days.
 - **Data quality:** negative stock, products without a barcode, products without a price.
+- **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. It can be printed (or saved as PDF) and downloaded as CSV.
 
 If a shop's history grows too large to compute on the device, the same reports move behind the gateway as server-side queries without changing the screens.
 

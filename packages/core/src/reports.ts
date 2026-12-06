@@ -184,3 +184,96 @@ export const dataQuality = <P extends ReportProduct>(products: readonly P[]) => 
   noBarcode: products.filter((product) => product.barcodes.length === 0),
   noPrice: products.filter((product) => product.salePriceMinor === null),
 })
+
+// A ledger movement with the price and cost copied onto it when it was made.
+export interface DailyMovement extends ReportMovement {
+  unitPriceMinor: number | null
+  unitCostMinor: number | null
+}
+
+export interface DailySalesLine<P> {
+  product: P
+  unitPriceMinor: number | null
+  quantity: number
+  revenueMinor: number | null
+  costMinor: number | null
+  marginMinor: number | null
+}
+
+export interface DailyConsumeLine<P> {
+  product: P
+  quantity: number
+  costMinor: number | null
+}
+
+interface Group<P> {
+  product: P
+  unitPriceMinor: number | null
+  quantities: { quantityDelta: number }[]
+  revenueMinor: number
+  costMinor: number | null
+}
+
+// What the shop sold on one calendar day, at the prices it sold at (copied on
+// each sale, so a later price change doesn't rewrite the day). A product sold
+// at two prices gives two lines. Each sale is rounded to whole kopiykas, as it
+// was charged. A sale with no price has no revenue and one with no cost no
+// margin; the totals count those lines rather than guess. Parts consumed in
+// repairs are listed apart, at cost. Movements of products not given (another
+// category) are skipped.
+export const dailySales = <P extends { id: Id, name: string }>(
+  products: readonly P[],
+  movements: readonly DailyMovement[],
+  day: string,
+  timeZone: string,
+) => {
+  const byId = new Map(products.map((product) => [product.id, product]))
+  const sales = new Map<string, Group<P>>()
+  const consumed = new Map<Id, Group<P>>()
+  for (const movement of movements) {
+    if (movement.type !== 'sale' && movement.type !== 'consume') continue
+    const product = byId.get(movement.productId)
+    if (!product || dayInZone(movement.occurredAt, timeZone) !== day) continue
+    const quantity = -movement.quantityDelta
+    const groups: Map<string, Group<P>> = movement.type === 'sale' ? sales : consumed
+    const key = movement.type === 'sale' ? `${product.id}|${String(movement.unitPriceMinor)}` : product.id
+    const group = groups.get(key) ?? { product, unitPriceMinor: movement.unitPriceMinor, quantities: [], revenueMinor: 0, costMinor: 0 }
+    group.quantities.push({ quantityDelta: quantity })
+    group.revenueMinor += Math.round(quantity * (movement.unitPriceMinor ?? 0))
+    group.costMinor = group.costMinor === null || movement.unitCostMinor === null ? null : group.costMinor + Math.round(quantity * movement.unitCostMinor)
+    groups.set(key, group)
+  }
+  const byName = (a: Group<P>, b: Group<P>) =>
+    a.product.name.localeCompare(b.product.name, 'uk') || (a.unitPriceMinor ?? -1) - (b.unitPriceMinor ?? -1)
+
+  const saleLines: DailySalesLine<P>[] = [...sales.values()].sort(byName).map((group) => {
+    const revenueMinor = group.unitPriceMinor === null ? null : group.revenueMinor
+    return {
+      product: group.product,
+      unitPriceMinor: group.unitPriceMinor,
+      quantity: sumStock(group.quantities),
+      revenueMinor,
+      costMinor: group.costMinor,
+      marginMinor: revenueMinor === null || group.costMinor === null ? null : revenueMinor - group.costMinor,
+    }
+  })
+  const consumeLines: DailyConsumeLine<P>[] = [...consumed.values()].sort(byName)
+    .map((group) => ({ product: group.product, quantity: sumStock(group.quantities), costMinor: group.costMinor }))
+
+  // Cost and margin total only the lines that have both a price and a cost, so
+  // margin is always revenue minus cost of the same sales.
+  const complete = saleLines.filter((line) => line.marginMinor !== null)
+  const total = (values: (number | null)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  return {
+    sales: saleLines,
+    consumed: consumeLines,
+    totals: {
+      revenueMinor: total(saleLines.map((line) => line.revenueMinor)),
+      costMinor: total(complete.map((line) => line.costMinor)),
+      marginMinor: total(complete.map((line) => line.marginMinor)),
+      unpricedLines: saleLines.filter((line) => line.revenueMinor === null).length,
+      uncostedLines: saleLines.filter((line) => line.costMinor === null).length,
+      consumedCostMinor: total(consumeLines.map((line) => line.costMinor)),
+    },
+  }
+}

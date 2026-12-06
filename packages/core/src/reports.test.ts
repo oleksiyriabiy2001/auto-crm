@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ReportMovement, ReportProduct } from './reports'
+import type { DailyMovement, ReportMovement, ReportProduct } from './reports'
 import {
+  dailySales,
   dataQuality,
   dayInZone,
   lowStock,
@@ -140,5 +141,74 @@ describe('dataQuality', () => {
     ])
     expect({ negative: result.negative.map((p) => p.name), noBarcode: result.noBarcode.map((p) => p.name), noPrice: result.noPrice.map((p) => p.name) })
       .toStrictEqual({ negative: ['P1'], noBarcode: ['P2'], noPrice: ['P3'] })
+  })
+})
+
+describe('dailySales', () => {
+  const DAY = '2026-12-05'
+  const products = [product(1, { name: 'Фільтр' }), product(2, { name: 'Антифриз' }), product(3, { name: 'Ремінь' })]
+  const sold = (productNumber: number, quantity: number, price: number | null, cost: number | null, occurredAt = '2026-12-05T09:00:00.000Z', type: DailyMovement['type'] = 'sale'): DailyMovement =>
+    ({ productId: id(productNumber), type, quantityDelta: -quantity, occurredAt, unitPriceMinor: price, unitCostMinor: cost })
+
+  it('sums each product\'s sales of the day at the price they were made at, sorted by name', () => {
+    const result = dailySales(products, [
+      sold(1, 2, 29_000, 21_000),
+      sold(1, 1.5, 29_000, 21_000),
+      sold(2, 1, 19_500, 15_000),
+    ], DAY, KYIV)
+    expect(result.sales).toStrictEqual([
+      { product: products[1], unitPriceMinor: 19_500, quantity: 1, revenueMinor: 19_500, costMinor: 15_000, marginMinor: 4_500 },
+      { product: products[0], unitPriceMinor: 29_000, quantity: 3.5, revenueMinor: 101_500, costMinor: 73_500, marginMinor: 28_000 },
+    ])
+    expect(result.totals).toStrictEqual({ revenueMinor: 121_000, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
+  })
+
+  it('splits a product sold at two prices into two rows, so the totals stay exact', () => {
+    const result = dailySales(products, [sold(1, 1, 30_000, 21_000), sold(1, 1, 29_000, 21_000)], DAY, KYIV)
+    expect(result.sales.map((line) => [line.unitPriceMinor, line.quantity])).toStrictEqual([[29_000, 1], [30_000, 1]])
+  })
+
+  it('counts only that calendar day in the shop\'s time zone', () => {
+    const result = dailySales(products, [
+      sold(1, 1, 29_000, null, '2026-12-04T22:30:00.000Z'), // 00:30 on the 5th in Kyiv
+      sold(1, 5, 29_000, null, '2026-12-05T22:30:00.000Z'), // 00:30 on the 6th
+    ], DAY, KYIV)
+    expect(result.sales.map((line) => line.quantity)).toStrictEqual([1])
+  })
+
+  it('leaves sales without a price out of revenue and counts them, and margin needs both price and cost', () => {
+    const result = dailySales(products, [sold(1, 1, null, 21_000), sold(2, 2, 19_500, null), sold(3, 1, 50_000, 40_000)], DAY, KYIV)
+    expect(result.sales.map((line) => [line.product.name, line.revenueMinor, line.costMinor, line.marginMinor])).toStrictEqual([
+      ['Антифриз', 39_000, null, null],
+      ['Ремінь', 50_000, 40_000, 10_000],
+      ['Фільтр', null, 21_000, null],
+    ])
+    expect(result.totals).toStrictEqual({ revenueMinor: 89_000, costMinor: 40_000, marginMinor: 10_000, unpricedLines: 1, uncostedLines: 1, consumedCostMinor: 0 })
+  })
+
+  it('lists parts consumed in repairs separately, at cost, and ignores every other movement type', () => {
+    const result = dailySales(products, [
+      sold(1, 1, 29_000, 21_000, undefined, 'consume'),
+      sold(1, 2, 29_000, 21_000, undefined, 'consume'),
+      sold(3, 1, null, null, undefined, 'consume'),
+      { productId: id(2), type: 'receive', quantityDelta: 10, occurredAt: '2026-12-05T09:00:00.000Z', unitPriceMinor: 19_500, unitCostMinor: 15_000 },
+      sold(2, 1, 19_500, 15_000, undefined, 'write_off'),
+      sold(2, 1, 19_500, 15_000, undefined, 'adjustment'),
+    ], DAY, KYIV)
+    expect(result.sales).toStrictEqual([])
+    expect(result.consumed).toStrictEqual([
+      { product: products[2], quantity: 1, costMinor: null },
+      { product: products[0], quantity: 3, costMinor: 63_000 },
+    ])
+    expect(result.totals.consumedCostMinor).toBe(63_000)
+  })
+
+  it('skips movements of products it was not given (another category)', () => {
+    expect(dailySales(products.slice(0, 1), [sold(2, 1, 19_500, 15_000)], DAY, KYIV).sales).toStrictEqual([])
+  })
+
+  it('rounds each sale to whole kopiykas, as it was charged', () => {
+    const result = dailySales(products, [sold(1, 0.333, 10_001, null), sold(1, 0.333, 10_001, null)], DAY, KYIV)
+    expect(result.sales[0]?.revenueMinor).toBe(6_660) // 3330.333 → 3330, twice
   })
 })
