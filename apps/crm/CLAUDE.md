@@ -38,7 +38,8 @@ src/
     composables/              use<Name>.ts
   shared/                     used by several features: services/ stores/ components/ composables/,
                               utils/ (plain functions: labels.ts display text, format.ts Intl formatters,
-                              number-text.ts typed numbers, product-search.ts)
+                              number-text.ts typed numbers, product-search.ts, csv.ts CSV export
+                              and download)
   data/                       Dexie: LocalDatabase (one per shop), DeviceDatabase, the core repository interfaces
   sync/                       SyncEngine (push, pull, backoff) and SyncService (starts it for a session)
   router/index.ts             combines feature routes, guards sign-in

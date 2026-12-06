@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MoneyTextSchema, QuantityTextSchema } from './number-text'
+import { MoneyTextSchema, QuantityTextSchema, toMoneyText } from './number-text'
 
 // Numbers as people type them in Ukrainian: a comma for decimals, spaces
 // between thousands (the product form's own tests cover more cases).
@@ -24,5 +24,18 @@ describe('MoneyTextSchema', () => {
   it('reads hryvnias as kopiykas', () => {
     expect(MoneyTextSchema.parse('250,50')).toBe(25_050)
     expect(MoneyTextSchema.parse('')).toBeNull()
+  })
+})
+
+describe('toMoneyText', () => {
+  it('writes kopiykas as hryvnias with a decimal comma', () => {
+    expect(toMoneyText(25_050)).toBe('250,50')
+    expect(toMoneyText(5)).toBe('0,05')
+    expect(toMoneyText(null)).toBe('')
+  })
+
+  it('keeps the sign in front of a negative amount (a loss-making margin)', () => {
+    expect(toMoneyText(-150)).toBe('-1,50')
+    expect(toMoneyText(-5)).toBe('-0,05')
   })
 })

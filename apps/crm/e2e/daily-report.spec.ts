@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import { ADMIN, openProduct, PRODUCT, recordSale, signIn, waitForServiceWorker, waitForSync } from './helpers'
@@ -51,4 +53,22 @@ test('the daily report prints without the app around it, with the shop and print
   await expect(page.getByRole('main').getByText('Автосервіс Демо')).toBeVisible()
   await expect(page.getByText(/Категорія: Усі категорії · Надруковано/)).toBeVisible()
   await page.pdf({ path: 'test-results/daily-report.pdf', format: 'A4' })
+})
+
+test('the daily report downloads as CSV that Excel in Ukrainian opens', async ({ page }) => {
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+  await openProduct(page, PRODUCT)
+  await recordSale(page)
+  await waitForSync(page)
+
+  await page.goto('/reports/daily')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Завантажити CSV' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^auto-crm-daily-\d{4}-\d{2}-\d{2}\.csv$/)
+  const text = (await readFile(await file.path())).toString('utf-8')
+  expect(text.startsWith('﻿Дата;Тип;Артикул;Товар;')).toBe(true)
+  expect(text).toContain(`;Продаж;`)
+  expect(text).toContain(PRODUCT)
 })

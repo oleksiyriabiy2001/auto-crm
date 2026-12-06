@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+
+import { DAILY_CSV_HEADERS, dailyCsvRows } from './daily-csv'
+
+const oil = { sku: 'OIL-5W30-4L', name: 'Олива моторна 5W-30, 4 л', unit: 'pcs' as const }
+const bulk = { sku: null, name: '=Олива на розлив', unit: 'l' as const }
+
+describe('dailyCsvRows', () => {
+  it('writes one flat row per line, sales then repairs, dated, with amounts as Excel in Ukrainian reads them', () => {
+    const rows = dailyCsvRows({
+      sales: [{ product: oil, unitPriceMinor: 168_000, quantity: 2, revenueMinor: 336_000, costMinor: 250_000, marginMinor: 86_000 }],
+      consumed: [{ product: bulk, quantity: 1.5, costMinor: 30_150 }],
+    }, '2026-12-06')
+    expect(rows).toStrictEqual([
+      DAILY_CSV_HEADERS,
+      ['06.12.2026', 'Продаж', 'OIL-5W30-4L', 'Олива моторна 5W-30, 4 л', '2', 'шт', '1680,00', '3360,00', '2500,00', '860,00'],
+      ['06.12.2026', 'Використано в ремонті', '', '=Олива на розлив', '1,5', 'л', '', '', '301,50', ''],
+    ])
+  })
+
+  it('leaves what is unknown empty, and keeps a loss as a negative margin', () => {
+    const rows = dailyCsvRows({
+      sales: [
+        { product: oil, unitPriceMinor: null, quantity: 1, revenueMinor: null, costMinor: 125_000, marginMinor: null },
+        { product: oil, unitPriceMinor: 100_000, quantity: 1, revenueMinor: 100_000, costMinor: 125_000, marginMinor: -25_000 },
+      ],
+      consumed: [],
+    }, '2026-12-06')
+    expect(rows.slice(1).map((row) => row.slice(6))).toStrictEqual([
+      ['', '', '1250,00', ''],
+      ['1000,00', '1000,00', '1250,00', '-250,00'],
+    ])
+  })
+})

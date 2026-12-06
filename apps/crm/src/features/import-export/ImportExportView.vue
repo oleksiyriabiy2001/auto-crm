@@ -2,10 +2,10 @@
 import { useI18n } from 'vue-i18n'
 
 import ImportWizard from './components/ImportWizard.vue'
-import { toCsv } from './csv-export'
 import { EXPORT_TEXT_COLUMNS, importExportService } from './import-export.service'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import { downloadCsv, toCsv } from '@/shared/utils/csv'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 
 // INV-7 and INV-8 (admins; the route checks the role). Both work offline: the
@@ -18,12 +18,7 @@ const download = async () => {
   exportError.value = null
   try {
     const csv = toCsv(await importExportService.exportRows(), EXPORT_TEXT_COLUMNS)
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `auto-crm-products-${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadCsv(csv, `auto-crm-products-${new Date().toISOString().slice(0, 10)}.csv`)
   } catch (e) {
     exportError.value = serviceErrorMessage(e)
   }

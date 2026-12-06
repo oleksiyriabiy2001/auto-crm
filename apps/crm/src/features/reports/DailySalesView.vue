@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronLeft, ChevronRight, Printer } from '@lucide/vue'
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Printer } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { dailySales, dayInZone, productsInCategory } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import DailyConsumedTable from './components/DailyConsumedTable.vue'
 import DailySalesTable from './components/DailySalesTable.vue'
 import SummaryStrip from './components/SummaryStrip.vue'
+import { DAILY_CSV_TEXT_COLUMNS, dailyCsvRows } from './daily-csv'
 import { addDays } from './days'
 import { reportMoney } from './report-money'
 import AppButton from '@/shared/components/AppButton.vue'
@@ -14,6 +15,7 @@ import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
+import { downloadCsv, toCsv } from '@/shared/utils/csv'
 import { formatDateTime, formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { reportService } from '@/shared/services/report.service'
@@ -83,6 +85,12 @@ onBeforeUnmount(() => {
 const print = () => {
   window.print()
 }
+
+const hasLines = computed(() => report.value !== null && (report.value.sales.length > 0 || report.value.consumed.length > 0))
+const downloadDay = () => {
+  if (!report.value) return
+  downloadCsv(toCsv(dailyCsvRows(report.value, filter.day), DAILY_CSV_TEXT_COLUMNS), `auto-crm-daily-${filter.day}.csv`)
+}
 const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.error.value) : null))
 </script>
 
@@ -116,15 +124,29 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
           class="font-normal text-ink-muted"
         >{{ dayTitle }}</span>
       </h1>
-      <AppButton
-        variant="secondary"
-        class="print:hidden"
-        :disabled="!report"
-        @click="print"
+      <div
+        class="
+          flex flex-wrap gap-2
+          print:hidden
+        "
       >
-        <Printer />
-        {{ t('reports.daily.print') }}
-      </AppButton>
+        <AppButton
+          variant="secondary"
+          :disabled="!hasLines"
+          @click="downloadDay"
+        >
+          <Download />
+          {{ t('reports.daily.download') }}
+        </AppButton>
+        <AppButton
+          variant="secondary"
+          :disabled="!report"
+          @click="print"
+        >
+          <Printer />
+          {{ t('reports.daily.print') }}
+        </AppButton>
+      </div>
     </div>
     <p
       class="

@@ -22,8 +22,12 @@ export const QuantityTextSchema = numberText(3).transform((text) => (text === ''
 
 // Stored values as people type them, for forms and CSV export: kopiykas as
 // hryvnias with a decimal comma, quantities with a decimal comma.
-export const toMoneyText = (minor: number | null): string =>
-  minor === null ? '' : `${Math.floor(minor / 100)},${String(minor % 100).padStart(2, '0')}`
+export const toMoneyText = (minor: number | null): string => {
+  if (minor === null) return ''
+  const sign = minor < 0 ? '-' : ''
+  const amount = Math.abs(minor)
+  return `${sign}${String(Math.floor(amount / 100))},${String(amount % 100).padStart(2, '0')}`
+}
 
 export const toQuantityText = (quantity: number | null): string =>
   quantity === null ? '' : String(quantity).replace('.', ',')
