@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
+import PlateCode from '@/shared/components/PlateCode.vue'
 import { formatMoney, formatQuantity } from '@/shared/utils/format'
 import { unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
@@ -24,11 +25,11 @@ const stock = computed(() => {
   return { colour: '', warning: null }
 })
 
-interface DetailRow { label: string, value: string, multiline?: boolean }
+interface DetailRow { label: string, value: string, multiline?: boolean, code?: boolean }
 
 const details = computed(() => {
   const rows: DetailRow[] = [
-    { label: t('products.fields.sku'), value: product.sku ?? '—' },
+    product.sku ? { label: t('products.fields.sku'), value: product.sku, code: true } : { label: t('products.fields.sku'), value: '—' },
     { label: t('products.fields.category'), value: categoryLabel ?? '—' },
     { label: t('products.fields.salePrice'), value: money(product.salePriceMinor) },
     ...(showCost ? [{ label: t('products.fields.costPrice'), value: money(product.costPriceMinor) }] : []),
@@ -80,7 +81,13 @@ const details = computed(() => {
           {{ row.label }}
         </dt>
         <dd :class="row.multiline && 'whitespace-pre-line'">
-          {{ row.value }}
+          <PlateCode
+            v-if="row.code"
+            :code="row.value"
+          />
+          <template v-else>
+            {{ row.value }}
+          </template>
         </dd>
       </template>
     </dl>

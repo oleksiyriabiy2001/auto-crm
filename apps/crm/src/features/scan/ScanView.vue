@@ -106,18 +106,22 @@ const onRecorded = (count: number) => {
 
 <template>
   <section class="max-w-3xl space-y-4">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ t('scan.title') }}
     </h1>
 
     <div
-      class="flex flex-wrap gap-2"
+      class="
+        grid grid-cols-2 gap-2
+        sm:flex sm:flex-wrap
+      "
       role="group"
       :aria-label="t('scan.modesLabel')"
     >
       <AppButton
         v-for="{ mode, label, active } in modes"
         :key="mode"
+        size="lg"
         :variant="active ? 'primary' : 'secondary'"
         :aria-pressed="active"
         @click="draft.setMode(mode)"

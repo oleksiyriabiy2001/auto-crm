@@ -47,6 +47,11 @@ const toggle = () => {
 <template>
   <section class="space-y-3">
     <AppButton
+      size="lg"
+      class="
+        w-full
+        sm:w-auto
+      "
       :variant="active ? 'secondary' : 'primary'"
       :disabled="starting"
       @click="toggle"

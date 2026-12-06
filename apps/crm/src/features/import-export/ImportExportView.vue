@@ -32,7 +32,7 @@ const download = async () => {
 
 <template>
   <section class="max-w-4xl space-y-4">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ t('importExport.title') }}
     </h1>
 

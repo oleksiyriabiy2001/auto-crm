@@ -30,8 +30,8 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
         v-if="item.productName !== null"
         :to="{ name: 'product', params: { id: item.productId } }"
         class="
-          min-w-0 wrap-anywhere text-accent
-          hover:underline
+          min-w-0 wrap-anywhere text-ink
+          hover:text-accent hover:underline
         "
       >
         {{ item.productName }}

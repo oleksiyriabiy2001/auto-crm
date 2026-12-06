@@ -88,7 +88,7 @@ const quality = computed(() => {
 
 <template>
   <section class="space-y-4">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ t('reports.title') }}
     </h1>
     <p class="text-sm text-ink-muted">

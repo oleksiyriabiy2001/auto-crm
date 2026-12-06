@@ -7,7 +7,8 @@ import { RouterLink } from 'vue-router'
 const { variant = 'primary', size = 'md', type = 'button', to = null } = defineProps<{
   // rail: on the graphite sidebar and the phone's top bar.
   variant?: 'primary' | 'secondary' | 'danger' | 'link' | 'dangerLink' | 'rail'
-  size?: 'md' | 'sm'
+  // lg: a large target for one-handed phone use (the scan screen).
+  size?: 'lg' | 'md' | 'sm'
   type?: 'button' | 'submit'
   to?: RouteLocationRaw | null
 }>()
@@ -17,7 +18,11 @@ const { variant = 'primary', size = 'md', type = 'button', to = null } = defineP
 const base = 'inline-flex items-center justify-center gap-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55'
 
 const classes = computed(() => {
-  const boxed = size === 'md' ? 'rounded-md px-4 py-2 font-medium' : 'rounded-md px-3 py-1.5 text-sm font-medium'
+  const boxed = {
+    lg: 'rounded-md px-5 py-3 text-base font-semibold',
+    md: 'rounded-md px-4 py-2 font-medium',
+    sm: 'rounded-md px-3 py-1.5 text-sm font-medium',
+  }[size]
   switch (variant) {
     case 'primary':
       return `${base} ${boxed} bg-accent text-surface hover:bg-accent-hover active:bg-accent-hover`

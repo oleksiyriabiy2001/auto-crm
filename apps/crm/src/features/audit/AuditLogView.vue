@@ -62,7 +62,7 @@ const showAllProducts = () => router.replace({ name: 'audit' })
 
 <template>
   <section class="max-w-4xl space-y-4">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ t('audit.title') }}
     </h1>
     <p class="text-sm text-ink-muted">

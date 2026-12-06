@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
+import PlateCode from '@/shared/components/PlateCode.vue'
 import { formatMoney, formatQuantity } from '@/shared/utils/format'
 import { unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
@@ -23,15 +24,19 @@ const price = computed(() => (product.salePriceMinor === null ? null : formatMon
 
 <template>
   <article class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">
-    <h2 class="text-xl font-semibold wrap-anywhere">
+    <h2 class="text-xl font-bold tracking-tight wrap-anywhere">
       {{ product.name }}
     </h2>
+    <PlateCode
+      v-if="product.sku"
+      :code="product.sku"
+    />
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
       <dt class="text-ink-muted">
         {{ t('scan.stock') }}
       </dt>
       <dd
-        class="text-2xl font-semibold"
+        class="text-2xl font-bold tracking-tight"
         :class="stockColour"
       >
         {{ stock }}

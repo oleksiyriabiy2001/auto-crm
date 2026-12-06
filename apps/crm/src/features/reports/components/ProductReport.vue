@@ -62,8 +62,8 @@ const headingId = useId()
             <RouterLink
               :to="{ name: 'product', params: { id: row.id } }"
               class="
-                wrap-anywhere text-accent
-                hover:underline
+                wrap-anywhere text-ink
+                hover:text-accent hover:underline
               "
             >
               {{ row.name }}

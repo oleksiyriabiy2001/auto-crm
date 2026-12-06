@@ -35,7 +35,7 @@ const tiles = computed(() => [
         {{ tile.label }}
       </dt>
       <dd
-        class="mt-1 text-2xl font-semibold"
+        class="mt-1 text-2xl font-bold tracking-tight"
         :class="tile.money && 'wrap-anywhere'"
       >
         {{ tile.value }}

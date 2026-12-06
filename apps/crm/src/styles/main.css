@@ -88,6 +88,12 @@
     text-underline-offset: 0.2em;
   }
 
+  /* Focus moved by script to a page heading (App.vue) is for screen readers
+     and the next Tab, not something to outline. */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+
   ::placeholder {
     color: var(--color-ink-subtle);
     opacity: 1;

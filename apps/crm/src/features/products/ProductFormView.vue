@@ -137,7 +137,7 @@ const submit = async () => {
       <ArrowLeft :size="16" />
       {{ t('products.form.back') }}
     </AppButton>
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ title }}
     </h1>
 

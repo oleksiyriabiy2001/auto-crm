@@ -88,7 +88,7 @@ const restore = () => run(() => productService.restore(id.value))
 
     <template v-if="product && detail.data.value">
       <div class="flex flex-wrap items-center gap-3">
-        <h1 class="min-w-0 text-2xl font-semibold wrap-anywhere">
+        <h1 class="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">
           {{ product.name }}
         </h1>
         <PendingBadge v-if="product.pending" />

@@ -53,6 +53,7 @@ const create = async () => {
     />
     <AppSelect
       v-model="form.parentId"
+      class="w-64"
       :aria-label="t('categories.parent')"
     >
       <option :value="null">

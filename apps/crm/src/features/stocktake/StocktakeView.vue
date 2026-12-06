@@ -135,7 +135,7 @@ const cancel = () => {
 
 <template>
   <section class="max-w-3xl space-y-4">
-    <h1 class="text-2xl font-semibold">
+    <h1 class="text-2xl font-bold tracking-tight">
       {{ t('stocktake.title') }}
     </h1>
 
@@ -151,7 +151,10 @@ const cancel = () => {
       <p class="text-ink-muted">
         {{ t('stocktake.intro') }}
       </p>
-      <AppButton @click="start">
+      <AppButton
+        size="lg"
+        @click="start"
+      >
         {{ t('stocktake.start') }}
       </AppButton>
     </template>
