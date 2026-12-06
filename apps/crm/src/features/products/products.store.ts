@@ -1,6 +1,3 @@
-import { defineStore } from 'pinia'
-import { reactive, ref } from 'vue'
-
 import type { ProductFilter, ProductSortKey } from './product-filter'
 import { DEFAULT_PRODUCT_FILTER } from './product-filter'
 

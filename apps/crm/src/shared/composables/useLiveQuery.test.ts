@@ -2,7 +2,6 @@ import { Dexie } from 'dexie'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EffectScope } from 'vue'
-import { effectScope, ref } from 'vue'
 
 import type { ProductInput } from '@/shared/services/product.service'
 import { ProductService } from '@/shared/services/product.service'

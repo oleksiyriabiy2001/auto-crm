@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 
 import { useScanFeedback } from '@/shared/composables/useScanFeedback'
 

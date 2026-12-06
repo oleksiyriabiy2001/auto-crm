@@ -1,5 +1,4 @@
 import type { MaybeRefOrGetter } from 'vue'
-import { onBeforeUnmount, onMounted, readonly, ref, toValue } from 'vue'
 
 import type { Detector } from '@/shared/camera/barcode-detector'
 import { createBarcodeDetector } from '@/shared/camera/barcode-detector'

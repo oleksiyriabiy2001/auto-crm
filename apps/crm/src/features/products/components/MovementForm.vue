@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { movementCapability, MovementTypeSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
-import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { MovementForm as MovementFields } from '../products.schema'
@@ -30,7 +29,7 @@ const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
 const saved = ref<string | null>(null)
 const submitting = ref(false)
-const formEl = useTemplateRef<HTMLFormElement>('form')
+const formEl = useTemplateRef<HTMLFormElement>('form-element')
 
 // Only an adjustment takes a sign and needs a note (STK-3).
 const isAdjustment = computed(() => form.type === 'adjustment')
@@ -82,7 +81,7 @@ const submit = async () => {
 
 <template>
   <form
-    ref="form"
+    ref="form-element"
     class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200"
     novalidate
     @submit.prevent="submit"

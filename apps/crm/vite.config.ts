@@ -9,11 +9,14 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+import { autoImport } from './auto-import.config'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     vue(),
     vueJsx(),
+    autoImport({ writeTypes: true }),
     vueDevTools(),
     tailwindcss(),
     // Precompiles locale JSON at build time, so the app ships the smaller

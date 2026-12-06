@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 

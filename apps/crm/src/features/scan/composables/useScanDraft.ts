@@ -1,5 +1,4 @@
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
 
 import type { ListMode, ScanDraft, ScanMode } from '../scan-list'
 import { addScan, EMPTY_SCAN_DRAFT, parseScanDraft, removeLine, setLineQuantity } from '../scan-list'

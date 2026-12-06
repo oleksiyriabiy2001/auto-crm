@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ListMode, ScanLine } from '../scan-list'
@@ -27,7 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const listEl = useTemplateRef<HTMLElement>('list')
+const listEl = useTemplateRef<HTMLElement>('list-element')
 const error = ref<string | null>(null)
 const showInvalid = ref(false)
 const busy = ref(false)
@@ -87,7 +86,7 @@ const record = async () => {
     </p>
     <template v-else>
       <ul
-        ref="list"
+        ref="list-element"
         class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200"
       >
         <li

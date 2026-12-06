@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView } from 'vue-router'
 
 // After moving to another page, focus its heading (or its main area while the
 // heading is still loading), so keyboard and screen-reader users start there

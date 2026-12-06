@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScanList from './components/ScanList.vue'

@@ -1,5 +1,3 @@
-import { readonly, shallowRef } from 'vue'
-
 // SCN-6: a tone and a coloured message on every scan, so the user knows the
 // result without looking closely. The message is announced to screen readers.
 

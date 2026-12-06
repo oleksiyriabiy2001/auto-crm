@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ProductPicker from './components/ProductPicker.vue'
@@ -43,7 +42,7 @@ const error = ref<string | null>(null)
 const applied = ref<string | null>(null)
 const busy = ref(false)
 
-const linesEl = useTemplateRef<HTMLElement>('lines')
+const linesEl = useTemplateRef<HTMLElement>('lines-element')
 
 const counting = computed(() => draft.startedAt.value !== null)
 const startedLabel = computed(() => (draft.startedAt.value === null ? '' : t('stocktake.started', { at: formatDateTime(draft.startedAt.value) })))
@@ -182,7 +181,7 @@ const cancel = () => {
       </p>
       <div
         v-else
-        ref="lines"
+        ref="lines-element"
       >
         <StocktakeLines
           :lines="draft.lines.value"

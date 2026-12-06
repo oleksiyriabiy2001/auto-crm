@@ -1,6 +1,4 @@
 import type { BootstrapResponse } from '@auto-crm/core'
-import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
 
 import type { SignedIn } from '@/shared/services/auth.service'
 import { authService } from '@/shared/services/auth.service'

@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema, ProductUnitSchema, symbologyOf } from '@auto-crm/core'
-import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
 
 import type { ProductForm } from './products.schema'
 import { invalidFields, ProductFormSchema } from './products.schema'
@@ -54,7 +52,7 @@ const loadError = ref<string | null>(null)
 const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
 const submitting = ref(false)
-const formEl = useTemplateRef<HTMLFormElement>('form')
+const formEl = useTemplateRef<HTMLFormElement>('form-element')
 
 const title = computed(() => (editingId.value ? t('products.form.editTitle') : t('products.form.createTitle')))
 const submitLabel = computed(() => (editingId.value ? t('products.form.save') : t('products.form.create')))
@@ -156,7 +154,7 @@ const submit = async () => {
 
     <form
       v-else
-      ref="form"
+      ref="form-element"
       class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-gray-200"
       novalidate
       @submit.prevent="submit"

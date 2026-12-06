@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { symbologyOf } from '@auto-crm/core'
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -22,7 +20,7 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const router = useRouter()
 const feedback = useScanFeedback()
-const heading = useTemplateRef<HTMLElement>('heading')
+const headingEl = useTemplateRef<HTMLElement>('heading-element')
 
 const products = useLiveQuery(() => productService.list())
 const search = ref('')
@@ -57,7 +55,7 @@ const attach = async (productId: string, name: string) => {
 // route change then moves it to the new page's heading.
 const returnFocusTo = document.activeElement
 onMounted(() => {
-  heading.value?.focus()
+  headingEl.value?.focus()
 })
 onBeforeUnmount(() => {
   if (returnFocusTo instanceof HTMLElement && returnFocusTo !== document.body && returnFocusTo.isConnected) returnFocusTo.focus()
@@ -78,7 +76,7 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-3">
         <h2
           id="unknown-barcode-title"
-          ref="heading"
+          ref="heading-element"
           tabindex="-1"
           class="min-w-0 font-semibold wrap-anywhere outline-none"
         >

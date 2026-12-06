@@ -1,6 +1,5 @@
 import { liveQuery } from 'dexie'
 import type { Ref, WatchSource } from 'vue'
-import { onScopeDispose, shallowRef, watch } from 'vue'
 
 // Read-only for callers: only new results from the database change them.
 export interface LiveQuery<T> {

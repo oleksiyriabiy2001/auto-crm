@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { createsCategoryCycle } from '@auto-crm/core'
-import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'

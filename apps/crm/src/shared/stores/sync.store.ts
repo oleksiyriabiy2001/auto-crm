@@ -1,6 +1,3 @@
-import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
-
 import type { SyncStatus } from '@/sync/sync-engine'
 import { syncService } from '@/sync/sync.service'
 

@@ -1,6 +1,5 @@
 import type { ScanBuffer } from '@auto-crm/core'
 import { EMPTY_SCAN_BUFFER, feedScanKey } from '@auto-crm/core'
-import { onBeforeUnmount, onMounted } from 'vue'
 
 // SCN-1: hardware scans anywhere in the app, without focusing a field.
 

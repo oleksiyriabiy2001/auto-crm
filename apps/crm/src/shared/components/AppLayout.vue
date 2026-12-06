@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { RouterView, useRouter } from 'vue-router'
+import { RouterView } from 'vue-router'
 
 import AppButton from '@/shared/components/AppButton.vue'
 import AppNav from '@/shared/components/AppNav.vue'

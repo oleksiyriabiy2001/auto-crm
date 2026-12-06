@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Id, ReportBucket } from '@auto-crm/core'
 import { dataQuality, dayInZone, lowStock, movementsByPeriod, productsInCategory, slowStock, stockOverview, topMovers } from '@auto-crm/core'
-import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import MovementsChart from './components/MovementsChart.vue'

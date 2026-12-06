@@ -1,7 +1,5 @@
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { readonly, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 
 import { useScanFeedback } from '@/shared/composables/useScanFeedback'
 import { useScanHandler } from '@/shared/composables/useScanner'

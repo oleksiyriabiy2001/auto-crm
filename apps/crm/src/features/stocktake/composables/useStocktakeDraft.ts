@@ -1,5 +1,4 @@
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
 
 import type { StocktakeDraft, StocktakeLine } from '../stocktake-list'
 import { addCount, addProduct, parseStocktakeDraft, removeLine, setCounted } from '../stocktake-list'

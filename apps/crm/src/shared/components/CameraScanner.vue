@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
@@ -11,7 +10,7 @@ import { useCameraScanner } from '@/shared/composables/useCameraScanner'
 const emit = defineEmits<{ scan: [code: string] }>()
 
 const { t } = useI18n()
-const videoEl = useTemplateRef<HTMLVideoElement>('video')
+const videoEl = useTemplateRef<HTMLVideoElement>('video-element')
 const camera = useCameraScanner(videoEl, (code) => {
   emit('scan', code)
 })
@@ -60,7 +59,7 @@ const toggle = () => {
     <!-- playsinline and muted: iOS otherwise opens the video full screen or shows nothing. -->
     <video
       v-show="camera.state.value === 'on'"
-      ref="video"
+      ref="video-element"
       class="aspect-video w-full max-w-xl rounded-xl bg-black object-cover"
       :aria-label="t('camera.video')"
       playsinline

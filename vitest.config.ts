@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
+import { autoImport } from './apps/crm/auto-import.config'
+
 // One runner for the whole workspace. Each package is a Vitest project, so
 // `pnpm test` runs everything and `pnpm test --project core` runs one package.
 export default defineConfig({
@@ -28,6 +30,8 @@ export default defineConfig({
         resolve: {
           alias: { '@': fileURLToPath(new URL('apps/crm/src', import.meta.url)) },
         },
+        // The app's Vue, Vue Router and Pinia auto-imports; vite.config.ts writes the types.
+        plugins: [autoImport({ writeTypes: false })],
         test: {
           name: 'crm',
           root: 'apps/crm',
