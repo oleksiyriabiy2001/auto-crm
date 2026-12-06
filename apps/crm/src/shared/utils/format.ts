@@ -32,6 +32,9 @@ const toDate = (day: string): Date => new Date(`${day}T00:00:00.000Z`)
 
 export const formatDay = (day: string): string => dayFormat.format(toDate(day))
 
+// A calendar day without the year, e.g. "30.11".
+export const formatShortDay = (day: string): string => shortDayFormat.format(toDate(day))
+
 // A chart period by its first day: "30.11" for a week, "лист. 2026 р." for a month.
 export const formatPeriod = (start: string, bucket: 'week' | 'month'): string =>
   (bucket === 'week' ? shortDayFormat : monthFormat).format(toDate(start))

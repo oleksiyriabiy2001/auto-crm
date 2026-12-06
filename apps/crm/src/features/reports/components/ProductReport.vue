@@ -4,13 +4,27 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 // One report as a list of products, each with what makes it appear (its
-// stock, how much it sold, when it last sold).
+// stock, how much it sold, when it last sold). Stock follows the product
+// list's colours: amber for low or none, red below zero. The `controls` slot
+// holds a setting of this report, beside its title.
 const { title, hint = '', rows, valueLabel } = defineProps<{
   title: string
   hint?: string
   valueLabel: string
-  rows: readonly { id: Id, name: string, value: string, warn?: boolean }[]
+  rows: readonly { id: Id, name: string, value: string, tone?: 'low' | 'negative' }[]
 }>()
+defineSlots<{ controls?: () => unknown }>()
+
+const toneClass = (tone: 'low' | 'negative' | undefined): string => {
+  switch (tone) {
+    case 'negative':
+      return 'font-medium text-danger'
+    case 'low':
+      return 'font-medium text-warning'
+    case undefined:
+      return ''
+  }
+}
 
 const { t } = useI18n()
 const headingId = useId()
@@ -21,12 +35,15 @@ const headingId = useId()
     class="space-y-2 rounded-xl bg-surface p-4 ring-1 ring-line"
     :aria-labelledby="headingId"
   >
-    <h2
-      :id="headingId"
-      class="font-semibold"
-    >
-      {{ title }} <span class="font-normal text-ink-subtle">{{ t('reports.count', { count: rows.length }) }}</span>
-    </h2>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h2
+        :id="headingId"
+        class="font-semibold"
+      >
+        {{ title }} <span class="font-normal text-ink-subtle">{{ t('reports.count', { count: rows.length }) }}</span>
+      </h2>
+      <slot name="controls" />
+    </div>
     <p
       v-if="hint"
       class="text-sm text-ink-muted"
@@ -71,7 +88,7 @@ const headingId = useId()
           </td>
           <td
             class="py-1.5 text-right whitespace-nowrap"
-            :class="row.warn ? 'font-medium text-danger' : ''"
+            :class="toneClass(row.tone)"
           >
             {{ row.value }}
           </td>

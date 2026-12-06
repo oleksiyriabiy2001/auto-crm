@@ -62,7 +62,7 @@ const low = computed(() => lowStock(products.value).map((product) => ({
   id: product.id,
   name: product.name,
   value: product.minStock === null ? withUnit(product, product.quantity) : t('reports.low.ofMin', { quantity: withUnit(product, product.quantity), min: formatQuantity(product.minStock) }),
-  warn: product.quantity <= 0,
+  tone: product.quantity < 0 ? 'negative' as const : 'low' as const,
 })))
 const movers = computed(() => (rangeError.value ? [] : topMovers(products.value, movements.value, range.value, SHOP_TIME_ZONE, TOP_MOVERS))
   .map(({ product, outgoing }) => ({ id: product.id, name: product.name, value: withUnit(product, outgoing) })))
@@ -76,10 +76,10 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
 
 const quality = computed(() => {
   const result = dataQuality(products.value)
-  const rows = (list: ProductView[], value: (product: ProductView) => string, warn = false) =>
-    list.map((product) => ({ id: product.id, name: product.name, value: value(product), warn }))
+  const rows = (list: ProductView[], value: (product: ProductView) => string, tone?: 'negative') =>
+    list.map((product) => ({ id: product.id, name: product.name, value: value(product), tone }))
   return {
-    negative: rows(result.negative, (product) => withUnit(product, product.quantity), true),
+    negative: rows(result.negative, (product) => withUnit(product, product.quantity), 'negative'),
     noBarcode: rows(result.noBarcode, (product) => product.sku ?? ''),
     noPrice: rows(result.noPrice, (product) => product.sku ?? ''),
   }
@@ -159,6 +159,7 @@ const quality = computed(() => {
         v-if="!rangeError"
         :periods="periods"
         :bucket="filter.bucket"
+        :range="range"
       />
       <div
         class="
@@ -177,21 +178,22 @@ const quality = computed(() => {
           :value-label="t('reports.top.value')"
           :rows="movers"
         />
-        <section class="space-y-2">
-          <label class="flex items-center gap-2 text-sm">
-            {{ t('reports.slow.days') }}
-            <AppInput
-              v-model="filter.slowDays"
-              inputmode="numeric"
-              class="w-20"
-            />
-          </label>
-          <ProductReport
-            :title="t('reports.slow.title', { days: slowDaysNumber })"
-            :value-label="t('reports.slow.value')"
-            :rows="slow"
-          />
-        </section>
+        <ProductReport
+          :title="t('reports.slow.title', { days: slowDaysNumber })"
+          :value-label="t('reports.slow.value')"
+          :rows="slow"
+        >
+          <template #controls>
+            <label class="flex items-center gap-2 text-sm text-ink-muted">
+              {{ t('reports.slow.days') }}
+              <AppInput
+                v-model="filter.slowDays"
+                inputmode="numeric"
+                class="w-20"
+              />
+            </label>
+          </template>
+        </ProductReport>
         <ProductReport
           :title="t('reports.quality.negative')"
           :hint="t('reports.quality.negativeHint')"
