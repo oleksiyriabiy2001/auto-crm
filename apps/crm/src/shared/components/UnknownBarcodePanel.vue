@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { symbologyOf } from '@auto-crm/core'
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -26,9 +26,9 @@ const feedback = useScanFeedback()
 const heading = useTemplateRef<HTMLElement>('heading')
 
 const products = useLiveQuery(() => productService.list())
-const search = shallowRef('')
-const error = shallowRef<string | null>(null)
-const busy = shallowRef(false)
+const search = ref('')
+const error = ref<string | null>(null)
+const busy = ref(false)
 
 const matches = computed(() => {
   const text = search.value.trim().toLocaleLowerCase('uk')

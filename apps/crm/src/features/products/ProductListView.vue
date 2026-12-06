@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ProductCards from './components/ProductCards.vue'
@@ -36,8 +36,8 @@ const loading = computed(() => source.value.data.value === undefined)
 const emptyMessage = computed(() => (source.value.data.value?.length === 0 ? t('products.list.empty') : t('products.list.noMatches')))
 
 const loadError = computed(() => (source.value.error.value ? serviceErrorMessage(source.value.error.value) : null))
-const actionError = shallowRef<string | null>(null)
-const busy = shallowRef(false)
+const actionError = ref<string | null>(null)
+const busy = ref(false)
 
 const restore = async (id: Id) => {
   actionError.value = null

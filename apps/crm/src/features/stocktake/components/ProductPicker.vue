@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
@@ -15,7 +15,7 @@ const emit = defineEmits<{ pick: [productId: Id] }>()
 const MAX_MATCHES = 8
 
 const { t } = useI18n()
-const search = shallowRef('')
+const search = ref('')
 
 const matches = computed(() => {
   const text = search.value.trim().toLocaleLowerCase('uk')

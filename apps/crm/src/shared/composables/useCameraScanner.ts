@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue'
-import { onBeforeUnmount, onMounted, readonly, shallowRef, toValue } from 'vue'
+import { onBeforeUnmount, onMounted, readonly, ref, toValue } from 'vue'
 
 import type { Detector } from '@/shared/camera/barcode-detector'
 import { createBarcodeDetector } from '@/shared/camera/barcode-detector'
@@ -16,8 +16,8 @@ const REPEAT_PAUSE_MS = 2000
 export type CameraState = 'off' | 'starting' | 'on' | 'error'
 
 export const useCameraScanner = (video: MaybeRefOrGetter<HTMLVideoElement | null>, onCode: (code: string) => void) => {
-  const state = shallowRef<CameraState>('off')
-  const error = shallowRef<CameraErrorKind | null>(null)
+  const state = ref<CameraState>('off')
+  const error = ref<CameraErrorKind | null>(null)
   const isRepeat = createRepeatFilter(REPEAT_PAUSE_MS)
   let detector: Detector | null = null
   let stream: MediaStream | null = null

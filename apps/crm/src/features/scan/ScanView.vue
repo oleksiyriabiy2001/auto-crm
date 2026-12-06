@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScanList from './components/ScanList.vue'
@@ -35,12 +35,12 @@ const listMode = computed<ListMode | null>(() => (draft.mode.value === 'lookup' 
 const products = useLiveQuery(() => productService.list())
 const productsById = computed(() => new Map((products.data.value ?? []).map((product) => [product.id, product])))
 
-const typed = shallowRef('')
-const lookedUpId = shallowRef<Id | null>(null)
+const typed = ref('')
+const lookedUpId = ref<Id | null>(null)
 const lookedUp = computed(() => (lookedUpId.value === null ? null : productsById.value.get(lookedUpId.value) ?? null))
-const unknownCode = shallowRef<string | null>(null)
-const recorded = shallowRef<string | null>(null)
-const soundOn = shallowRef(isScanSoundOn())
+const unknownCode = ref<string | null>(null)
+const recorded = ref<string | null>(null)
+const soundOn = ref(isScanSoundOn())
 
 const modeLabel = (mode: ScanMode): string => {
   switch (mode) {

@@ -1,5 +1,5 @@
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { readonly, shallowRef } from 'vue'
+import { readonly, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -16,7 +16,7 @@ export const useScanLookup = () => {
   const { t } = useI18n()
   const router = useRouter()
   const feedback = useScanFeedback()
-  const unknownCode = shallowRef<string | null>(null)
+  const unknownCode = ref<string | null>(null)
 
   useScanHandler(async (scanned) => {
     const code = BarcodeTextSchema.safeParse(scanned)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { authErrorMessage } from './auth.labels'
@@ -14,10 +14,10 @@ import { authService } from '@/shared/services/auth.service'
 const { t } = useI18n()
 
 const form = reactive({ email: '' })
-const invalid = shallowRef(false)
-const error = shallowRef<string | null>(null)
-const submitting = shallowRef(false)
-const sent = shallowRef(false)
+const invalid = ref(false)
+const error = ref<string | null>(null)
+const submitting = ref(false)
+const sent = ref(false)
 
 const emailError = computed(() => (invalid.value ? t('auth.validation.email') : null))
 

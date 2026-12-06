@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema, symbologyOf } from '@auto-crm/core'
-import { shallowRef } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
@@ -24,9 +24,9 @@ const { productId, barcodes, deleted } = defineProps<{
 const { t } = useI18n()
 const can = useCan()
 
-const newBarcode = shallowRef('')
-const error = shallowRef<string | null>(null)
-const busy = shallowRef(false)
+const newBarcode = ref('')
+const error = ref<string | null>(null)
+const busy = ref(false)
 
 const run = async (action: () => Promise<unknown>): Promise<boolean> => {
   error.value = null

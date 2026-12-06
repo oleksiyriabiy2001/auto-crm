@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ImportWizard from './components/ImportWizard.vue'
@@ -13,7 +13,7 @@ import { serviceErrorMessage } from '@/shared/labels'
 // export is built from the local data, and an import is saved on the device
 // and synced like any other change.
 const { t } = useI18n()
-const exportError = shallowRef<string | null>(null)
+const exportError = ref<string | null>(null)
 
 const download = async () => {
   exportError.value = null

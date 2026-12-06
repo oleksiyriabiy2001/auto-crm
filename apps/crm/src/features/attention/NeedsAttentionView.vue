@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { operationLabel, reasonLabel } from './attention.labels'
@@ -19,6 +19,7 @@ const { t } = useI18n()
 const items = useLiveQuery(() => outboxService.listRejected())
 const error = ref<string | null>(null)
 const busy = ref(false)
+const shownError = computed(() => error.value ?? (items.error.value ? serviceErrorMessage(items.error.value) : null))
 
 const run = async (action: () => Promise<unknown>) => {
   error.value = null
@@ -45,6 +46,16 @@ const movement = (item: AttentionItem): string | null => {
   const { type, quantityDelta } = operation.payload
   return `${movementTypeLabel(type)} ${quantityDelta > 0 ? '+' : ''}${formatQuantity(quantityDelta)}`
 }
+
+const rows = computed(() => (items.data.value ?? []).map((item) => ({
+  id: item.operation.id,
+  operation: operationLabel(item.operation.type),
+  name: item.name,
+  barcode: item.barcode,
+  movement: movement(item),
+  at: formatDateTime(item.operation.clientTimestamp),
+  reason: reasonLabel(item.reason),
+})))
 </script>
 
 <template>
@@ -56,8 +67,8 @@ const movement = (item: AttentionItem): string | null => {
       {{ t('attention.hint') }}
     </p>
 
-    <ErrorAlert v-if="error || items.error.value">
-      {{ error ?? serviceErrorMessage(items.error.value) }}
+    <ErrorAlert v-if="shownError">
+      {{ shownError }}
     </ErrorAlert>
 
     <p
@@ -71,35 +82,35 @@ const movement = (item: AttentionItem): string | null => {
       class="space-y-2"
     >
       <li
-        v-for="item in items.data.value ?? []"
-        :key="item.operation.id"
+        v-for="row in rows"
+        :key="row.id"
         class="rounded-xl bg-white p-4 ring-1 ring-gray-200"
       >
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span class="font-medium">{{ operationLabel(item.operation.type) }}</span>
+          <span class="font-medium">{{ row.operation }}</span>
           <span
-            v-if="item.name"
+            v-if="row.name"
             class="min-w-0 wrap-anywhere"
-          >{{ item.name }}</span>
+          >{{ row.name }}</span>
           <span
-            v-if="item.barcode"
+            v-if="row.barcode"
             class="min-w-0 font-mono text-sm wrap-anywhere"
-          >{{ item.barcode }}</span>
+          >{{ row.barcode }}</span>
           <span
-            v-if="movement(item)"
+            v-if="row.movement"
             class="text-sm"
-          >{{ movement(item) }}</span>
-          <span class="ml-auto text-sm text-gray-500">{{ formatDateTime(item.operation.clientTimestamp) }}</span>
+          >{{ row.movement }}</span>
+          <span class="ml-auto text-sm text-gray-500">{{ row.at }}</span>
         </div>
         <p class="mt-1 text-sm text-red-700">
-          {{ reasonLabel(item.reason) }}
+          {{ row.reason }}
         </p>
         <div class="mt-3 flex gap-2">
           <AppButton
             variant="secondary"
             size="sm"
             :disabled="busy"
-            @click="retry(item.operation.id)"
+            @click="retry(row.id)"
           >
             {{ t('attention.retry') }}
           </AppButton>
@@ -107,7 +118,7 @@ const movement = (item: AttentionItem): string | null => {
             variant="danger"
             size="sm"
             :disabled="busy"
-            @click="discard(item.operation.id)"
+            @click="discard(row.id)"
           >
             {{ t('attention.discard') }}
           </AppButton>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ListMode, ScanLine } from '../scan-list'
@@ -28,9 +28,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const listEl = useTemplateRef<HTMLElement>('list')
-const error = shallowRef<string | null>(null)
-const showInvalid = shallowRef(false)
-const busy = shallowRef(false)
+const error = ref<string | null>(null)
+const showInvalid = ref(false)
+const busy = ref(false)
 
 const invalid = computed(() => new Set(toMovements(lines, mode).invalid))
 const rows = computed(() => lines.map((line) => ({ line, product: products.get(line.productId) ?? null })))

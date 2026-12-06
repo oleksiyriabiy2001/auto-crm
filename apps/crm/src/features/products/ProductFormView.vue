@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema, ProductUnitSchema, symbologyOf } from '@auto-crm/core'
-import { computed, nextTick, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -47,13 +47,13 @@ const form = reactive<ProductForm>({
 // product from an unknown scan (SCN-4) starts with that barcode.
 const barcodes = reactive<string[]>([typeof route.query.barcode === 'string' ? route.query.barcode : ''])
 
-const loading = shallowRef(false)
-const notFound = shallowRef(false)
-const loadError = shallowRef<string | null>(null)
+const loading = ref(false)
+const notFound = ref(false)
+const loadError = ref<string | null>(null)
 // The fields that failed validation, replaced on every submit.
-const invalid = shallowRef<Partial<Record<string, true>>>({})
-const error = shallowRef<string | null>(null)
-const submitting = shallowRef(false)
+const invalid = ref<Partial<Record<string, true>>>({})
+const error = ref<string | null>(null)
+const submitting = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form')
 
 const title = computed(() => (editingId.value ? t('products.form.editTitle') : t('products.form.createTitle')))

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -38,8 +38,8 @@ const categoryLabel = computed(() => {
 const showCost = computed(() => can('viewReports'))
 const loadError = computed(() => (detail.error.value ? serviceErrorMessage(detail.error.value) : null))
 
-const error = shallowRef<string | null>(null)
-const busy = shallowRef(false)
+const error = ref<string | null>(null)
+const busy = ref(false)
 
 const run = async (action: () => Promise<unknown>) => {
   error.value = null

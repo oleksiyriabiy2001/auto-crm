@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
-import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ProductPicker from './components/ProductPicker.vue'
@@ -35,14 +35,14 @@ const products = useLiveQuery(() => productService.list())
 const productList = computed(() => products.data.value ?? [])
 const productsById = computed(() => new Map(productList.value.map((product) => [product.id, product])))
 
-const typed = shallowRef('')
-const unknownCode = shallowRef<string | null>(null)
-const uncountedAsZero = shallowRef(false)
-const confirmingCancel = shallowRef(false)
-const showInvalid = shallowRef(false)
-const error = shallowRef<string | null>(null)
-const applied = shallowRef<string | null>(null)
-const busy = shallowRef(false)
+const typed = ref('')
+const unknownCode = ref<string | null>(null)
+const uncountedAsZero = ref(false)
+const confirmingCancel = ref(false)
+const showInvalid = ref(false)
+const error = ref<string | null>(null)
+const applied = ref<string | null>(null)
+const busy = ref(false)
 
 const linesEl = useTemplateRef<HTMLElement>('lines')
 

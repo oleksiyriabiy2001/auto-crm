@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { columnPath, niceTicks } from '../chart-geometry'
@@ -42,7 +42,7 @@ const groups = computed(() => periods.map((period, index) => {
   }
 }))
 
-const active = shallowRef<number | null>(null)
+const active = ref<number | null>(null)
 const activeGroup = computed(() => (active.value === null ? null : groups.value[active.value] ?? null))
 const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.min(activeGroup.value.x + GROUP, width.value - 160))}px` } : {}))
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -21,9 +21,9 @@ const session = useSessionStore()
 
 const form = reactive({ password: '', confirm: '' })
 // The fields that failed validation, replaced on every submit.
-const invalid = shallowRef<Partial<Record<string, true>>>({})
-const error = shallowRef<string | null>(null)
-const submitting = shallowRef(false)
+const invalid = ref<Partial<Record<string, true>>>({})
+const error = ref<string | null>(null)
+const submitting = ref(false)
 
 const passwordError = computed(() => (invalid.value.password ? t('auth.validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH }) : null))
 const confirmError = computed(() => (invalid.value.confirm ? t('auth.validation.passwordsDiffer') : null))

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { importExportService } from '../import-export.service'
@@ -19,16 +19,16 @@ type Step = 'file' | 'map' | 'preview' | 'writing' | 'done'
 
 const { t } = useI18n()
 
-const step = shallowRef<Step>('file')
-const error = shallowRef<string | null>(null)
-const fileName = shallowRef('')
-const encoding = shallowRef<'utf-8' | 'windows-1251'>('utf-8')
+const step = ref<Step>('file')
+const error = ref<string | null>(null)
+const fileName = ref('')
+const encoding = ref<'utf-8' | 'windows-1251'>('utf-8')
 const headers = shallowRef<string[]>([])
 const rows = shallowRef<string[][]>([])
 const mapping = shallowRef<ColumnMapping | null>(null)
 const catalog = shallowRef<ImportCatalog | null>(null)
 const plan = shallowRef<ImportPlan | null>(null)
-const written = shallowRef(0)
+const written = ref(0)
 const result = shallowRef<{ done: number, error: string | null } | null>(null)
 
 const names = computed(() => new Map<Id, string>((catalog.value?.products ?? []).map((product) => [product.id, product.name])))

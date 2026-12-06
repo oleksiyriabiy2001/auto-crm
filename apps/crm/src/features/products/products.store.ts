@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { reactive, shallowRef } from 'vue'
+import { reactive, ref } from 'vue'
 
 import type { ProductFilter, ProductSortKey } from './product-filter'
 import { DEFAULT_PRODUCT_FILTER } from './product-filter'
@@ -9,7 +9,7 @@ import { DEFAULT_PRODUCT_FILTER } from './product-filter'
 export const useProductsStore = defineStore('products', () => {
   // The controls edit its fields in place.
   const filter = reactive<ProductFilter>({ ...DEFAULT_PRODUCT_FILTER })
-  const showDeleted = shallowRef(false)
+  const showDeleted = ref(false)
 
   // A second click on the same column reverses the order.
   const sortBy = (key: ProductSortKey): void => {

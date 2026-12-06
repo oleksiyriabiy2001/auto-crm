@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { movementCapability, MovementTypeSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
-import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { MovementForm as MovementFields } from '../products.schema'
@@ -26,10 +26,10 @@ const can = useCan()
 const types = computed(() => MovementTypeSchema.options.filter((type) => can(movementCapability(type))))
 const form = reactive<MovementFields>({ type: 'receive', quantity: '', note: '' })
 // The fields that failed validation, replaced on every submit.
-const invalid = shallowRef<Partial<Record<string, true>>>({})
-const error = shallowRef<string | null>(null)
-const saved = shallowRef<string | null>(null)
-const submitting = shallowRef(false)
+const invalid = ref<Partial<Record<string, true>>>({})
+const error = ref<string | null>(null)
+const saved = ref<string | null>(null)
+const submitting = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form')
 
 // Only an adjustment takes a sign and needs a note (STK-3).

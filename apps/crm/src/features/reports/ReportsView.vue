@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id, ReportBucket } from '@auto-crm/core'
 import { dataQuality, dayInZone, lowStock, movementsByPeriod, productsInCategory, slowStock, stockOverview, topMovers } from '@auto-crm/core'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import MovementsChart from './components/MovementsChart.vue'
@@ -32,11 +32,11 @@ const addDays = (day: string, days: number): string => {
 }
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
 
-const from = shallowRef(addDays(today, -DEFAULT_DAYS))
-const to = shallowRef(today)
-const bucket = shallowRef<ReportBucket>('week')
-const categoryId = shallowRef<Id | null>(null)
-const slowDays = shallowRef('90')
+const from = ref(addDays(today, -DEFAULT_DAYS))
+const to = ref(today)
+const bucket = ref<ReportBucket>('week')
+const categoryId = ref<Id | null>(null)
+const slowDays = ref('90')
 
 const rangeError = computed(() => (from.value === '' || to.value === '' || from.value > to.value ? t('reports.filters.badRange') : null))
 const range = computed(() => ({ from: from.value, to: to.value }))
