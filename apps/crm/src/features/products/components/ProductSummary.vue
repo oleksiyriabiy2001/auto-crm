@@ -44,7 +44,7 @@ const details = computed(() => {
   <div
     class="
       grid gap-4
-      md:grid-cols-3
+      md:grid-cols-[minmax(12rem,auto)_1fr] md:items-start
     "
   >
     <div class="rounded-xl bg-surface p-4 ring-1 ring-line">
@@ -70,7 +70,6 @@ const details = computed(() => {
       class="
         grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-surface p-4 text-sm wrap-anywhere ring-1
         ring-line
-        md:col-span-2
       "
     >
       <template

@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
           tabindex="-1"
           class="min-w-0 font-semibold wrap-anywhere outline-none"
         >
-          {{ t('scan.unknownTitle') }} <span class="font-mono">{{ code }}</span>
+          {{ t('scan.unknownTitle') }} <span class="tracking-wide">{{ code }}</span>
         </h2>
         <AppButton
           variant="secondary"

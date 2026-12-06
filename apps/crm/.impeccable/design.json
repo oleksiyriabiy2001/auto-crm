@@ -1,0 +1,640 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T21:21:55+00:00",
+  "title": "Design System: Auto CRM",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Blue-Grey Ground",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242528",
+          "#3f4246",
+          "#5e6167",
+          "#7f8389",
+          "#a2a5aa",
+          "#c7c9cc",
+          "#edeef0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "Cool Mist",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5e6166",
+          "#7f8287",
+          "#a3a5a9",
+          "#c7c9cc",
+          "#eeeef0"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Panel Line",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3e4249",
+          "#5c626b",
+          "#7c838d",
+          "#a0a5ad",
+          "#c6c9cf",
+          "#edeef1"
+        ]
+      },
+      "line-soft": {
+        "role": "neutral",
+        "displayName": "Soft Rule",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5e6166",
+          "#7f8287",
+          "#a3a5a9",
+          "#c7c9cc",
+          "#eeeef0"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21252c",
+          "#3b424e",
+          "#586273",
+          "#788395",
+          "#9da5b4",
+          "#c4c9d3",
+          "#eceff3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Deep Ink",
+        "tonalRamp": [
+          "#090b10",
+          "#202530",
+          "#394254",
+          "#54617b",
+          "#75839e",
+          "#9aa5bb",
+          "#c2c9d8",
+          "#ebeff5"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252e",
+          "#3a4251",
+          "#566177",
+          "#77839a",
+          "#9ca5b7",
+          "#c3c9d5",
+          "#ebeef4"
+        ]
+      },
+      "ink-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Ink",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#21252d",
+          "#3b4250",
+          "#586175",
+          "#788298",
+          "#9da5b6",
+          "#c4c9d4",
+          "#eceef4"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Plate Blue",
+        "tonalRamp": [
+          "#050b17",
+          "#132443",
+          "#234074",
+          "#345fa9",
+          "#5481cf",
+          "#83a6e1",
+          "#b2caf3",
+          "#e4efff"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Plate Blue Pressed",
+        "tonalRamp": [
+          "#060b16",
+          "#16253f",
+          "#28416d",
+          "#3c609f",
+          "#5c82c4",
+          "#88a6d9",
+          "#b6caed",
+          "#e5efff"
+        ]
+      },
+      "accent-tint": {
+        "role": "primary",
+        "displayName": "Plate Blue Wash",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3e4249",
+          "#5c626b",
+          "#7c838d",
+          "#a0a5ad",
+          "#c6c9cf",
+          "#edeef1"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22252a",
+          "#3e424b",
+          "#5b616e",
+          "#7c8390",
+          "#a0a5af",
+          "#c6c9d0",
+          "#edeef2"
+        ]
+      },
+      "rail-raised": {
+        "role": "neutral",
+        "displayName": "Graphite Raised",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#23252a",
+          "#3e424a",
+          "#5c616d",
+          "#7c828f",
+          "#a0a5af",
+          "#c6c9d0",
+          "#edeef1"
+        ]
+      },
+      "rail-line": {
+        "role": "neutral",
+        "displayName": "Graphite Rule",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22252b",
+          "#3d424b",
+          "#5b616f",
+          "#7b8391",
+          "#a0a5b0",
+          "#c5c9d1",
+          "#edeef2"
+        ]
+      },
+      "rail-ink": {
+        "role": "neutral",
+        "displayName": "Rail Ink",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3f4248",
+          "#5d616a",
+          "#7e828b",
+          "#a1a5ac",
+          "#c7c9ce",
+          "#edeef1"
+        ]
+      },
+      "rail-ink-strong": {
+        "role": "neutral",
+        "displayName": "Rail White",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "rail-muted": {
+        "role": "neutral",
+        "displayName": "Rail Muted",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22252b",
+          "#3d424c",
+          "#5a616f",
+          "#7b8391",
+          "#9fa5b0",
+          "#c5c9d1",
+          "#eceef2"
+        ]
+      },
+      "success": {
+        "role": "state",
+        "displayName": "Done Green",
+        "tonalRamp": [
+          "#040e07",
+          "#0e2c19",
+          "#1a4e2e",
+          "#257244",
+          "#4b9564",
+          "#7fb48e",
+          "#b1d3ba",
+          "#e3f3e7"
+        ]
+      },
+      "success-tint": {
+        "role": "state",
+        "displayName": "Green Wash",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#212723",
+          "#3c453f",
+          "#58655d",
+          "#79867e",
+          "#9ea8a2",
+          "#c4cbc7",
+          "#ecefed"
+        ]
+      },
+      "warning": {
+        "role": "state",
+        "displayName": "Low-Stock Amber",
+        "tonalRamp": [
+          "#110903",
+          "#352008",
+          "#5c390f",
+          "#865415",
+          "#aa763c",
+          "#c59c73",
+          "#dfc4a9",
+          "#f9ecdf"
+        ]
+      },
+      "warning-tint": {
+        "role": "state",
+        "displayName": "Amber Wash",
+        "tonalRamp": [
+          "#0c0b08",
+          "#28251e",
+          "#474136",
+          "#696050",
+          "#8b8170",
+          "#aba497",
+          "#cdc8c0",
+          "#f0eeea"
+        ]
+      },
+      "danger": {
+        "role": "state",
+        "displayName": "Negative Red",
+        "tonalRamp": [
+          "#180504",
+          "#441111",
+          "#751e1f",
+          "#aa2c2f",
+          "#d2524f",
+          "#e7857f",
+          "#f9b6b0",
+          "#ffe6e2"
+        ]
+      },
+      "danger-hover": {
+        "role": "state",
+        "displayName": "Negative Red Pressed",
+        "tonalRamp": [
+          "#170605",
+          "#401514",
+          "#6f2625",
+          "#a23837",
+          "#c95b57",
+          "#df8a85",
+          "#f3b8b3",
+          "#ffe7e4"
+        ]
+      },
+      "danger-tint": {
+        "role": "state",
+        "displayName": "Red Wash",
+        "tonalRamp": [
+          "#0d0a0a",
+          "#2a2323",
+          "#4b3f3e",
+          "#6e5c5c",
+          "#8f7d7d",
+          "#afa1a1",
+          "#d0c6c6",
+          "#f2eded"
+        ]
+      },
+      "backdrop": {
+        "role": "neutral",
+        "displayName": "Backdrop",
+        "canonical": "rgb(21 33 58 / 0.45)"
+      },
+      "series-1": {
+        "role": "data",
+        "displayName": "Chart Series Blue",
+        "tonalRamp": [
+          "#030b19",
+          "#072547",
+          "#0c417c",
+          "#1160b4",
+          "#3a83da",
+          "#73a8ea",
+          "#a9ccf9",
+          "#e0f0ff"
+        ]
+      },
+      "series-2": {
+        "role": "data",
+        "displayName": "Chart Series Orange",
+        "tonalRamp": [
+          "#170601",
+          "#421500",
+          "#712600",
+          "#a53900",
+          "#cc5d23",
+          "#e18c67",
+          "#f4baa1",
+          "#ffe8dc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The one page heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sign-in card heading; scanned product name."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Headings inside panels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Forms, dialog messages, default text."
+      },
+      "body-dense": {
+        "displayName": "Body dense",
+        "purpose": "Table rows, alerts, notices, sync block."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, small buttons, notice lines."
+      },
+      "table-head": {
+        "displayName": "Table head",
+        "purpose": "Product table column headers, in plate blue."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Product codes in lists."
+      },
+      "plate-lg": {
+        "displayName": "Plate large",
+        "purpose": "The scanned product code on the scan screen only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-layer",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "The confirm dialog only."
+      },
+      {
+        "name": "lift",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Sign-in card and chart tooltip."
+      },
+      {
+        "name": "panel-outline",
+        "value": "0 0 0 1px #d9e1ee",
+        "purpose": "The 1px panel-line ring round work-area panels, tables and cards (not a shadow)."
+      },
+      {
+        "name": "focus-ring-field",
+        "value": "0 0 0 3px rgb(31 79 163 / 0.2)",
+        "purpose": "Field focus, with the border turned plate blue; red at 20% when invalid."
+      },
+      {
+        "name": "focus-outline",
+        "value": "outline: 2px solid #1f4fa3; outline-offset: 2px",
+        "purpose": "Every focusable element, from the base layer."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-colour",
+        "value": "150ms ease (transition-colors)",
+        "purpose": "Hover and press on buttons, fields, nav items."
+      },
+      {
+        "name": "sidebar",
+        "value": "200ms (width, translate)",
+        "purpose": "Sidebar collapse to the icon rail and the phone slide-in menu."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one next action on a view, in plate blue.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Додати товар</button>",
+      "css": ".ds-btn-primary { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; padding: 8px 16px; font-size: 16px; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 150ms, color 150ms; border: none; background: var(--color-accent, #1f4fa3); color: var(--color-surface, #ffffff); } .ds-btn-primary:hover, .ds-btn-primary:active { background: var(--color-accent-hover, #193f84); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-accent, #1f4fa3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Cancel and other non-primary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Скасувати</button>",
+      "css": ".ds-btn-secondary { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; padding: 8px 16px; font-size: 16px; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 150ms, color 150ms; border: 1px solid var(--color-line-strong, #7f8ba0); background: var(--color-surface, #ffffff); color: var(--color-ink, #15213a); } .ds-btn-secondary:hover { background: var(--color-surface-muted, #f2f6fc); } .ds-btn-secondary:active { background: var(--color-line-soft, #eef2f8); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-accent, #1f4fa3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive confirmation; outlined red, never filled.",
+      "html": "<button class=\"ds-btn-danger\">Видалити</button>",
+      "css": ".ds-btn-danger { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; padding: 8px 16px; font-size: 16px; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 150ms, color 150ms; border: 1px solid rgb(184 35 43 / 0.4); background: var(--color-surface, #ffffff); color: var(--color-danger, #b8232b); } .ds-btn-danger:hover, .ds-btn-danger:active { background: var(--color-danger-tint, #fbe4e3); } .ds-btn-danger:focus-visible { outline: 2px solid var(--color-accent, #1f4fa3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Input, select and textarea share this shell; red border when invalid.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Назва</span><input class=\"ds-input\" placeholder=\"Назва, артикул або штрихкод\"></label>",
+      "css": ".ds-field { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: block; color: var(--color-ink, #15213a); } .ds-field-label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; } .ds-input { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 280px; border: 1px solid var(--color-line-strong, #7f8ba0); border-radius: 6px; background: var(--color-surface, #ffffff); color: var(--color-ink, #15213a); padding: 8px 12px; font-size: 16px; transition: border-color 150ms, box-shadow 150ms; } .ds-input::placeholder { color: var(--color-ink-subtle, #5f6a81); } .ds-input:focus { outline: none; border-color: var(--color-accent, #1f4fa3); box-shadow: 0 0 0 3px rgb(31 79 163 / 0.2); } .ds-input[aria-invalid=\"true\"] { border-color: var(--color-danger, #b8232b); }"
+    },
+    {
+      "name": "Plate Code",
+      "kind": "custom",
+      "refersTo": "plate-code",
+      "description": "The signature: every product code framed like a number plate.",
+      "html": "<span class=\"ds-plate\">AF-G40</span> <span class=\"ds-plate ds-plate-lg\">BRK-FLUID-DOT4</span>",
+      "css": ".ds-plate { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-block; white-space: nowrap; background: var(--color-surface, #ffffff); color: var(--color-ink, #15213a); border: 1.5px solid var(--color-ink, #15213a); border-radius: 3px; padding: 2px 6px; font-size: 12px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; } .ds-plate-lg { border-width: 2px; border-radius: 5px; padding: 4px 10px; font-size: 20px; }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Graphite shell with icon-and-label links; current page raised.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/></svg><span>Товари</span></a><a class=\"ds-nav-item\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/></svg><span>Категорії</span><span class=\"ds-nav-badge\">3</span></a></nav>",
+      "css": ".ds-nav { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px; width: 216px; padding: 12px; background: var(--color-rail, #1e2430); } .ds-nav-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 6px; font-weight: 500; color: var(--color-rail-ink, #c7cdd8); text-decoration: none; transition: background-color 150ms, color 150ms; } .ds-nav-item span:first-of-type { flex: 1; } .ds-nav-item:hover, .ds-nav-active { background: var(--color-rail-raised, #363c48); color: var(--color-rail-ink-strong, #ffffff); } .ds-nav-item:focus-visible { outline: 2px solid var(--color-accent, #1f4fa3); outline-offset: 2px; } .ds-nav-badge { border-radius: 9999px; background: var(--color-danger, #b8232b); color: #ffffff; padding: 0 6px; font-size: 12px; font-weight: 600; }"
+    },
+    {
+      "name": "Product Table",
+      "kind": "card",
+      "refersTo": "table-head",
+      "description": "Dense white table: blue sortable headers, plate first, stock coloured by meaning.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Артикул</th><th>Назва</th><th class=\"ds-num\">Залишок</th><th class=\"ds-num\">Ціна</th></tr></thead><tbody><tr><td><span class=\"ds-plate\">AF-G40</span></td><td>Антифриз G12+, 1 л</td><td class=\"ds-num\"><b>28</b> <small>шт</small></td><td class=\"ds-num\">195,00 грн</td></tr><tr><td><span class=\"ds-plate\">BRK-PAD-F</span></td><td>Колодки гальмівні передні</td><td class=\"ds-num\"><b class=\"ds-low\">0</b> <small>компл.</small></td><td class=\"ds-num\">1 590,00 грн</td></tr></tbody></table>",
+      "css": ".ds-table { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 560px; border-collapse: collapse; overflow: hidden; border-radius: 12px; background: var(--color-surface, #ffffff); box-shadow: 0 0 0 1px var(--color-line, #d9e1ee); font-size: 14px; color: var(--color-ink, #15213a); } .ds-table thead { background: var(--color-surface-muted, #f2f6fc); color: var(--color-accent, #1f4fa3); font-size: 12px; text-align: left; } .ds-table th { padding: 10px 16px; font-weight: 600; } .ds-table td { padding: 8px 16px; border-top: 1px solid var(--color-line-soft, #eef2f8); } .ds-table tbody tr:hover { background: var(--color-surface-muted, #f2f6fc); } .ds-num { text-align: right; white-space: nowrap; } .ds-table small { font-size: 12px; color: var(--color-ink-subtle, #5f6a81); } .ds-low { color: var(--color-warning, #8f5600); } .ds-plate { display: inline-block; white-space: nowrap; border: 1.5px solid var(--color-ink, #15213a); border-radius: 3px; padding: 2px 6px; font-size: 12px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; }"
+    },
+    {
+      "name": "Notice Line",
+      "kind": "custom",
+      "refersTo": "notice-success",
+      "description": "App-wide status line for results not visible in place; never errors from a form.",
+      "html": "<div class=\"ds-notice\" role=\"status\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Категорію видалено</div>",
+      "css": ".ds-notice { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; padding: 8px 32px; background: var(--color-success, #1d7a45); color: var(--color-surface, #ffffff); font-size: 14px; font-weight: 500; }"
+    },
+    {
+      "name": "Pending Badge",
+      "kind": "chip",
+      "refersTo": "pending-badge",
+      "description": "Dashed amber mark for a row the server has not confirmed yet.",
+      "html": "<span class=\"ds-pending\">Не синхронізовано</span>",
+      "css": ".ds-pending { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-block; white-space: nowrap; border: 1px dashed var(--color-warning, #8f5600); border-radius: 4px; background: var(--color-surface, #ffffff); color: var(--color-warning, #8f5600); padding: 1px 6px; font-size: 12px; font-weight: 500; }"
+    },
+    {
+      "name": "Confirm Dialog",
+      "kind": "card",
+      "refersTo": "confirm-dialog",
+      "description": "The one shared modal confirm; Cancel focused first, danger action when destructive.",
+      "html": "<div class=\"ds-dialog\"><p>Видалити категорію «Фільтри»?</p><div class=\"ds-dialog-actions\"><button class=\"ds-d-secondary\">Скасувати</button><button class=\"ds-d-danger\">Видалити</button></div></div>",
+      "css": ".ds-dialog { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; max-width: 448px; padding: 24px; border-radius: 12px; background: var(--color-surface, #ffffff); color: var(--color-ink, #15213a); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); } .ds-dialog p { margin: 0 0 24px; } .ds-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; } .ds-d-secondary, .ds-d-danger { font-family: 'Onest Variable', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; padding: 8px 16px; font-size: 16px; font-weight: 500; line-height: 1.5; cursor: pointer; transition: background-color 150ms, color 150ms; background: #ffffff; } .ds-d-secondary { border: 1px solid var(--color-line-strong, #7f8ba0); color: var(--color-ink, #15213a); } .ds-d-secondary:hover { background: var(--color-surface-muted, #f2f6fc); } .ds-d-danger { border: 1px solid rgb(184 35 43 / 0.4); color: var(--color-danger, #b8232b); } .ds-d-danger:hover { background: var(--color-danger-tint, #fbe4e3); } .ds-d-secondary:focus-visible, .ds-d-danger:focus-visible { outline: 2px solid var(--color-accent, #1f4fa3); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Parts Counter Ledger",
+    "overview": "**Creative North Star: \"The Parts Counter Ledger\"**\n\nAuto CRM is a working tool for a shop's stock: a storekeeper at a desk with a USB scanner, a mechanic in the bay with a phone. The system is calm and dense. A graphite sidebar holds the shell. The work happens on a cool blue-grey ground under white panels, and plate blue marks the one thing to do next, the current selection, and the column headers. Everything else is deep ink on white, set in Onest with tabular figures so stock, prices and quantities line up in columns.\n\nThe signature is the product code framed like a number plate: a thin ink border, letter-spaced semibold type, never broken across lines. It is the one decorative device, and it carries real data. Colour beyond blue appears only when it means something: green for done, amber for low stock and unconfirmed work, red for negative stock, errors and destructive actions.\n\nThe system is light only. Shop bays are bright and offices run on daylight, so there is no dark theme and no `dark:` variant anywhere in the build; the only dark surface is the sidebar (and the phone's top bar). The user ruled out a playful consumer look, grey corporate ERP, a dark \"tech\" look and airy desk layouts.",
+    "keyCharacteristics": [
+      "Graphite sidebar beside a blue-grey ground under white panels.",
+      "One accent, plate blue, for primary actions, selection, current page and table headers.",
+      "Onest everywhere, tabular figures by default.",
+      "Product codes in plate frames, the system's only ornament.",
+      "Dense rows (14px table text, 8px row padding) at the desk; 44px and larger targets on the phone's scan screen.",
+      "Flat panels outlined by a 1px line; shadows only on floating layers.",
+      "State colours only where they carry meaning."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Plate blue is the only accent. It marks what to do next, what is selected, and where you are. It is never decoration, never a background fill for a panel, and never a second shade of state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Meaning-Only Colour Rule",
+        "body": "Green, amber and red appear only when they say something about stock, sync or an error. A row is never tinted for style.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tokens-Only Rule",
+        "body": "Colours come only from the `@theme` tokens. A new colour is a new token with its contrast checked, never a raw palette class.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on the root and never turned off. Numeric columns are right-aligned, with the unit in 12px subtle ink after the number.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Caps Rule",
+        "body": "No uppercase labels, no letter-spaced eyebrows. The only letter-spaced text is a plate code (and barcodes at a slight 0.025em).",
+        "section": "typography"
+      },
+      {
+        "name": "The Outline-Not-Shadow Rule",
+        "body": "Panels, tables, cards and segmented controls in the work area are outlined by a 1px line and never carry a shadow. A shadow means the layer floats above the page.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Plate Signature Rule",
+        "body": "Every product code renders as a plate tag through the shared component, and the plate frame is used for nothing else. Large plates appear only on the scan screen.",
+        "section": "components"
+      },
+      {
+        "name": "The Notice Line Rule",
+        "body": "The notice line reports only results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode). Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.",
+        "section": "components"
+      },
+      {
+        "name": "The Confirm Rule",
+        "body": "No browser dialogs. Actions that need confirming go through the one shared confirm dialog; a small choice inside a form may be confirmed inline on the page.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** use the tokens only: ground under white panels, plate blue for the next action and the selection, ink for text.",
+      "**Do** render every product code through the plate tag, at 12px; use the large plate only for the scanned product.",
+      "**Do** outline work-area containers with a 1px panel line and 12px corners; keep them shadowless.",
+      "**Do** keep numbers tabular and right-aligned, with the unit in small subtle ink after them.",
+      "**Do** colour stock amber when low and red when negative, and mark unconfirmed rows with the dashed pending badge.",
+      "**Do** keep sync status visible everywhere: full in the open sidebar, compact in the rail and on the phone.",
+      "**Do** use Lucide line icons at 18px with a 1.75 stroke, and give icon-only buttons an accessible name.",
+      "**Do** give phone scan targets at least 44px and use the large button size there."
+    ],
+    "donts": [
+      "**Don't** add a dark theme or `dark:` variants; the only dark surfaces are the sidebar and the phone's top bar.",
+      "**Don't** introduce a second accent, raw palette classes, or state colours used for decoration.",
+      "**Don't** put shadows on panels, tables or cards; shadows belong to the dialog, the sign-in card and tooltips.",
+      "**Don't** use uppercase labels, eyebrows or letter-spaced headings; letter spacing belongs to plate codes.",
+      "**Don't** use text glyphs (arrows, ticks) as icons.",
+      "**Don't** use `window.confirm` or `alert`, and don't report errors in the notice line.",
+      "**Don't** spread the desk layout out: airy padding and oversized rows are ruled out."
+    ]
+  }
+}

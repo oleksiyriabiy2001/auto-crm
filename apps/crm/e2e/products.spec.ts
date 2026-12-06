@@ -77,7 +77,7 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
   await expect(confirmDialog).toBeHidden()
   await expect(page.getByText('Видалено', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'До списку товарів' }).click()
-  await page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом').fill(renamed)
+  await page.getByPlaceholder('Назва, артикул або штрихкод').fill(renamed)
   await expect(page.getByText('Нічого не знайдено')).toBeVisible()
   await page.getByRole('button', { name: 'Видалені' }).click()
   await page.getByRole('row').filter({ hasText: renamed }).getByRole('button', { name: 'Відновити' }).click()
@@ -92,7 +92,7 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
 
 test('the list searches by barcode, filters low stock and sorts by a column', async ({ page }) => {
   await signIn(page, ADMIN)
-  const search = page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом')
+  const search = page.getByPlaceholder('Назва, артикул або штрихкод')
   await search.fill('W 712/95')
   await expect(page.getByRole('row').filter({ hasText: PRODUCT })).toHaveCount(1)
   await search.fill('')

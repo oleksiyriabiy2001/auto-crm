@@ -30,6 +30,7 @@ const price = computed(() => (product.salePriceMinor === null ? null : formatMon
     <PlateCode
       v-if="product.sku"
       :code="product.sku"
+      size="lg"
     />
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
       <dt class="text-ink-muted">

@@ -74,7 +74,7 @@ const remove = async (barcodeId: Id, code: string) => {
         :key="barcode.id"
         class="flex items-center gap-3 py-1.5"
       >
-        <span class="min-w-0 font-mono wrap-anywhere">{{ barcode.barcode }}</span>
+        <span class="min-w-0 tracking-wide wrap-anywhere">{{ barcode.barcode }}</span>
         <PendingBadge v-if="barcode.pending" />
         <AppButton
           v-if="can('editProduct')"

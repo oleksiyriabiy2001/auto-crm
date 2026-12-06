@@ -13,7 +13,7 @@ Audience and job: a shop owner or storekeeper at a desk PC with a USB scanner fi
 
 Constraints: Ukrainian only, UAH only, offline-first PWA, light screens (bright bays, office daylight). The user ruled out a playful consumer look, grey corporate ERP, a dark "tech" look, and airy desk layouts. Errors stay inline; one app-wide notice line for results that are not visible in place.
 
-Unresolved: the logo (V3), the exact graphite and blue values (V2), the icon set (V2).
+Decided since the direction lock: the logo is option A, "Plate tag" (`.impeccable/mocks/logo/mark-a.svg`, approved 6 Dec 2026, shipped as `src/assets/brand/logo-mark.svg`); the colour values are the `@theme` tokens in `src/styles/main.css` (graphite `#1e2430`, ground `#e9eef6`, plate blue `#1f4fa3`); icons are Lucide (`@lucide/vue`), 18px with a 1.75 stroke.
 
 ## Direction contract
 

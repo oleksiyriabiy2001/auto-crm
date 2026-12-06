@@ -8,8 +8,8 @@ import ScanLookupCard from './components/ScanLookupCard.vue'
 import { useScanDraft } from './composables/useScanDraft'
 import type { ListMode, ScanMode } from './scan-list'
 import { ScanModeSchema } from './scan-list'
-import AppButton from '@/shared/components/AppButton.vue'
 import CameraScanner from '@/shared/components/CameraScanner.vue'
+import SegmentedControl from '@/shared/components/SegmentedControl.vue'
 import TypedCodeForm from '@/shared/components/TypedCodeForm.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
@@ -63,14 +63,14 @@ const handleCode = async (text: string) => {
     const product = await productService.findByBarcode(code.data)
     if (!product) {
       unknownCode.value = code.data
-      notice.notify('warning', t('scan.unknown', { code: code.data }), { sound: true })
+      notice.sound('warning')
       return
     }
     unknownCode.value = null
     const mode = listMode.value
     if (mode === null) {
       lookedUpId.value = product.id
-      notice.notify('success', t('scan.found', { name: product.name }), { sound: true })
+      notice.sound('success')
       return
     }
     draft.add(mode, product.id)
@@ -83,7 +83,7 @@ const handleCode = async (text: string) => {
 
 useScanHandler(handleCode)
 
-const modes = computed(() => ScanModeSchema.options.map((mode) => ({ mode, label: modeLabel(mode), active: draft.mode.value === mode })))
+const modes = computed(() => ScanModeSchema.options.map((mode) => ({ value: mode, label: modeLabel(mode) })))
 
 const toggleSound = () => {
   soundOn.value = !soundOn.value
@@ -110,25 +110,13 @@ const onRecorded = (count: number) => {
       {{ t('scan.title') }}
     </h1>
 
-    <div
-      class="
-        grid grid-cols-2 gap-2
-        sm:flex sm:flex-wrap
-      "
-      role="group"
-      :aria-label="t('scan.modesLabel')"
-    >
-      <AppButton
-        v-for="{ mode, label, active } in modes"
-        :key="mode"
-        size="lg"
-        :variant="active ? 'primary' : 'secondary'"
-        :aria-pressed="active"
-        @click="draft.setMode(mode)"
-      >
-        {{ label }}
-      </AppButton>
-    </div>
+    <SegmentedControl
+      :model-value="draft.mode.value"
+      :options="modes"
+      :label="t('scan.modesLabel')"
+      size="lg"
+      @update:model-value="draft.setMode"
+    />
 
     <CameraScanner @scan="handleCode" />
 

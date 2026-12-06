@@ -11,6 +11,7 @@ import { toProductRow } from './product-row'
 import { useProductsStore } from './products.store'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import SegmentedControl from '@/shared/components/SegmentedControl.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { useNotice } from '@/shared/composables/useNotice'
@@ -69,37 +70,12 @@ const restore = async (id: Id) => {
         v-if="countLabel"
         class="text-sm text-ink-subtle"
       >{{ countLabel }}</span>
-      <div
+      <SegmentedControl
         v-if="canRestore"
-        class="flex rounded-md border border-line bg-surface p-0.5 text-sm"
-        role="group"
-        :aria-label="t('products.list.show')"
-      >
-        <button
-          type="button"
-          class="rounded-sm px-3 py-1 font-medium transition-colors duration-150"
-          :class="!store.showDeleted ? 'bg-accent-tint text-accent' : `
-            text-ink-muted
-            hover:text-ink
-          `"
-          :aria-pressed="!store.showDeleted"
-          @click="store.showDeleted = false"
-        >
-          {{ t('products.list.active') }}
-        </button>
-        <button
-          type="button"
-          class="rounded-sm px-3 py-1 font-medium transition-colors duration-150"
-          :class="store.showDeleted ? 'bg-accent-tint text-accent' : `
-            text-ink-muted
-            hover:text-ink
-          `"
-          :aria-pressed="store.showDeleted"
-          @click="store.showDeleted = true"
-        >
-          {{ t('products.list.deleted') }}
-        </button>
-      </div>
+        v-model="store.showDeleted"
+        :options="[{ value: false, label: t('products.list.active') }, { value: true, label: t('products.list.deleted') }]"
+        :label="t('products.list.show')"
+      />
       <AppButton
         v-if="can('createProduct')"
         :to="{ name: 'product-new' }"

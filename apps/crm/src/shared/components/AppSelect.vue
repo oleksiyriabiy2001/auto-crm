@@ -9,8 +9,8 @@ const model = defineModel<T>({ required: true })
   <select
     v-model="model"
     class="
-      max-w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ink
-      transition-colors duration-150
+      max-w-full appearance-none rounded-md border border-line-strong bg-surface py-2 pr-9 pl-3
+      text-ink transition-colors duration-150
       focus:border-accent focus:ring-3 focus:ring-accent/20 focus:outline-none
       disabled:bg-surface-muted disabled:text-ink-subtle
       aria-invalid:border-danger

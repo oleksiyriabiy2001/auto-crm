@@ -71,6 +71,8 @@
     /* Stock, prices and quantities line up in columns. */
     font-variant-numeric: tabular-nums;
     caret-color: var(--color-accent);
+    /* Checkboxes and radios in plate blue, not the system's. */
+    accent-color: var(--color-accent);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -97,5 +99,14 @@
   ::placeholder {
     color: var(--color-ink-subtle);
     opacity: 1;
+  }
+
+  /* AppSelect drops the system chevron (appearance-none) for Lucide's
+     chevron-down in ink-muted (#47536b; a data URL cannot read the token). */
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2347536b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
   }
 }

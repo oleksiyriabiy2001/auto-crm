@@ -57,7 +57,7 @@ test('closing the panel returns focus to where it was', async ({ page }) => {
 })
 
 test('typing in a field stays typing: a scan into the search box searches', async ({ page }) => {
-  const search = page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом')
+  const search = page.getByPlaceholder('Назва, артикул або штрихкод')
   await search.click()
   await scan(page, PRODUCT_BARCODE)
   await expect(search).toHaveValue(PRODUCT_BARCODE)

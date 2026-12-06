@@ -61,6 +61,10 @@ const playTone = (kind: NoticeKind): void => {
 
 export const useNotice = () => ({
   current: readonly(current),
+  // A scan whose result already shows in place: the tone only, no message.
+  sound: (kind: NoticeKind): void => {
+    playTone(kind)
+  },
   // `sound`: a scan result, which also plays its tone (when sound is on).
   notify: (kind: NoticeKind, message: string, { sound = false }: { sound?: boolean } = {}): void => {
     if (sound) playTone(kind)

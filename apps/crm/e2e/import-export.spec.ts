@@ -41,7 +41,7 @@ test('a new product imported offline appears with its opening stock and syncs', 
   await expect(page.getByText('Імпорт завершено. Записано рядків: 1.', { exact: false })).toBeVisible()
 
   await page.getByRole('link', { name: 'Товари' }).click()
-  await page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом').fill(sku)
+  await page.getByPlaceholder('Назва, артикул або штрихкод').fill(sku)
   await page.getByRole('link', { name, exact: true }).filter({ visible: true }).click()
   await expect(page.getByText('3 шт').first()).toBeVisible()
 

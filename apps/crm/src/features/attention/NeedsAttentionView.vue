@@ -96,7 +96,7 @@ const rows = computed(() => (items.data.value ?? []).map((item) => ({
           >{{ row.name }}</span>
           <span
             v-if="row.barcode"
-            class="min-w-0 font-mono text-sm wrap-anywhere"
+            class="min-w-0 text-sm tracking-wide wrap-anywhere"
           >{{ row.barcode }}</span>
           <span
             v-if="row.movement"

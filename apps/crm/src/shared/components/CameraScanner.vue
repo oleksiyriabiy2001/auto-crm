@@ -49,7 +49,7 @@ const toggle = () => {
     <AppButton
       size="lg"
       class="
-        w-full
+        min-h-14 w-full
         sm:w-auto
       "
       :variant="active ? 'secondary' : 'primary'"
