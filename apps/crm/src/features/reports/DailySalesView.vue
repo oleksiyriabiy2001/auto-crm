@@ -69,6 +69,16 @@ const gaps = computed(() => {
 
 const dayTitle = computed(() => (hasDay.value ? formatDay(filter.day) : ''))
 
+// Changing the day or category swaps the tables in place; this tells a screen
+// reader what it now shows.
+const status = computed(() => {
+  if (!report.value) return ''
+  return t('reports.daily.status', { day: dayTitle.value, count: report.value.sales.length, revenue: reportMoney(report.value.totals.revenueMinor) })
+})
+const noSalesText = computed(() => (filter.categoryId === null
+  ? t('reports.daily.noSales')
+  : t('reports.daily.noSalesInCategory', { category: categoryName.value })))
+
 const shopName = computed(() => session.shop?.tenant.name ?? '')
 const categoryName = computed(() => categoryOptions.value.find((option) => option.id === filter.categoryId)?.label ?? t('reports.filters.allCategories'))
 // Set as printing starts, from the button or the browser's own Print.
@@ -235,7 +245,13 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       {{ t('reports.daily.pickDay') }}
     </p>
 
-    <template v-else>
+    <p
+      class="sr-only"
+      aria-live="polite"
+    >
+      {{ status }}
+    </p>
+    <template v-if="report">
       <SummaryStrip :cells="cells" />
       <ul
         v-if="gaps.length"
@@ -270,7 +286,7 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
             rounded-xl bg-surface px-4 py-8 text-center text-sm text-ink-subtle ring-1 ring-line
           "
         >
-          {{ t('reports.daily.noSales') }}
+          {{ noSalesText }}
         </p>
       </section>
 

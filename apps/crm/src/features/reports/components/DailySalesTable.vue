@@ -33,6 +33,8 @@ const rows = computed(() => lines.map((line) => ({
   revenue: reportMoney(line.revenueMinor),
   cost: reportMoney(line.costMinor),
   margin: reportMoney(line.marginMinor),
+  // A sale below cost: red, like stock below zero.
+  loss: line.marginMinor !== null && line.marginMinor < 0,
 })))
 </script>
 
@@ -130,7 +132,10 @@ const rows = computed(() => lines.map((line) => ({
           <td class="px-4 py-2 text-right whitespace-nowrap text-ink-muted">
             {{ row.cost }}
           </td>
-          <td class="px-4 py-2 text-right whitespace-nowrap">
+          <td
+            class="px-4 py-2 text-right whitespace-nowrap"
+            :class="row.loss && 'font-medium text-danger'"
+          >
             {{ row.margin }}
           </td>
         </tr>
@@ -168,7 +173,10 @@ const rows = computed(() => lines.map((line) => ({
           <td class="px-4 py-2.5 text-right whitespace-nowrap text-ink-muted">
             {{ reportMoney(totals.costMinor) }}
           </td>
-          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+          <td
+            class="px-4 py-2.5 text-right whitespace-nowrap"
+            :class="totals.marginMinor < 0 && 'text-danger'"
+          >
             {{ reportMoney(totals.marginMinor) }}
           </td>
         </tr>

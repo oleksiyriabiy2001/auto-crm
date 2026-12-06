@@ -18,7 +18,7 @@ test('a sale recorded offline shows in today\'s daily report, and the day can be
   await expect(page.getByRole('heading', { name: /Звіт за день/, level: 1 })).toBeVisible()
   const sales = page.getByRole('region', { name: /Продажі/ })
   await expect(sales.getByRole('link', { name: PRODUCT })).toBeVisible()
-  await expect(page.getByText('Виручка')).toBeVisible()
+  await expect(page.getByText('Виручка', { exact: true })).toBeVisible()
 
   // Nothing after today; the previous day, then back.
   await expect(page.getByRole('button', { name: 'Наступний день' })).toBeDisabled()
@@ -71,4 +71,15 @@ test('the daily report downloads as CSV that Excel in Ukrainian opens', async ({
   expect(text.startsWith('﻿Дата;Тип;Артикул;Товар;')).toBe(true)
   expect(text).toContain(`;Продаж;`)
   expect(text).toContain(PRODUCT)
+})
+
+test('a category with no sales says so, and the day\'s change is announced', async ({ page }) => {
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+  await page.goto('/reports/daily')
+  await page.getByLabel('День', { exact: true }).fill('2025-01-15')
+  await expect(page.getByText('Звіт за 15.01.2025. Продажі: 0 поз., виручка 0,00 грн.')).toBeAttached()
+  await expect(page.getByText('Цього дня продажів не було.')).toBeVisible()
+  await page.getByLabel('Категорія').selectOption({ label: 'Фільтри' })
+  await expect(page.getByText('Цього дня в категорії «Фільтри» продажів не було.')).toBeVisible()
 })

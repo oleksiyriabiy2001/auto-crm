@@ -336,6 +336,8 @@
       "printedLine": "Категорія: {category} · Надруковано {at}",
       "sales": "Продажі",
       "noSales": "Цього дня продажів не було.",
+      "noSalesInCategory": "Цього дня в категорії «{category}» продажів не було.",
+      "status": "Звіт за {day}. Продажі: {count} поз., виручка {revenue}.",
       "consumed": "Використано в ремонтах",
       "deleted": "видалено",
       "total": "Разом",
