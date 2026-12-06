@@ -28,3 +28,27 @@ test('a sale recorded offline shows in today\'s daily report, and the day can be
   await context.setOffline(false)
   await waitForSync(page)
 })
+
+test('the daily report prints without the app around it, with the shop and print time', async ({ page }) => {
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+  await page.goto('/reports/daily')
+  await expect(page.getByRole('heading', { name: /Звіт за день/, level: 1 })).toBeVisible()
+
+  // The button opens the browser's Print (stubbed: a real dialog blocks the test).
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'yes'
+    }
+  })
+  await page.getByRole('button', { name: 'Друкувати' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('navigation')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Друкувати' })).toBeHidden()
+  await expect(page.getByLabel('День', { exact: true })).toBeHidden()
+  await expect(page.getByRole('main').getByText('Автосервіс Демо')).toBeVisible()
+  await expect(page.getByText(/Категорія: Усі категорії · Надруковано/)).toBeVisible()
+  await page.pdf({ path: 'test-results/daily-report.pdf', format: 'A4' })
+})

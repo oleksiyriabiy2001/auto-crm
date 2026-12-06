@@ -80,7 +80,12 @@ const rows = computed(() => lines.map((line) => ({
           </td>
         </tr>
       </tbody>
-      <tfoot class="border-t border-line font-semibold">
+      <tfoot
+        class="
+          border-t border-line font-semibold
+          print:table-row-group
+        "
+      >
         <tr>
           <th
             scope="row"

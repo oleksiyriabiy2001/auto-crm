@@ -24,7 +24,7 @@ test('an admin sees every page, and the current one is marked', async ({ page })
   ])
 
   await navLinks(page).filter({ hasText: 'Категорії' }).click()
-  await expect(page.getByRole('heading', { name: 'Категорії' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Категорії', exact: true })).toBeVisible()
   await expect(navLinks(page).filter({ hasText: 'Категорії' })).toHaveAttribute('aria-current', 'page')
 })
 
@@ -35,7 +35,7 @@ test('a signed-out visit to a page asks to sign in, then opens that page', async
   await page.getByLabel('Електронна пошта').fill(ADMIN)
   await page.getByLabel('Пароль').fill('password123')
   await page.getByRole('button', { name: 'Увійти' }).click()
-  await expect(page.getByRole('heading', { name: 'Категорії' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Категорії', exact: true })).toBeVisible()
 })
 
 test('a staff member is sent away from a page their role may not open', async ({ page }) => {
@@ -67,7 +67,7 @@ test('on a phone the menu opens from the top bar, closes after navigating, and s
   await page.getByRole('button', { name: 'Меню' }).click()
   await expect(navLinks(page).first()).toBeFocused()
   await navLinks(page).filter({ hasText: 'Категорії' }).click()
-  await expect(page.getByRole('heading', { name: 'Категорії' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Категорії', exact: true })).toBeVisible()
   await expect(page.getByRole('navigation')).toBeHidden()
 
   // Esc closes it too.

@@ -76,10 +76,14 @@ const signOut = async () => {
     class="
       min-h-dvh bg-ground
       md:flex
+      print:block print:min-h-0 print:bg-surface
     "
   >
     <SyncAnnouncer />
-    <AppSidebar @sign-out="signOut" />
+    <AppSidebar
+      class="print:hidden"
+      @sign-out="signOut"
+    />
     <button
       v-if="shell.menuOpen"
       type="button"
@@ -97,6 +101,7 @@ const signOut = async () => {
         class="
           sticky top-0 z-20 flex h-14 items-center gap-3 bg-rail px-2
           md:hidden
+          print:hidden
         "
       >
         <AppButton
@@ -120,7 +125,10 @@ const signOut = async () => {
 
       <div
         v-if="sync.status.phase === 'signInRequired'"
-        class="bg-danger-tint text-danger"
+        class="
+          bg-danger-tint text-danger
+          print:hidden
+        "
         role="alert"
       >
         <div
@@ -141,7 +149,10 @@ const signOut = async () => {
       </div>
       <div
         v-else-if="sync.status.phase === 'accessDenied'"
-        class="bg-danger-tint text-danger"
+        class="
+          bg-danger-tint text-danger
+          print:hidden
+        "
         role="alert"
       >
         <div
@@ -158,6 +169,7 @@ const signOut = async () => {
         class="
           sticky top-14 z-10
           md:top-0
+          print:hidden
         "
       />
 
@@ -165,6 +177,7 @@ const signOut = async () => {
         class="
           mx-auto w-full max-w-7xl px-4 py-5 outline-none
           md:px-8 md:py-7
+          print:max-w-none print:px-1 print:py-0
         "
       >
         <RouterView />

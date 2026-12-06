@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ArrowLeft, ChevronLeft, ChevronRight, Printer } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { dailySales, dayInZone, productsInCategory } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
@@ -14,13 +14,17 @@ import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
+import { formatDateTime, formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { reportService } from '@/shared/services/report.service'
+import { useSessionStore } from '@/shared/stores/session.store'
 
 // SPEC "Analytics", daily sales (admins; the route checks the role): what the
 // shop sold on one day, at the prices it sold at, computed on this device.
+// Printing (or saving as PDF) drops the app around it and adds a header with
+// the shop, the category and when it was printed.
 const { t } = useI18n()
+const session = useSessionStore()
 const data = useLiveQuery(() => reportService.load())
 
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
@@ -62,6 +66,23 @@ const gaps = computed(() => {
 })
 
 const dayTitle = computed(() => (hasDay.value ? formatDay(filter.day) : ''))
+
+const shopName = computed(() => session.shop?.tenant.name ?? '')
+const categoryName = computed(() => categoryOptions.value.find((option) => option.id === filter.categoryId)?.label ?? t('reports.filters.allCategories'))
+// Set as printing starts, from the button or the browser's own Print.
+const printedAt = ref(formatDateTime(new Date().toISOString()))
+const stampPrintTime = () => {
+  printedAt.value = formatDateTime(new Date().toISOString())
+}
+onMounted(() => {
+  window.addEventListener('beforeprint', stampPrintTime)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', stampPrintTime)
+})
+const print = () => {
+  window.print()
+}
 const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.error.value) : null))
 </script>
 
@@ -69,22 +90,57 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
   <section class="space-y-4">
     <AppButton
       variant="link"
-      class="text-sm"
+      class="
+        text-sm
+        print:hidden
+      "
       :to="{ name: 'reports' }"
     >
       <ArrowLeft :size="16" />
       {{ t('reports.daily.back') }}
     </AppButton>
 
-    <h1 class="text-2xl font-bold tracking-tight">
-      {{ t('reports.daily.title') }}
-      <span
-        v-if="dayTitle"
-        class="font-normal text-ink-muted"
-      >{{ dayTitle }}</span>
-    </h1>
+    <p
+      class="
+        hidden font-bold
+        print:block
+      "
+    >
+      {{ shopName }}
+    </p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-bold tracking-tight">
+        {{ t('reports.daily.title') }}
+        <span
+          v-if="dayTitle"
+          class="font-normal text-ink-muted"
+        >{{ dayTitle }}</span>
+      </h1>
+      <AppButton
+        variant="secondary"
+        class="print:hidden"
+        :disabled="!report"
+        @click="print"
+      >
+        <Printer />
+        {{ t('reports.daily.print') }}
+      </AppButton>
+    </div>
+    <p
+      class="
+        hidden text-sm text-ink-muted
+        print:block
+      "
+    >
+      {{ t('reports.daily.printedLine', { category: categoryName, at: printedAt }) }}
+    </p>
 
-    <div class="flex flex-wrap items-end gap-3">
+    <div
+      class="
+        flex flex-wrap items-end gap-3
+        print:hidden
+      "
+    >
       <div>
         <label
           for="daily-day"

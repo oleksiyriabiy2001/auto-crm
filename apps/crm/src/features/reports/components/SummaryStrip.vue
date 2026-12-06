@@ -11,6 +11,7 @@ defineProps<{ cells: readonly { label: string, value: string }[] }>()
       class="
         grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-line ring-1 ring-line
         @3xl:grid-cols-4
+        print:grid-cols-4
       "
     >
       <div

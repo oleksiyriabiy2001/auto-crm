@@ -101,6 +101,24 @@
     opacity: 1;
   }
 
+  /* Paper: white, with the panel tints and table lines kept (browsers drop
+     backgrounds by default), and no table row split across pages. The shell
+     hides itself with print: classes (AppLayout). */
+  @page {
+    margin: 12mm;
+  }
+
+  @media print {
+    html {
+      background-color: var(--color-surface);
+      print-color-adjust: exact;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+  }
+
   /* AppSelect drops the system chevron (appearance-none) for Lucide's
      chevron-down in ink-muted (#47536b; a data URL cannot read the token). */
   select {

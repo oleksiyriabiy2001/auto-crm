@@ -17,7 +17,12 @@ watch(() => route.path, () => {
 </script>
 
 <template>
-  <div class="min-h-dvh bg-ground text-ink antialiased">
+  <div
+    class="
+      min-h-dvh bg-ground text-ink antialiased
+      print:min-h-0 print:bg-surface
+    "
+  >
     <RouterView />
     <ConfirmDialog />
   </div>

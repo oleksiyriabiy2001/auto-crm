@@ -13,7 +13,7 @@ import type { ProductView } from '@/shared/services/product.service'
 // product deleted since keeps its row, marked. Wider than a phone, so it
 // scrolls sideways there; the name keeps a readable width instead of
 // breaking letter by letter, and the code column gives way on phones so the
-// amounts come into view.
+// amounts come into view. On paper it can't scroll, so it tightens to fit A4.
 const { lines, totals } = defineProps<{
   lines: readonly DailySalesLine<ProductView>[]
   totals: { revenueMinor: number, costMinor: number, marginMinor: number }
@@ -37,11 +37,19 @@ const rows = computed(() => lines.map((line) => ({
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-xl bg-surface ring-1 ring-line">
+  <div
+    class="
+      overflow-x-auto rounded-xl bg-surface ring-1 ring-line
+      print:overflow-hidden
+    "
+  >
     <table
       class="
         w-full min-w-160 text-sm
         sm:min-w-176
+        print:min-w-0 print:text-xs
+        print:[&_td]:min-w-0 print:[&_td]:px-2 print:[&_td]:py-1
+        print:[&_th]:px-2
       "
     >
       <thead class="bg-surface-muted text-left text-xs text-accent">
@@ -127,7 +135,12 @@ const rows = computed(() => lines.map((line) => ({
           </td>
         </tr>
       </tbody>
-      <tfoot class="border-t border-line font-semibold">
+      <tfoot
+        class="
+          border-t border-line font-semibold
+          print:table-row-group
+        "
+      >
         <tr>
           <th
             scope="row"
