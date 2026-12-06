@@ -38,8 +38,9 @@ Target shops track stock in Excel or on paper today. The product replaces that w
 ## Brand Commitments
 
 - The name is **Auto CRM** (final).
-- Logo, colors, typography and voice are undecided. Do not invent them.
-- The installable app's icons (`public/pwa-*.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`: "AC" on gray) and its gray `theme_color` are placeholders, to be replaced with the real logo and colors.
+- **Visual world (chosen 6 Dec 2026):** a collapsible graphite sidebar, a cool blue-grey ground under white panels, plate blue for actions and selection, Onest type, and product codes framed like number plates. The direction contract is in `.impeccable/surfaces/src.md`; exact values go in DESIGN.md once built.
+- The logo is to be designed from this world (visual design step V3). Voice is undecided. Do not invent either.
+- The installable app's icons (`public/pwa-*.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`: "AC" on gray) and its gray `theme_color` are placeholders until the logo exists.
 
 ## Evidence on Hand
 

@@ -47,5 +47,5 @@ playwright-report
 .wrangler
 
 # Impeccable working material (comps, review captures); briefs, DESIGN.md and design.json are committed
-.impeccable/mocks/
-.impeccable/review/
+**/.impeccable/mocks/
+**/.impeccable/review/
