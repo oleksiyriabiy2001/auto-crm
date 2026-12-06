@@ -5,7 +5,8 @@ import { RouterLink } from 'vue-router'
 // The app's buttons. With `to` it is a link that looks like a button. Width
 // and layout come from the caller's class.
 const { variant = 'primary', size = 'md', type = 'button', to = null } = defineProps<{
-  variant?: 'primary' | 'secondary' | 'danger' | 'link' | 'dangerLink'
+  // rail: on the graphite sidebar and the phone's top bar.
+  variant?: 'primary' | 'secondary' | 'danger' | 'link' | 'dangerLink' | 'rail'
   size?: 'md' | 'sm'
   type?: 'button' | 'submit'
   to?: RouteLocationRaw | null
@@ -28,6 +29,8 @@ const classes = computed(() => {
       return `${base} rounded-sm text-accent hover:underline`
     case 'dangerLink':
       return `${base} rounded-sm text-danger hover:underline`
+    case 'rail':
+      return `${base} ${boxed} text-rail-ink hover:bg-rail-raised hover:text-rail-ink-strong active:bg-rail-raised`
   }
 })
 </script>

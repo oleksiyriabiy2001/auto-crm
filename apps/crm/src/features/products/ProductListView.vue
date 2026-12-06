@@ -13,6 +13,8 @@ import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
+import { useNotice } from '@/shared/composables/useNotice'
+import { formatQuantity } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { categoryService } from '@/shared/services/category.service'
 import { productService } from '@/shared/services/product.service'
@@ -22,6 +24,7 @@ import { productService } from '@/shared/services/product.service'
 const { t } = useI18n()
 const can = useCan()
 const store = useProductsStore()
+const notice = useNotice()
 
 const live = useLiveQuery(() => productService.list())
 const deleted = useLiveQuery(() => productService.listDeleted())
@@ -33,6 +36,7 @@ const source = computed(() => (showingDeleted.value ? deleted : live))
 const categoryOptions = computed(() => (categories.data.value ?? []).map((category) => ({ id: category.id, label: category.path.join(' / ') })))
 const rows = computed(() => filterProducts(source.value.data.value ?? [], store.filter, categories.data.value ?? []).map(toProductRow))
 const loading = computed(() => source.value.data.value === undefined)
+const countLabel = computed(() => (source.value.data.value ? t('products.list.count', { count: formatQuantity(source.value.data.value.length) }) : null))
 const emptyMessage = computed(() => (source.value.data.value?.length === 0 ? t('products.list.empty') : t('products.list.noMatches')))
 
 const loadError = computed(() => (source.value.error.value ? serviceErrorMessage(source.value.error.value) : null))
@@ -43,7 +47,10 @@ const restore = async (id: Id) => {
   actionError.value = null
   busy.value = true
   try {
+    const name = deleted.data.value?.find((product) => product.id === id)?.name ?? ''
     await productService.restore(id)
+    // The row leaves this list, so say where it went.
+    notice.notify('success', t('products.list.restoredNotice', { name }))
   } catch (error) {
     actionError.value = serviceErrorMessage(error)
   } finally {
@@ -54,20 +61,27 @@ const restore = async (id: Id) => {
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-wrap items-center gap-4">
-      <h1 class="text-2xl font-semibold">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <h1 class="text-2xl font-bold tracking-tight">
         {{ t('products.list.title') }}
       </h1>
+      <span
+        v-if="countLabel"
+        class="text-sm text-ink-subtle"
+      >{{ countLabel }}</span>
       <div
         v-if="canRestore"
-        class="flex rounded-lg border border-line-strong bg-surface p-0.5 text-sm"
+        class="flex rounded-md border border-line bg-surface p-0.5 text-sm"
         role="group"
         :aria-label="t('products.list.show')"
       >
         <button
           type="button"
-          class="rounded-md px-3 py-1"
-          :class="!store.showDeleted ? 'bg-ink text-surface' : 'text-ink-muted'"
+          class="rounded-sm px-3 py-1 font-medium transition-colors duration-150"
+          :class="!store.showDeleted ? 'bg-accent-tint text-accent' : `
+            text-ink-muted
+            hover:text-ink
+          `"
           :aria-pressed="!store.showDeleted"
           @click="store.showDeleted = false"
         >
@@ -75,8 +89,11 @@ const restore = async (id: Id) => {
         </button>
         <button
           type="button"
-          class="rounded-md px-3 py-1"
-          :class="store.showDeleted ? 'bg-ink text-surface' : 'text-ink-muted'"
+          class="rounded-sm px-3 py-1 font-medium transition-colors duration-150"
+          :class="store.showDeleted ? 'bg-accent-tint text-accent' : `
+            text-ink-muted
+            hover:text-ink
+          `"
           :aria-pressed="store.showDeleted"
           @click="store.showDeleted = true"
         >

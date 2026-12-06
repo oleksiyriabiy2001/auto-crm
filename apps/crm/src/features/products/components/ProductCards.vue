@@ -7,6 +7,7 @@ import type { ProductRow } from '../product-row'
 import { stockClass } from '../product-row'
 import AppButton from '@/shared/components/AppButton.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
+import PlateCode from '@/shared/components/PlateCode.vue'
 
 // Phones: the products as cards. They keep the order chosen in the table.
 const { rows, restorable, busy } = defineProps<{
@@ -31,23 +32,28 @@ const { t } = useI18n()
           <RouterLink
             :to="{ name: 'product', params: { id: row.id } }"
             class="
-              text-accent
-              hover:underline
+              text-ink
+              hover:text-accent hover:underline
             "
           >
             {{ row.name }}
           </RouterLink>
           <PendingBadge v-if="row.pending" />
         </span>
-        <span
-          class="whitespace-nowrap"
-          :class="stockClass(row.stock)"
-        >
-          {{ row.quantity }}
+        <span class="whitespace-nowrap">
+          <span
+            class="font-semibold"
+            :class="stockClass(row.stock)"
+          >{{ row.amount }}</span>
+          <span class="ml-1 text-xs text-ink-subtle">{{ row.unit }}</span>
         </span>
       </div>
       <div class="mt-1 flex justify-between gap-3 text-sm text-ink-muted">
-        <span class="min-w-0 wrap-anywhere">{{ row.sku ?? '' }}</span>
+        <PlateCode
+          v-if="row.sku"
+          :code="row.sku"
+        />
+        <span v-else />
         <span class="whitespace-nowrap">{{ row.price ?? '' }}</span>
       </div>
       <AppButton

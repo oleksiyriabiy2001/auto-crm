@@ -13,7 +13,7 @@ import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import TypedCodeForm from '@/shared/components/TypedCodeForm.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { useScanFeedback } from '@/shared/composables/useScanFeedback'
+import { useNotice } from '@/shared/composables/useNotice'
 import { useScanHandler } from '@/shared/composables/useScanner'
 import { formatDateTime } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
@@ -27,7 +27,7 @@ import { useSessionStore } from '@/shared/stores/session.store'
 // app-wide lookup.
 const { t } = useI18n()
 const session = useSessionStore()
-const feedback = useScanFeedback()
+const notice = useNotice()
 const draft = useStocktakeDraft(`auto-crm:stocktake:${session.session?.userId ?? 'anonymous'}`)
 
 const products = useLiveQuery(() => productService.list())
@@ -73,15 +73,15 @@ const handleCode = async (text: string) => {
     const product = await productService.findByBarcode(code.data)
     if (!product) {
       unknownCode.value = code.data
-      feedback.signal('unknown', t('scan.unknown', { code: code.data }))
+      notice.notify('warning', t('scan.unknown', { code: code.data }), { sound: true })
       return
     }
     unknownCode.value = null
     draft.addCount(product.id, product.quantity)
     const counted = draft.lines.value.find((line) => line.productId === product.id)?.counted ?? '1'
-    feedback.signal('found', t('scan.added', { name: product.name, quantity: counted }))
+    notice.notify('success', t('scan.added', { name: product.name, quantity: counted }), { sound: true })
   } catch (e) {
-    feedback.signal('error', serviceErrorMessage(e))
+    notice.notify('error', serviceErrorMessage(e), { sound: true })
   }
 }
 

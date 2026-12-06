@@ -2,6 +2,7 @@ import type { MovementType, ProductUnit } from '@auto-crm/core'
 
 import { i18n } from '@/i18n'
 import { ServiceError } from '@/shared/services/service-error'
+import type { SyncPhase } from '@/sync/sync-engine'
 
 // Display text used by several features. Each value has its own case, so
 // ESLint can check every message key exists and is used.
@@ -59,5 +60,22 @@ export const serviceErrorMessage = (error: unknown): string => {
       return t('errors.service.skuInUse')
     case 'categoryCycle':
       return t('errors.service.categoryCycle')
+  }
+}
+
+// The sync state in words (SYN-1), for the indicator and what screen readers hear.
+export const syncPhaseLabel = (phase: SyncPhase): string => {
+  switch (phase) {
+    case 'syncing':
+      return t('sync.status.syncing')
+    case 'offline':
+      return t('sync.status.offline')
+    case 'error':
+      return t('sync.status.error')
+    case 'signInRequired':
+    case 'accessDenied':
+      return t('sync.status.stopped')
+    case 'idle':
+      return t('sync.status.idle')
   }
 }

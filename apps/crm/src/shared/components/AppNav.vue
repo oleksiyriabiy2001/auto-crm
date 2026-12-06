@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Capability } from '@auto-crm/core'
+import type { Component } from 'vue'
+import { ArrowDownUp, ChartColumn, ClipboardCheck, FolderTree, History, Package, ScanBarcode, TriangleAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -8,10 +10,14 @@ import { useSyncStore } from '@/shared/stores/sync.store'
 
 // The signed-in pages, in menu order, each shown only to roles that may open
 // it (the route guard checks again). Needs attention carries the number of
-// changes the server refused.
+// changes the server refused. Collapsed to the icon rail, the labels stay for
+// screen readers and show as tooltips.
+const { collapsed } = defineProps<{ collapsed: boolean }>()
+
 interface NavItem {
   route: string
   label: string
+  icon: Component
   capability?: Capability
   badge?: number
 }
@@ -22,35 +28,43 @@ const sync = useSyncStore()
 
 const items = computed(() => {
   const all: NavItem[] = [
-    { route: 'products', label: t('layout.nav.products') },
-    { route: 'scan', label: t('layout.nav.scan'), capability: 'scan' },
-    { route: 'stocktake', label: t('layout.nav.stocktake'), capability: 'adjustStock' },
-    { route: 'categories', label: t('layout.nav.categories'), capability: 'manageCategories' },
-    { route: 'reports', label: t('layout.nav.reports'), capability: 'viewReports' },
-    { route: 'import-export', label: t('layout.nav.importExport'), capability: 'importExport' },
-    { route: 'audit', label: t('layout.nav.audit'), capability: 'viewReports' },
-    { route: 'attention', label: t('layout.nav.attention'), badge: sync.status.rejectedCount },
+    { route: 'products', label: t('layout.nav.products'), icon: Package },
+    { route: 'scan', label: t('layout.nav.scan'), icon: ScanBarcode, capability: 'scan' },
+    { route: 'stocktake', label: t('layout.nav.stocktake'), icon: ClipboardCheck, capability: 'adjustStock' },
+    { route: 'categories', label: t('layout.nav.categories'), icon: FolderTree, capability: 'manageCategories' },
+    { route: 'reports', label: t('layout.nav.reports'), icon: ChartColumn, capability: 'viewReports' },
+    { route: 'import-export', label: t('layout.nav.importExport'), icon: ArrowDownUp, capability: 'importExport' },
+    { route: 'audit', label: t('layout.nav.audit'), icon: History, capability: 'viewReports' },
+    { route: 'attention', label: t('layout.nav.attention'), icon: TriangleAlert, badge: sync.status.rejectedCount },
   ]
   return all.filter((item) => item.capability === undefined || can(item.capability))
 })
 </script>
 
 <template>
-  <nav class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+  <nav class="flex flex-col gap-0.5">
     <RouterLink
       v-for="item in items"
       :key="item.route"
       :to="{ name: item.route }"
+      :title="collapsed ? item.label : undefined"
       class="
-        flex items-center gap-1.5 text-ink-muted
-        hover:text-ink
+        relative flex items-center gap-3 rounded-md py-2 font-medium text-rail-ink transition-colors
+        duration-150
+        hover:bg-rail-raised hover:text-rail-ink-strong
       "
-      active-class="font-medium text-accent"
+      :class="collapsed ? 'justify-center px-0' : 'px-3'"
+      active-class="bg-rail-raised text-rail-ink-strong"
     >
-      {{ item.label }}
+      <component
+        :is="item.icon"
+        class="shrink-0"
+      />
+      <span :class="collapsed ? 'sr-only' : 'min-w-0 flex-1'">{{ item.label }}</span>
       <span
         v-if="item.badge"
         class="rounded-full bg-danger px-1.5 text-xs font-semibold text-surface"
+        :class="collapsed && 'absolute top-0.5 right-1'"
       >{{ item.badge }}</span>
     </RouterLink>
   </nav>

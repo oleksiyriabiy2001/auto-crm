@@ -8,6 +8,7 @@ import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { useNotice } from '@/shared/composables/useNotice'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import type { ProductDetail } from '@/shared/services/product.service'
 import { productService } from '@/shared/services/product.service'
@@ -22,6 +23,7 @@ const { productId, barcodes, deleted } = defineProps<{
 
 const { t } = useI18n()
 const can = useCan()
+const notice = useNotice()
 
 const newBarcode = ref('')
 const error = ref<string | null>(null)
@@ -47,7 +49,12 @@ const add = async () => {
   if (await run(() => productService.addBarcode(productId, { barcode: code.data, symbology: symbologyOf(code.data) }))) newBarcode.value = ''
 }
 
-const remove = (barcodeId: Id) => run(() => productService.removeBarcode(barcodeId))
+// The line just disappears, so say which code went.
+const remove = async (barcodeId: Id, code: string) => {
+  if (await run(() => productService.removeBarcode(barcodeId))) {
+    notice.notify('success', t('products.detail.barcodeRemovedNotice', { code }))
+  }
+}
 </script>
 
 <template>
@@ -74,7 +81,7 @@ const remove = (barcodeId: Id) => run(() => productService.removeBarcode(barcode
           variant="dangerLink"
           class="ml-auto text-sm"
           :disabled="busy"
-          @click="remove(barcode.id)"
+          @click="remove(barcode.id, barcode.barcode)"
         >
           {{ t('products.detail.removeBarcode') }}
         </AppButton>

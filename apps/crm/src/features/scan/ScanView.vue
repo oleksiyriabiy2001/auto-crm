@@ -13,7 +13,7 @@ import CameraScanner from '@/shared/components/CameraScanner.vue'
 import TypedCodeForm from '@/shared/components/TypedCodeForm.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { isScanSoundOn, setScanSound, useScanFeedback } from '@/shared/composables/useScanFeedback'
+import { isScanSoundOn, setScanSound, useNotice } from '@/shared/composables/useNotice'
 import { useScanHandler } from '@/shared/composables/useScanner'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { productService } from '@/shared/services/product.service'
@@ -25,7 +25,7 @@ import { useSessionStore } from '@/shared/stores/session.store'
 // also be typed, for when there is no scanner.
 const { t } = useI18n()
 const session = useSessionStore()
-const feedback = useScanFeedback()
+const notice = useNotice()
 const draft = useScanDraft(`auto-crm:scan:${session.session?.userId ?? 'anonymous'}`)
 
 // Null in lookup mode, which has no list.
@@ -63,21 +63,21 @@ const handleCode = async (text: string) => {
     const product = await productService.findByBarcode(code.data)
     if (!product) {
       unknownCode.value = code.data
-      feedback.signal('unknown', t('scan.unknown', { code: code.data }))
+      notice.notify('warning', t('scan.unknown', { code: code.data }), { sound: true })
       return
     }
     unknownCode.value = null
     const mode = listMode.value
     if (mode === null) {
       lookedUpId.value = product.id
-      feedback.signal('found', t('scan.found', { name: product.name }))
+      notice.notify('success', t('scan.found', { name: product.name }), { sound: true })
       return
     }
     draft.add(mode, product.id)
     const quantity = draft.lists.value[mode].find((line) => line.productId === product.id)?.quantity ?? '1'
-    feedback.signal('found', t('scan.added', { name: product.name, quantity }))
+    notice.notify('success', t('scan.added', { name: product.name, quantity }), { sound: true })
   } catch (error) {
-    feedback.signal('error', serviceErrorMessage(error))
+    notice.notify('error', serviceErrorMessage(error), { sound: true })
   }
 }
 

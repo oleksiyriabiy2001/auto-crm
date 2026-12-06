@@ -57,7 +57,8 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
   await page.getByRole('button', { name: 'Додати', exact: true }).click()
   await expect(page.getByText(extra)).toBeVisible()
   await page.getByRole('listitem').filter({ hasText: extra }).getByRole('button', { name: 'Видалити' }).click()
-  await expect(page.getByText(extra)).toBeHidden()
+  await expect(page.getByRole('status').filter({ hasText: `Штрихкод ${extra} видалено` })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: extra })).toHaveCount(0)
 
   // Delete asks first, in the app's dialog. Esc cancels and gives focus back.
   const deleteButton = page.getByRole('button', { name: 'Видалити', exact: true }).first()
@@ -80,6 +81,7 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
   await expect(page.getByText('Нічого не знайдено')).toBeVisible()
   await page.getByRole('button', { name: 'Видалені' }).click()
   await page.getByRole('row').filter({ hasText: renamed }).getByRole('button', { name: 'Відновити' }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Товар «${renamed}» відновлено` })).toBeVisible()
   await expect(page.getByRole('row').filter({ hasText: renamed })).toHaveCount(0)
   await page.getByRole('button', { name: 'Активні' }).click()
   await expect(page.getByRole('row').filter({ hasText: renamed })).toHaveCount(1)

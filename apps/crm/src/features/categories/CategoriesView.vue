@@ -9,6 +9,7 @@ import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useConfirm } from '@/shared/composables/useConfirm'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
+import { useNotice } from '@/shared/composables/useNotice'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import type { CategoryView } from '@/shared/services/category.service'
 import { categoryService } from '@/shared/services/category.service'
@@ -18,6 +19,7 @@ import { categoryService } from '@/shared/services/category.service'
 // category, so a restore brings the tree back.
 const { t } = useI18n()
 const confirm = useConfirm()
+const notice = useNotice()
 
 const live = useLiveQuery(() => categoryService.list())
 const deleted = useLiveQuery(() => categoryService.listDeleted())
@@ -36,13 +38,15 @@ const error = ref<string | null>(null)
 const busy = ref(false)
 const shownError = computed(() => error.value ?? (live.error.value ? serviceErrorMessage(live.error.value) : null))
 
-const run = async (action: () => Promise<unknown>) => {
+const run = async (action: () => Promise<unknown>): Promise<boolean> => {
   error.value = null
   busy.value = true
   try {
     await action()
+    return true
   } catch (e) {
     error.value = serviceErrorMessage(e)
+    return false
   } finally {
     busy.value = false
   }
@@ -55,10 +59,17 @@ const startEditing = (category: CategoryView) => {
 
 const remove = async (category: CategoryView) => {
   const confirmed = await confirm({ message: t('categories.confirmDelete', { name: category.name }), confirmLabel: t('categories.delete'), destructive: true })
-  if (confirmed) await run(() => categoryService.delete(category.id))
+  // The row moves to the deleted list further down, so say so.
+  if (confirmed && await run(() => categoryService.delete(category.id))) {
+    notice.notify('success', t('categories.deletedNotice', { name: category.name }))
+  }
 }
 
-const restore = (category: CategoryView) => run(() => categoryService.restore(category.id))
+const restore = async (category: CategoryView) => {
+  if (await run(() => categoryService.restore(category.id))) {
+    notice.notify('success', t('categories.restoredNotice', { name: category.name }))
+  }
+}
 </script>
 
 <template>

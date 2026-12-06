@@ -10,7 +10,8 @@ export interface ProductRow {
   name: string
   sku: string | null
   pending: boolean
-  quantity: string // "3 шт"
+  amount: string // "3"
+  unit: string // "шт"
   price: string | null // "250,50 грн", null without a sale price
   stock: 'negative' | 'low' | 'ok'
 }
@@ -20,7 +21,8 @@ export const toProductRow = (product: ProductView): ProductRow => ({
   name: product.name,
   sku: product.sku,
   pending: product.pending,
-  quantity: `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}`,
+  amount: formatQuantity(product.quantity),
+  unit: unitLabel(product.unit),
   price: product.salePriceMinor === null ? null : formatMoney(product.salePriceMinor, product.currency),
   stock: product.isNegativeStock ? 'negative' : product.isLowStock ? 'low' : 'ok',
 })
@@ -29,10 +31,10 @@ export const toProductRow = (product: ProductView): ProductRow => ({
 export const stockClass = (stock: ProductRow['stock']): string => {
   switch (stock) {
     case 'negative':
-      return 'font-semibold text-danger'
+      return 'text-danger'
     case 'low':
-      return 'font-semibold text-warning'
+      return 'text-warning'
     case 'ok':
-      return ''
+      return 'text-ink'
   }
 }

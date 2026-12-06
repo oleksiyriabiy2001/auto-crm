@@ -1,7 +1,7 @@
 import { BarcodeTextSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
-import { useScanFeedback } from '@/shared/composables/useScanFeedback'
+import { useNotice } from '@/shared/composables/useNotice'
 import { useScanHandler } from '@/shared/composables/useScanner'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { productService } from '@/shared/services/product.service'
@@ -13,7 +13,7 @@ import { productService } from '@/shared/services/product.service'
 export const useScanLookup = () => {
   const { t } = useI18n()
   const router = useRouter()
-  const feedback = useScanFeedback()
+  const notice = useNotice()
   const unknownCode = ref<string | null>(null)
 
   useScanHandler(async (scanned) => {
@@ -23,14 +23,14 @@ export const useScanLookup = () => {
       const product = await productService.findByBarcode(code.data)
       if (product) {
         unknownCode.value = null
-        feedback.signal('found', t('scan.found', { name: product.name }))
+        notice.notify('success', t('scan.found', { name: product.name }), { sound: true })
         await router.push({ name: 'product', params: { id: product.id } })
       } else {
         unknownCode.value = code.data
-        feedback.signal('unknown', t('scan.unknown', { code: code.data }))
+        notice.notify('warning', t('scan.unknown', { code: code.data }), { sound: true })
       }
     } catch (error) {
-      feedback.signal('error', serviceErrorMessage(error))
+      notice.notify('error', serviceErrorMessage(error), { sound: true })
     }
   })
 

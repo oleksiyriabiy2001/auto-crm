@@ -10,6 +10,7 @@ import { stockClass } from '../product-row'
 import { useProductsStore } from '../products.store'
 import AppButton from '@/shared/components/AppButton.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
+import PlateCode from '@/shared/components/PlateCode.vue'
 
 // Wide screens: the products as a table, sorted by a click on a column.
 const { rows, restorable, busy } = defineProps<{
@@ -24,8 +25,8 @@ const store = useProductsStore()
 
 const columns = computed(() => {
   const all: { key: ProductSortKey, label: string, numeric: boolean }[] = [
-    { key: 'name', label: t('products.list.columns.name'), numeric: false },
     { key: 'sku', label: t('products.list.columns.sku'), numeric: false },
+    { key: 'name', label: t('products.list.columns.name'), numeric: false },
     { key: 'quantity', label: t('products.list.columns.quantity'), numeric: true },
     { key: 'salePrice', label: t('products.list.columns.salePrice'), numeric: true },
   ]
@@ -41,12 +42,12 @@ const columns = computed(() => {
 
 <template>
   <table class="w-full overflow-hidden rounded-xl bg-surface text-sm ring-1 ring-line">
-    <thead class="bg-surface-muted text-left text-ink-muted">
+    <thead class="bg-surface-muted text-left text-xs text-accent">
       <tr>
         <th
           v-for="column in columns"
           :key="column.key"
-          class="px-4 py-2 font-medium"
+          class="px-4 py-2.5 font-semibold"
           :class="column.numeric && 'text-right'"
           :aria-sort="column.sort"
         >
@@ -54,7 +55,7 @@ const columns = computed(() => {
             type="button"
             class="
               inline-flex items-center gap-1
-              hover:text-ink
+              hover:text-accent-hover
             "
             @click="store.sortBy(column.key)"
           >
@@ -79,14 +80,25 @@ const columns = computed(() => {
       <tr
         v-for="row in rows"
         :key="row.id"
+        class="hover:bg-surface-muted"
       >
+        <td class="w-px px-4 py-2">
+          <PlateCode
+            v-if="row.sku"
+            :code="row.sku"
+          />
+          <span
+            v-else
+            class="text-ink-subtle"
+          >—</span>
+        </td>
         <td class="px-4 py-2">
           <span class="flex flex-wrap items-center gap-2">
             <RouterLink
               :to="{ name: 'product', params: { id: row.id } }"
               class="
-                font-medium wrap-anywhere text-accent
-                hover:underline
+                font-medium wrap-anywhere text-ink
+                hover:text-accent hover:underline
               "
             >
               {{ row.name }}
@@ -94,14 +106,12 @@ const columns = computed(() => {
             <PendingBadge v-if="row.pending" />
           </span>
         </td>
-        <td class="px-4 py-2 wrap-anywhere text-ink-muted">
-          {{ row.sku ?? '—' }}
-        </td>
-        <td
-          class="px-4 py-2 text-right whitespace-nowrap"
-          :class="stockClass(row.stock)"
-        >
-          {{ row.quantity }}
+        <td class="px-4 py-2 text-right whitespace-nowrap">
+          <span
+            class="font-semibold"
+            :class="stockClass(row.stock)"
+          >{{ row.amount }}</span>
+          <span class="ml-1 text-xs text-ink-subtle">{{ row.unit }}</span>
         </td>
         <td class="px-4 py-2 text-right whitespace-nowrap">
           {{ row.price ?? '—' }}

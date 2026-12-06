@@ -58,9 +58,11 @@ test('an admin creates, nests, renames, moves, deletes and restores categories',
   // Confirmed, it is deleted; then restore it.
   await deleteOther.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Категорію «${other}» видалено` })).toBeVisible()
   const deleted = page.getByRole('heading', { name: 'Видалені категорії' }).locator('xpath=following-sibling::ul[1]')
   await expect(deleted.getByRole('listitem').filter({ hasText: other })).toBeVisible()
   await deleted.getByRole('listitem').filter({ hasText: other }).getByRole('button', { name: 'Відновити' }).click()
+  await expect(page.getByRole('status').filter({ hasText: `Категорію «${other}» відновлено` })).toBeVisible()
   await expect(page.getByLabel('Батьківська категорія').locator('option').filter({ hasText: other }).first()).toBeAttached()
 
   await expect(page.getByText(/Не синхронізовано/)).toHaveCount(0, { timeout: 15_000 })

@@ -6,7 +6,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { useScanFeedback } from '@/shared/composables/useScanFeedback'
+import { useNotice } from '@/shared/composables/useNotice'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { matchProducts } from '@/shared/utils/product-search'
 import { productService } from '@/shared/services/product.service'
@@ -19,7 +19,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useI18n()
 const router = useRouter()
-const feedback = useScanFeedback()
+const notice = useNotice()
 const headingEl = useTemplateRef<HTMLElement>('heading-element')
 
 const products = useLiveQuery(() => productService.list())
@@ -40,7 +40,7 @@ const attach = async (productId: string, name: string) => {
   busy.value = true
   try {
     await productService.addBarcode(productId, { barcode: code, symbology: symbologyOf(code) })
-    feedback.signal('found', t('scan.attached', { name }))
+    notice.notify('success', t('scan.attached', { name }), { sound: true })
     emit('close')
     await router.push({ name: 'product', params: { id: productId } })
   } catch (e) {

@@ -1,23 +1,27 @@
-// SCN-6: a tone and a coloured message on every scan, so the user knows the
-// result without looking closely. The message is announced to screen readers.
+// The app-wide notice line (NoticeBar, in the signed-in layout): a short
+// coloured message that fades, announced to screen readers without moving
+// focus. Scans use it with a tone (SCN-6), so the user knows the result
+// without looking closely. Elsewhere it is only for results the user cannot
+// see where they are (a product restored from the deleted list, a category
+// deleted); errors stay inline next to what failed.
 
-export type ScanFeedbackKind = 'found' | 'unknown' | 'error'
+export type NoticeKind = 'success' | 'warning' | 'error'
 
-interface ScanFeedback {
-  kind: ScanFeedbackKind
+interface Notice {
+  kind: NoticeKind
   message: string
 }
 
 const SHOW_MS = 2500
 const SOUND_KEY = 'auto-crm:scan-sound'
 // Pitch (Hz) and length (s): high and short when found, low and long on error.
-const TONES: Record<ScanFeedbackKind, { frequency: number, duration: number }> = {
-  found: { frequency: 1046, duration: 0.08 },
-  unknown: { frequency: 523, duration: 0.18 },
+const TONES: Record<NoticeKind, { frequency: number, duration: number }> = {
+  success: { frequency: 1046, duration: 0.08 },
+  warning: { frequency: 523, duration: 0.18 },
   error: { frequency: 220, duration: 0.3 },
 }
 
-const current = shallowRef<ScanFeedback | null>(null)
+const current = shallowRef<Notice | null>(null)
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let audio: AudioContext | undefined
 
@@ -38,7 +42,7 @@ export const setScanSound = (on: boolean): void => {
   }
 }
 
-const playTone = (kind: ScanFeedbackKind): void => {
+const playTone = (kind: NoticeKind): void => {
   if (!isScanSoundOn()) return
   try {
     audio ??= new AudioContext()
@@ -55,10 +59,11 @@ const playTone = (kind: ScanFeedbackKind): void => {
   }
 }
 
-export const useScanFeedback = () => ({
+export const useNotice = () => ({
   current: readonly(current),
-  signal: (kind: ScanFeedbackKind, message: string): void => {
-    playTone(kind)
+  // `sound`: a scan result, which also plays its tone (when sound is on).
+  notify: (kind: NoticeKind, message: string, { sound = false }: { sound?: boolean } = {}): void => {
+    if (sound) playTone(kind)
     current.value = { kind, message }
     clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
