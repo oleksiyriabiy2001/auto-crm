@@ -91,7 +91,7 @@ const quality = computed(() => {
     <h1 class="text-2xl font-semibold">
       {{ t('reports.title') }}
     </h1>
-    <p class="text-sm text-gray-600">
+    <p class="text-sm text-ink-muted">
       {{ t('reports.hint') }}
     </p>
 
@@ -148,7 +148,7 @@ const quality = computed(() => {
     </ErrorAlert>
     <p
       v-if="data.data.value === undefined"
-      class="text-gray-500"
+      class="text-ink-subtle"
     >
       {{ t('reports.loading') }}
     </p>

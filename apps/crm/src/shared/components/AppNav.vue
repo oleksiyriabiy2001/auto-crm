@@ -42,15 +42,15 @@ const items = computed(() => {
       :key="item.route"
       :to="{ name: item.route }"
       class="
-        flex items-center gap-1.5 text-gray-700
-        hover:text-gray-900
+        flex items-center gap-1.5 text-ink-muted
+        hover:text-ink
       "
-      active-class="font-medium text-blue-700"
+      active-class="font-medium text-accent"
     >
       {{ item.label }}
       <span
         v-if="item.badge"
-        class="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+        class="rounded-full bg-danger px-1.5 text-xs font-semibold text-surface"
       >{{ item.badge }}</span>
     </RouterLink>
   </nav>

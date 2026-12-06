@@ -8,11 +8,11 @@ const { current } = useScanFeedback()
 const colorClass = computed(() => {
   switch (current.value?.kind) {
     case 'found':
-      return 'bg-green-700 text-white'
+      return 'bg-success text-surface'
     case 'unknown':
-      return 'bg-amber-400 text-gray-900'
+      return 'bg-warning text-ink'
     case 'error':
-      return 'bg-red-700 text-white'
+      return 'bg-danger text-surface'
     case undefined:
       return ''
   }

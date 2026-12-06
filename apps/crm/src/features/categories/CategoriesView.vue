@@ -75,13 +75,13 @@ const restore = (category: CategoryView) => run(() => categoryService.restore(ca
 
     <p
       v-if="live.data.value?.length === 0"
-      class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+      class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
     >
       {{ t('categories.empty') }}
     </p>
     <ul
       v-else
-      class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200"
+      class="divide-y divide-line-soft rounded-xl bg-surface ring-1 ring-line"
     >
       <li
         v-for="{ category, indent } in rows"
@@ -124,11 +124,11 @@ const restore = (category: CategoryView) => run(() => categoryService.restore(ca
       <h2 class="pt-2 font-semibold">
         {{ t('categories.deleted') }}
       </h2>
-      <ul class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200">
+      <ul class="divide-y divide-line-soft rounded-xl bg-surface ring-1 ring-line">
         <li
           v-for="{ category, label } in deletedRows"
           :key="category.id"
-          class="flex flex-wrap items-center gap-3 px-4 py-2 text-gray-600"
+          class="flex flex-wrap items-center gap-3 px-4 py-2 text-ink-muted"
         >
           <span class="min-w-0 wrap-anywhere">{{ label }}</span>
           <PendingBadge v-if="category.pending" />

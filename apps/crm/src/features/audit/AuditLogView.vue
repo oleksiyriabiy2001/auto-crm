@@ -65,7 +65,7 @@ const showAllProducts = () => router.replace({ name: 'audit' })
     <h1 class="text-2xl font-semibold">
       {{ t('audit.title') }}
     </h1>
-    <p class="text-sm text-gray-600">
+    <p class="text-sm text-ink-muted">
       {{ t('audit.hint') }}
     </p>
 
@@ -114,13 +114,13 @@ const showAllProducts = () => router.replace({ name: 'audit' })
     </ErrorAlert>
     <p
       v-else-if="items.data.value === undefined"
-      class="text-gray-500"
+      class="text-ink-subtle"
     >
       {{ t('audit.loading') }}
     </p>
     <p
       v-else-if="filtered.length === 0"
-      class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+      class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
     >
       {{ emptyMessage }}
     </p>

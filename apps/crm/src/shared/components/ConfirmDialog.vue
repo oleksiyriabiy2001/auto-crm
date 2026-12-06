@@ -33,8 +33,8 @@ const onClose = () => {
     ref="dialog-element"
     :aria-labelledby="messageId"
     class="
-      m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 text-gray-900 shadow-lg
-      backdrop:bg-black/40
+      m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-surface p-6 text-ink shadow-lg
+      backdrop:bg-backdrop
     "
     @close="onClose"
   >

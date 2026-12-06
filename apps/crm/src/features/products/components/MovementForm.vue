@@ -82,7 +82,7 @@ const submit = async () => {
 <template>
   <form
     ref="form-element"
-    class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200"
+    class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line"
     novalidate
     @submit.prevent="submit"
   >
@@ -122,7 +122,7 @@ const submit = async () => {
         />
         <span
           v-if="quantityError"
-          class="mt-1 block text-sm text-red-600"
+          class="mt-1 block text-sm text-danger"
         >
           {{ quantityError }}
         </span>
@@ -137,7 +137,7 @@ const submit = async () => {
         />
         <span
           v-if="noteError"
-          class="mt-1 block text-sm text-red-600"
+          class="mt-1 block text-sm text-danger"
         >{{ noteError }}</span>
       </label>
       <AppButton
@@ -150,7 +150,7 @@ const submit = async () => {
 
     <p
       v-if="negativeWarning"
-      class="text-sm text-amber-700"
+      class="text-sm text-warning"
     >
       {{ negativeWarning }}
     </p>
@@ -159,7 +159,7 @@ const submit = async () => {
     </ErrorAlert>
     <p
       v-else-if="saved"
-      class="text-sm text-green-700"
+      class="text-sm text-success"
       role="status"
     >
       {{ saved }}

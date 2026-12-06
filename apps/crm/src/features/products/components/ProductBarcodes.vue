@@ -51,17 +51,17 @@ const remove = (barcodeId: Id) => run(() => productService.removeBarcode(barcode
 </script>
 
 <template>
-  <div class="rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <div class="rounded-xl bg-surface p-4 ring-1 ring-line">
     <h2 class="mb-2 font-semibold">
       {{ t('products.fields.barcodes') }}
     </h2>
     <p
       v-if="barcodes.length === 0"
-      class="text-sm text-gray-500"
+      class="text-sm text-ink-subtle"
     >
       {{ t('products.detail.noBarcodes') }}
     </p>
-    <ul class="divide-y divide-gray-100">
+    <ul class="divide-y divide-line-soft">
       <li
         v-for="barcode in barcodes"
         :key="barcode.id"

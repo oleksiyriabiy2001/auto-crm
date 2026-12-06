@@ -80,14 +80,14 @@ const record = async () => {
   <section class="space-y-3">
     <p
       v-if="lines.length === 0"
-      class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+      class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
     >
       {{ t('scan.listEmpty') }}
     </p>
     <template v-else>
       <ul
         ref="list-element"
-        class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200"
+        class="divide-y divide-line-soft rounded-xl bg-surface ring-1 ring-line"
       >
         <li
           v-for="{ line, name, stock, invalid: lineInvalid } in rows"
@@ -100,7 +100,7 @@ const record = async () => {
             </p>
             <p
               v-if="stock"
-              class="text-sm text-gray-600"
+              class="text-sm text-ink-muted"
             >
               {{ stock }}
             </p>

@@ -10,7 +10,7 @@ defineProps<{ label: string, error?: string | null }>()
     <slot />
     <span
       v-if="error"
-      class="mt-1 block text-sm text-red-600"
+      class="mt-1 block text-sm text-danger"
     >{{ error }}</span>
   </label>
 </template>

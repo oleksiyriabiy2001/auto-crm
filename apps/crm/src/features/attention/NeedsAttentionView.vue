@@ -65,7 +65,7 @@ const rows = computed(() => (items.data.value ?? []).map((item) => ({
     <h1 class="text-2xl font-semibold">
       {{ t('attention.title') }}
     </h1>
-    <p class="text-sm text-gray-600">
+    <p class="text-sm text-ink-muted">
       {{ t('attention.hint') }}
     </p>
 
@@ -75,7 +75,7 @@ const rows = computed(() => (items.data.value ?? []).map((item) => ({
 
     <p
       v-if="items.data.value?.length === 0"
-      class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+      class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
     >
       {{ t('attention.empty') }}
     </p>
@@ -86,7 +86,7 @@ const rows = computed(() => (items.data.value ?? []).map((item) => ({
       <li
         v-for="row in rows"
         :key="row.id"
-        class="rounded-xl bg-white p-4 ring-1 ring-gray-200"
+        class="rounded-xl bg-surface p-4 ring-1 ring-line"
       >
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span class="font-medium">{{ row.operation }}</span>
@@ -102,9 +102,9 @@ const rows = computed(() => (items.data.value ?? []).map((item) => ({
             v-if="row.movement"
             class="text-sm"
           >{{ row.movement }}</span>
-          <span class="ml-auto text-sm text-gray-500">{{ row.at }}</span>
+          <span class="ml-auto text-sm text-ink-subtle">{{ row.at }}</span>
         </div>
-        <p class="mt-1 text-sm text-red-700">
+        <p class="mt-1 text-sm text-danger">
           {{ row.reason }}
         </p>
         <div class="mt-3 flex gap-2">

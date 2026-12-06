@@ -67,7 +67,7 @@ onBeforeUnmount(() => {
     role="dialog"
     aria-labelledby="unknown-barcode-title"
     class="
-      fixed inset-x-0 bottom-0 z-10 max-h-[80dvh] overflow-y-auto border-t border-gray-200 bg-white
+      fixed inset-x-0 bottom-0 z-10 max-h-[80dvh] overflow-y-auto border-t border-line bg-surface
       p-4 shadow-lg
     "
     @keydown.esc="emit('close')"
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
           {{ t('scan.close') }}
         </AppButton>
       </div>
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ t('scan.unknownHint') }}
       </p>
       <AppButton @click="create">
@@ -113,13 +113,13 @@ onBeforeUnmount(() => {
         </ErrorAlert>
         <p
           v-if="noMatches"
-          class="text-sm text-gray-500"
+          class="text-sm text-ink-subtle"
         >
           {{ t('scan.noMatches') }}
         </p>
         <ul
           v-else
-          class="divide-y divide-gray-100"
+          class="divide-y divide-line-soft"
         >
           <li
             v-for="product in matches"
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
             <span class="min-w-0 wrap-anywhere">{{ product.name }}</span>
             <span
               v-if="product.sku"
-              class="text-sm text-gray-500"
+              class="text-sm text-ink-subtle"
             >{{ product.sku }}</span>
             <AppButton
               variant="secondary"

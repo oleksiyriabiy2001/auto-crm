@@ -145,7 +145,7 @@ const onRecorded = (count: number) => {
 
     <p
       v-if="recorded"
-      class="text-sm text-green-700"
+      class="text-sm text-success"
       role="status"
     >
       {{ recorded }}
@@ -158,7 +158,7 @@ const onRecorded = (count: number) => {
       />
       <p
         v-else
-        class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+        class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
       >
         {{ t('scan.lookupEmpty') }}
       </p>

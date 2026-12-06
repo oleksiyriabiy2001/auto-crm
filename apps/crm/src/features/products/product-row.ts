@@ -29,9 +29,9 @@ export const toProductRow = (product: ProductView): ProductRow => ({
 export const stockClass = (stock: ProductRow['stock']): string => {
   switch (stock) {
     case 'negative':
-      return 'font-semibold text-red-700'
+      return 'font-semibold text-danger'
     case 'low':
-      return 'font-semibold text-amber-700'
+      return 'font-semibold text-warning'
     case 'ok':
       return ''
   }

@@ -36,11 +36,11 @@ const download = async () => {
       {{ t('importExport.title') }}
     </h1>
 
-    <section class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+    <section class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">
       <h2 class="font-semibold">
         {{ t('importExport.export.title') }}
       </h2>
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ t('importExport.export.hint') }}
       </p>
       <ErrorAlert v-if="exportError">

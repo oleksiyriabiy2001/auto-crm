@@ -141,14 +141,14 @@ const cancel = () => {
 
     <p
       v-if="applied"
-      class="text-sm text-green-700"
+      class="text-sm text-success"
       role="status"
     >
       {{ applied }}
     </p>
 
     <template v-if="!counting">
-      <p class="text-gray-600">
+      <p class="text-ink-muted">
         {{ t('stocktake.intro') }}
       </p>
       <AppButton @click="start">
@@ -157,7 +157,7 @@ const cancel = () => {
     </template>
 
     <template v-else>
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ startedLabel }}
       </p>
 
@@ -175,7 +175,7 @@ const cancel = () => {
 
       <p
         v-if="draft.lines.value.length === 0"
-        class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+        class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
       >
         {{ t('stocktake.empty') }}
       </p>
@@ -192,7 +192,7 @@ const cancel = () => {
         />
       </div>
 
-      <div class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+      <div class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">
         <label class="flex items-start gap-2 text-sm">
           <input
             v-model="uncountedAsZero"
@@ -201,7 +201,7 @@ const cancel = () => {
           >
           {{ t('stocktake.uncountedAsZero') }}
         </label>
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-ink-muted">
           {{ t('stocktake.summary', { count: adjustmentCount }) }}
         </p>
         <ErrorAlert v-if="error">

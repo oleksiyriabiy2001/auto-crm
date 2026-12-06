@@ -26,8 +26,8 @@ test('an edit shows in the product\'s audit history, before and after', async ({
   const entry = page.getByRole('listitem').filter({ hasText: 'Зміна товару' })
   await expect(entry).toHaveCount(1, { timeout: 15_000 })
   await expect(entry).toContainText('Андрій Адмін')
-  await expect(entry.getByRole('definition')).toHaveText(/100,00.*→.*120,00/)
-  await expect(entry.getByRole('definition')).toContainText('було')
+  // The arrow between the values is an icon; screen readers hear "було … стало".
+  await expect(entry.getByRole('definition')).toHaveText(/було\s*100,00.*стало\s*120,00/)
 
   await page.getByLabel('Дія').selectOption({ label: 'Видалення товару' })
   await expect(page.getByText('Нічого не знайдено')).toBeVisible()

@@ -14,20 +14,20 @@ const { t } = useI18n()
 
 const stock = computed(() => `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}`)
 const stockColour = computed(() => {
-  if (product.isNegativeStock) return 'text-red-700'
-  if (product.isLowStock) return 'text-amber-700'
+  if (product.isNegativeStock) return 'text-danger'
+  if (product.isLowStock) return 'text-warning'
   return ''
 })
 const price = computed(() => (product.salePriceMinor === null ? null : formatMoney(product.salePriceMinor, product.currency)))
 </script>
 
 <template>
-  <article class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <article class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">
     <h2 class="text-xl font-semibold wrap-anywhere">
       {{ product.name }}
     </h2>
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-      <dt class="text-gray-600">
+      <dt class="text-ink-muted">
         {{ t('scan.stock') }}
       </dt>
       <dd
@@ -37,13 +37,13 @@ const price = computed(() => (product.salePriceMinor === null ? null : formatMon
         {{ stock }}
       </dd>
       <template v-if="price">
-        <dt class="text-gray-600">
+        <dt class="text-ink-muted">
           {{ t('scan.price') }}
         </dt>
         <dd>{{ price }}</dd>
       </template>
       <template v-if="product.locationNote">
-        <dt class="text-gray-600">
+        <dt class="text-ink-muted">
           {{ t('scan.location') }}
         </dt>
         <dd class="wrap-anywhere">

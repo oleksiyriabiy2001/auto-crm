@@ -44,7 +44,7 @@ const submit = async () => {
   <AuthCard :title="t('auth.forgot.title')">
     <p
       v-if="sent"
-      class="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800"
+      class="rounded-lg bg-success-tint px-3 py-2 text-sm text-success"
       role="status"
     >
       {{ t('auth.forgot.sent') }}
@@ -56,7 +56,7 @@ const submit = async () => {
       novalidate
       @submit.prevent="submit"
     >
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ t('auth.forgot.hint') }}
       </p>
 
@@ -88,7 +88,7 @@ const submit = async () => {
 
     <AppButton
       variant="link"
-      class="mt-4 block text-center text-sm"
+      class="mt-4 w-full text-sm"
       :to="{ name: 'login' }"
     >
       {{ t('auth.forgot.backToLogin') }}

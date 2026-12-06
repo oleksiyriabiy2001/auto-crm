@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -33,15 +34,14 @@ const columns = computed(() => {
     return {
       ...column,
       sort: sorted ? (store.filter.descending ? 'descending' as const : 'ascending' as const) : undefined,
-      mark: sorted ? (store.filter.descending ? '↓' : '↑') : '',
     }
   })
 })
 </script>
 
 <template>
-  <table class="w-full overflow-hidden rounded-xl bg-white text-sm ring-1 ring-gray-200">
-    <thead class="bg-gray-50 text-left text-gray-600">
+  <table class="w-full overflow-hidden rounded-xl bg-surface text-sm ring-1 ring-line">
+    <thead class="bg-surface-muted text-left text-ink-muted">
       <tr>
         <th
           v-for="column in columns"
@@ -52,10 +52,21 @@ const columns = computed(() => {
         >
           <button
             type="button"
-            class="hover:text-gray-900"
+            class="
+              inline-flex items-center gap-1
+              hover:text-ink
+            "
             @click="store.sortBy(column.key)"
           >
-            {{ column.label }} {{ column.mark }}
+            {{ column.label }}
+            <ArrowDown
+              v-if="column.sort === 'descending'"
+              :size="14"
+            />
+            <ArrowUp
+              v-else-if="column.sort === 'ascending'"
+              :size="14"
+            />
           </button>
         </th>
         <th
@@ -64,7 +75,7 @@ const columns = computed(() => {
         />
       </tr>
     </thead>
-    <tbody class="divide-y divide-gray-100">
+    <tbody class="divide-y divide-line-soft">
       <tr
         v-for="row in rows"
         :key="row.id"
@@ -74,7 +85,7 @@ const columns = computed(() => {
             <RouterLink
               :to="{ name: 'product', params: { id: row.id } }"
               class="
-                font-medium wrap-anywhere text-blue-700
+                font-medium wrap-anywhere text-accent
                 hover:underline
               "
             >
@@ -83,7 +94,7 @@ const columns = computed(() => {
             <PendingBadge v-if="row.pending" />
           </span>
         </td>
-        <td class="px-4 py-2 wrap-anywhere text-gray-600">
+        <td class="px-4 py-2 wrap-anywhere text-ink-muted">
           {{ row.sku ?? '—' }}
         </td>
         <td

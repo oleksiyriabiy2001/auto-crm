@@ -122,6 +122,14 @@ export default withVueTs(
       // Unknown and conflicting classes are real errors.
       ...betterTailwindcss.configs['recommended-error'].rules,
       'better-tailwindcss/enforce-consistent-line-wrapping': ['error', { printWidth: 100 }],
+      // Colours come from the design tokens in main.css (ink, accent, danger, ...),
+      // never from Tailwind's raw palette, so the visual world can't drift.
+      'better-tailwindcss/no-restricted-classes': ['error', {
+        restrict: [{
+          pattern: String.raw`^(?:\S*:)?(bg|text|border|ring|divide|outline|fill|stroke|from|to|via|shadow|accent|caret|decoration|placeholder)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(-\d+)?(\/\d+)?!?$`,
+          message: 'Use a design token from src/styles/main.css (ink, accent, danger, ...) instead of a raw palette colour.',
+        }],
+      }],
     },
     settings: {
       'better-tailwindcss': { entryPoint: 'apps/crm/src/styles/main.css' },

@@ -24,14 +24,14 @@ const { t } = useI18n()
     <li
       v-for="row in rows"
       :key="row.id"
-      class="rounded-xl bg-white p-3 ring-1 ring-gray-200"
+      class="rounded-xl bg-surface p-3 ring-1 ring-line"
     >
       <div class="flex items-start justify-between gap-3">
         <span class="flex min-w-0 flex-wrap items-center gap-2 font-medium wrap-anywhere">
           <RouterLink
             :to="{ name: 'product', params: { id: row.id } }"
             class="
-              text-blue-700
+              text-accent
               hover:underline
             "
           >
@@ -46,7 +46,7 @@ const { t } = useI18n()
           {{ row.quantity }}
         </span>
       </div>
-      <div class="mt-1 flex justify-between gap-3 text-sm text-gray-600">
+      <div class="mt-1 flex justify-between gap-3 text-sm text-ink-muted">
         <span class="min-w-0 wrap-anywhere">{{ row.sku ?? '' }}</span>
         <span class="whitespace-nowrap">{{ row.price ?? '' }}</span>
       </div>

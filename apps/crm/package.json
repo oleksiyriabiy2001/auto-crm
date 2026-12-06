@@ -13,6 +13,8 @@
   "dependencies": {
     "@auto-crm/adapter-supabase": "workspace:*",
     "@auto-crm/core": "workspace:*",
+    "@fontsource-variable/onest": "5.3.1",
+    "@lucide/vue": "1.88.0",
     "@sentry/vue": "11.23.0",
     "barcode-detector": "^3.2.5",
     "dexie": "^4.4.7",

@@ -19,8 +19,8 @@ const money = (minor: number | null): string => (minor === null ? '—' : format
 const quantity = (value: number): string => `${formatQuantity(value)} ${unitLabel(product.unit)}`
 
 const stock = computed(() => {
-  if (product.isNegativeStock) return { colour: 'text-red-700', warning: t('products.detail.negativeStock') }
-  if (product.isLowStock) return { colour: 'text-amber-700', warning: t('products.detail.lowStock') }
+  if (product.isNegativeStock) return { colour: 'text-danger', warning: t('products.detail.negativeStock') }
+  if (product.isLowStock) return { colour: 'text-warning', warning: t('products.detail.lowStock') }
   return { colour: '', warning: null }
 })
 
@@ -46,8 +46,8 @@ const details = computed(() => {
       md:grid-cols-3
     "
   >
-    <div class="rounded-xl bg-white p-4 ring-1 ring-gray-200">
-      <p class="text-sm text-gray-600">
+    <div class="rounded-xl bg-surface p-4 ring-1 ring-line">
+      <p class="text-sm text-ink-muted">
         {{ t('products.detail.stock') }}
       </p>
       <p
@@ -67,8 +67,8 @@ const details = computed(() => {
 
     <dl
       class="
-        grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-white p-4 text-sm wrap-anywhere ring-1
-        ring-gray-200
+        grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-surface p-4 text-sm wrap-anywhere ring-1
+        ring-line
         md:col-span-2
       "
     >
@@ -76,7 +76,7 @@ const details = computed(() => {
         v-for="row in details"
         :key="row.label"
       >
-        <dt class="text-gray-600">
+        <dt class="text-ink-muted">
           {{ row.label }}
         </dt>
         <dd :class="row.multiline && 'whitespace-pre-line'">

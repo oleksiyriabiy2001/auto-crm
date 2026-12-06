@@ -60,7 +60,7 @@ const toggle = () => {
     <video
       v-show="camera.state.value === 'on'"
       ref="video-element"
-      class="aspect-video w-full max-w-xl rounded-xl bg-black object-cover"
+      class="aspect-video w-full max-w-xl rounded-xl bg-ink object-cover"
       :aria-label="t('camera.video')"
       playsinline
       muted

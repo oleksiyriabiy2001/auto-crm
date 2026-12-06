@@ -25,7 +25,7 @@ const rows = computed(() => movements.map((movement) => ({
   date: formatDateTime(movement.occurredAt),
   type: movementTypeLabel(movement.type),
   quantity: `${movement.quantityDelta > 0 ? '+' : ''}${formatQuantity(movement.quantityDelta)}`,
-  quantityColour: movement.quantityDelta < 0 ? 'text-red-700' : 'text-green-700',
+  quantityColour: movement.quantityDelta < 0 ? 'text-danger' : 'text-success',
   price: money(movement.unitPriceMinor, movement.currency),
   cost: money(movement.unitCostMinor, movement.currency),
   note: movement.note ?? '',
@@ -33,13 +33,13 @@ const rows = computed(() => movements.map((movement) => ({
 </script>
 
 <template>
-  <div class="rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <div class="rounded-xl bg-surface p-4 ring-1 ring-line">
     <h2 class="mb-2 font-semibold">
       {{ t('products.detail.history') }}
     </h2>
     <p
       v-if="rows.length === 0"
-      class="text-sm text-gray-500"
+      class="text-sm text-ink-subtle"
     >
       {{ t('products.detail.noMovements') }}
     </p>
@@ -48,7 +48,7 @@ const rows = computed(() => movements.map((movement) => ({
       class="overflow-x-auto"
     >
       <table class="w-full text-sm">
-        <thead class="text-left text-gray-600">
+        <thead class="text-left text-ink-muted">
           <tr>
             <th class="py-1.5 pr-4 font-medium">
               {{ t('products.detail.columns.date') }}
@@ -73,7 +73,7 @@ const rows = computed(() => movements.map((movement) => ({
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="divide-y divide-line-soft">
           <tr
             v-for="row in rows"
             :key="row.id"
@@ -102,7 +102,7 @@ const rows = computed(() => movements.map((movement) => ({
             >
               {{ row.cost }}
             </td>
-            <td class="min-w-40 py-1.5 wrap-anywhere text-gray-600">
+            <td class="min-w-40 py-1.5 wrap-anywhere text-ink-muted">
               {{ row.note }}
             </td>
           </tr>

@@ -75,7 +75,7 @@ test('an admin creates, edits, stocks, sells, deletes and restores a product', a
   await confirmDialog.getByRole('button', { name: 'Видалити' }).click()
   await expect(confirmDialog).toBeHidden()
   await expect(page.getByText('Видалено', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: '← До списку товарів' }).click()
+  await page.getByRole('link', { name: 'До списку товарів' }).click()
   await page.getByPlaceholder('Пошук за назвою, артикулом або штрихкодом').fill(renamed)
   await expect(page.getByText('Нічого не знайдено')).toBeVisible()
   await page.getByRole('button', { name: 'Видалені' }).click()

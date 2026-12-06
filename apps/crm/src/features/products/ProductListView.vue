@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
@@ -59,14 +60,14 @@ const restore = async (id: Id) => {
       </h1>
       <div
         v-if="canRestore"
-        class="flex rounded-lg border border-gray-300 bg-white p-0.5 text-sm"
+        class="flex rounded-lg border border-line-strong bg-surface p-0.5 text-sm"
         role="group"
         :aria-label="t('products.list.show')"
       >
         <button
           type="button"
           class="rounded-md px-3 py-1"
-          :class="!store.showDeleted ? 'bg-gray-900 text-white' : 'text-gray-700'"
+          :class="!store.showDeleted ? 'bg-ink text-surface' : 'text-ink-muted'"
           :aria-pressed="!store.showDeleted"
           @click="store.showDeleted = false"
         >
@@ -75,7 +76,7 @@ const restore = async (id: Id) => {
         <button
           type="button"
           class="rounded-md px-3 py-1"
-          :class="store.showDeleted ? 'bg-gray-900 text-white' : 'text-gray-700'"
+          :class="store.showDeleted ? 'bg-ink text-surface' : 'text-ink-muted'"
           :aria-pressed="store.showDeleted"
           @click="store.showDeleted = true"
         >
@@ -87,6 +88,7 @@ const restore = async (id: Id) => {
         :to="{ name: 'product-new' }"
         class="ml-auto"
       >
+        <Plus :size="18" />
         {{ t('products.list.add') }}
       </AppButton>
     </div>
@@ -98,13 +100,13 @@ const restore = async (id: Id) => {
     </ErrorAlert>
     <p
       v-else-if="loading"
-      class="text-gray-500"
+      class="text-ink-subtle"
     >
       {{ t('products.list.loading') }}
     </p>
     <p
       v-else-if="rows.length === 0"
-      class="rounded-lg bg-white p-6 text-center text-gray-500 ring-1 ring-gray-200"
+      class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
     >
       {{ emptyMessage }}
     </p>

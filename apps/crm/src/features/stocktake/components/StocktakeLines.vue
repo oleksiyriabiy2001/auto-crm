@@ -35,13 +35,13 @@ const rows = computed(() => lines.map((line) => {
     name: product?.name ?? t('stocktake.unknownProduct'),
     expected: `${formatQuantity(line.stockWhenCounted)}${unit}`,
     difference: difference === null ? null : `${difference > 0 ? '+' : ''}${formatQuantity(difference)}${unit}`,
-    differenceClass: difference === null || difference === 0 ? 'text-gray-500' : difference < 0 ? 'text-red-700' : 'text-green-700',
+    differenceClass: difference === null || difference === 0 ? 'text-ink-subtle' : difference < 0 ? 'text-danger' : 'text-success',
   }
 }))
 </script>
 
 <template>
-  <ul class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200">
+  <ul class="divide-y divide-line-soft rounded-xl bg-surface ring-1 ring-line">
     <li
       v-for="row in rows"
       :key="row.line.productId"
@@ -51,7 +51,7 @@ const rows = computed(() => lines.map((line) => {
         <p class="font-medium wrap-anywhere">
           {{ row.name }}
         </p>
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-ink-muted">
           {{ t('stocktake.expected', { quantity: row.expected }) }}
         </p>
       </div>

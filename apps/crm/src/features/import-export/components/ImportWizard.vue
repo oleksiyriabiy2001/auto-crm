@@ -103,7 +103,7 @@ const restart = () => {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <section class="space-y-4 rounded-xl bg-surface p-4 ring-1 ring-line">
     <h2 class="font-semibold">
       {{ t('importExport.import.title') }}
     </h2>
@@ -113,7 +113,7 @@ const restart = () => {
     </ErrorAlert>
 
     <template v-if="step === 'file'">
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ t('importExport.import.hint') }}
       </p>
       <label class="block">
@@ -128,7 +128,7 @@ const restart = () => {
     </template>
 
     <template v-else-if="step === 'map' && mapping">
-      <p class="text-sm text-gray-600">
+      <p class="text-sm text-ink-muted">
         {{ mappingSummary }}
       </p>
       <ImportMapping
@@ -137,7 +137,7 @@ const restart = () => {
       />
       <p
         v-if="!canPreview"
-        class="text-sm text-red-700"
+        class="text-sm text-danger"
       >
         {{ t('importExport.mapping.needKey') }}
       </p>
@@ -196,7 +196,7 @@ const restart = () => {
     <template v-else-if="step === 'done' && result">
       <p
         v-if="result.error === null"
-        class="text-green-700"
+        class="text-success"
         role="status"
       >
         {{ t('importExport.import.done', { count: result.done }) }}

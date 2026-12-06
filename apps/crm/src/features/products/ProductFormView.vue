@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft, Plus } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema, ProductUnitSchema, symbologyOf } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
@@ -133,6 +134,7 @@ const submit = async () => {
       class="text-sm"
       :to="backTo"
     >
+      <ArrowLeft :size="16" />
       {{ t('products.form.back') }}
     </AppButton>
     <h1 class="text-2xl font-semibold">
@@ -147,7 +149,7 @@ const submit = async () => {
     </ErrorAlert>
     <p
       v-else-if="loading"
-      class="text-gray-500"
+      class="text-ink-subtle"
     >
       {{ t('products.list.loading') }}
     </p>
@@ -155,7 +157,7 @@ const submit = async () => {
     <form
       v-else
       ref="form-element"
-      class="space-y-4 rounded-xl bg-white p-4 ring-1 ring-gray-200"
+      class="space-y-4 rounded-xl bg-surface p-4 ring-1 ring-line"
       novalidate
       @submit.prevent="submit"
     >
@@ -283,7 +285,8 @@ const submit = async () => {
           class="text-sm"
           @click="barcodes.push('')"
         >
-          + {{ t('products.form.addBarcode') }}
+          <Plus :size="16" />
+          {{ t('products.form.addBarcode') }}
         </AppButton>
       </fieldset>
 

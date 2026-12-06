@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -22,14 +23,14 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
 </script>
 
 <template>
-  <li class="rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <li class="rounded-xl bg-surface p-4 ring-1 ring-line">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span class="font-medium">{{ action }}</span>
       <RouterLink
         v-if="item.productName !== null"
         :to="{ name: 'product', params: { id: item.productId } }"
         class="
-          min-w-0 wrap-anywhere text-blue-700
+          min-w-0 wrap-anywhere text-accent
           hover:underline
         "
       >
@@ -37,14 +38,14 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
       </RouterLink>
       <span
         v-else
-        class="text-gray-500"
+        class="text-ink-subtle"
       >{{ t('audit.unknownProduct') }}</span>
       <time
         :datetime="item.entry.at"
-        class="ml-auto text-sm whitespace-nowrap text-gray-500"
+        class="ml-auto text-sm whitespace-nowrap text-ink-subtle"
       >{{ at }}</time>
     </div>
-    <p class="text-sm wrap-anywhere text-gray-600">
+    <p class="text-sm wrap-anywhere text-ink-muted">
       {{ actor }}
     </p>
     <dl
@@ -55,14 +56,17 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
         v-for="row in rows"
         :key="row.label"
       >
-        <dt class="wrap-anywhere text-gray-600">
+        <dt class="wrap-anywhere text-ink-muted">
           {{ row.label }}
         </dt>
         <dd class="min-w-0 wrap-anywhere whitespace-pre-line">
           <template v-if="row.before !== null">
             <span class="sr-only">{{ t('audit.was') }}</span>
             {{ row.before }}
-            <span aria-hidden="true">{{ t('audit.arrow') }}</span>
+            <ArrowRight
+              :size="14"
+              class="inline align-[-2px] text-ink-subtle"
+            />
             <span class="sr-only">{{ t('audit.became') }}</span>
           </template>
           {{ row.after }}

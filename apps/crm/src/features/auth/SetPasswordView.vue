@@ -52,7 +52,7 @@ const submit = async () => {
       </ErrorAlert>
       <AppButton
         variant="link"
-        class="mt-4 block text-center text-sm"
+        class="mt-4 w-full text-sm"
         :to="{ name: 'forgot-password' }"
       >
         {{ t('auth.setPassword.requestNew') }}

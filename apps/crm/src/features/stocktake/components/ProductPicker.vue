@@ -37,13 +37,13 @@ const pick = (productId: Id) => {
     </label>
     <p
       v-if="noMatches"
-      class="text-sm text-gray-500"
+      class="text-sm text-ink-subtle"
     >
       {{ t('stocktake.noMatches') }}
     </p>
     <ul
       v-else-if="matches.length > 0"
-      class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200"
+      class="divide-y divide-line-soft rounded-xl bg-surface ring-1 ring-line"
     >
       <li
         v-for="product in matches"
@@ -53,7 +53,7 @@ const pick = (productId: Id) => {
         <span class="min-w-0 wrap-anywhere">{{ product.name }}</span>
         <span
           v-if="product.sku"
-          class="text-sm text-gray-500"
+          class="text-sm text-ink-subtle"
         >{{ product.sku }}</span>
         <AppButton
           variant="secondary"

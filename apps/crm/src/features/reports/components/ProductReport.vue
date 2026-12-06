@@ -18,24 +18,24 @@ const headingId = useId()
 
 <template>
   <section
-    class="space-y-2 rounded-xl bg-white p-4 ring-1 ring-gray-200"
+    class="space-y-2 rounded-xl bg-surface p-4 ring-1 ring-line"
     :aria-labelledby="headingId"
   >
     <h2
       :id="headingId"
       class="font-semibold"
     >
-      {{ title }} <span class="font-normal text-gray-500">{{ t('reports.count', { count: rows.length }) }}</span>
+      {{ title }} <span class="font-normal text-ink-subtle">{{ t('reports.count', { count: rows.length }) }}</span>
     </h2>
     <p
       v-if="hint"
-      class="text-sm text-gray-600"
+      class="text-sm text-ink-muted"
     >
       {{ hint }}
     </p>
     <p
       v-if="rows.length === 0"
-      class="text-sm text-gray-500"
+      class="text-sm text-ink-subtle"
     >
       {{ t('reports.none') }}
     </p>
@@ -43,7 +43,7 @@ const headingId = useId()
       v-else
       class="w-full text-sm"
     >
-      <thead class="text-left text-gray-600">
+      <thead class="text-left text-ink-muted">
         <tr>
           <th class="py-1 pr-4 font-medium">
             {{ t('reports.product') }}
@@ -53,7 +53,7 @@ const headingId = useId()
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100">
+      <tbody class="divide-y divide-line-soft">
         <tr
           v-for="row in rows"
           :key="row.id"
@@ -62,7 +62,7 @@ const headingId = useId()
             <RouterLink
               :to="{ name: 'product', params: { id: row.id } }"
               class="
-                wrap-anywhere text-blue-700
+                wrap-anywhere text-accent
                 hover:underline
               "
             >
@@ -71,7 +71,7 @@ const headingId = useId()
           </td>
           <td
             class="py-1.5 text-right whitespace-nowrap"
-            :class="row.warn ? 'font-medium text-red-700' : ''"
+            :class="row.warn ? 'font-medium text-danger' : ''"
           >
             {{ row.value }}
           </td>

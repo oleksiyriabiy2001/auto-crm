@@ -89,7 +89,7 @@ const save = async () => {
     </AppButton>
     <p
       v-if="nameMissing"
-      class="w-full text-sm text-red-600"
+      class="w-full text-sm text-danger"
       role="alert"
     >
       {{ t('categories.nameMissing') }}

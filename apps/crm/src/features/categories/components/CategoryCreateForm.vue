@@ -40,7 +40,7 @@ const create = async () => {
 
 <template>
   <form
-    class="flex flex-wrap gap-2 rounded-xl bg-white p-4 ring-1 ring-gray-200"
+    class="flex flex-wrap gap-2 rounded-xl bg-surface p-4 ring-1 ring-line"
     novalidate
     @submit.prevent="create"
   >
@@ -74,7 +74,7 @@ const create = async () => {
     </AppButton>
     <p
       v-if="nameMissing"
-      class="w-full text-sm text-red-600"
+      class="w-full text-sm text-danger"
       role="alert"
     >
       {{ t('categories.nameMissing') }}

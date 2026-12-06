@@ -27,12 +27,12 @@ const shown = computed(() => plan.rows
     switch (row.kind) {
       case 'create':
         return {
-          line: row.line, tone: 'text-green-700', kind: t('importExport.kinds.create'), name: row.fields.name,
+          line: row.line, tone: 'text-success', kind: t('importExport.kinds.create'), name: row.fields.name,
           detail: row.quantity !== null && row.quantity > 0 ? t('importExport.preview.opening', { quantity: formatQuantity(row.quantity) }) : '',
         }
       case 'update':
         return {
-          line: row.line, tone: 'text-blue-700', kind: t('importExport.kinds.update'), name: names.get(row.productId) ?? '',
+          line: row.line, tone: 'text-accent', kind: t('importExport.kinds.update'), name: names.get(row.productId) ?? '',
           detail: [
             ...(Object.keys(row.changes) as (keyof ProductUpdate)[]).map(changeLabel),
             ...(row.newBarcodes.length > 0 ? [t('importExport.preview.newBarcodes', { count: row.newBarcodes.length })] : []),
@@ -40,7 +40,7 @@ const shown = computed(() => plan.rows
           ].join(', '),
         }
       case 'error':
-        return { line: row.line, tone: 'text-red-700', kind: t('importExport.kinds.error'), name: '', detail: row.problems.map(problemLabel).join('; ') }
+        return { line: row.line, tone: 'text-danger', kind: t('importExport.kinds.error'), name: '', detail: row.problems.map(problemLabel).join('; ') }
     }
   }))
 const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'unchanged').length - shown.value.length)
@@ -65,18 +65,18 @@ const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'uncha
         </dd>
       </div>
       <div class="flex gap-1">
-        <dt>{{ t('importExport.kinds.error') }}:</dt><dd class="font-semibold text-red-700">
+        <dt>{{ t('importExport.kinds.error') }}:</dt><dd class="font-semibold text-danger">
           {{ counts.error }}
         </dd>
       </div>
     </dl>
     <p
       v-if="plan.newCategories.length > 0"
-      class="text-sm text-gray-600"
+      class="text-sm text-ink-muted"
     >
       {{ t('importExport.preview.newCategories', { names: plan.newCategories.map((path) => path.join(' / ')).join(', ') }) }}
     </p>
-    <p class="text-sm text-gray-600">
+    <p class="text-sm text-ink-muted">
       {{ t('importExport.preview.blankKeeps') }}
     </p>
     <div
@@ -84,7 +84,7 @@ const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'uncha
       class="overflow-x-auto"
     >
       <table class="w-full text-sm">
-        <thead class="text-left text-gray-600">
+        <thead class="text-left text-ink-muted">
           <tr>
             <th class="py-1 pr-3 font-medium">
               {{ t('importExport.preview.line') }}
@@ -100,12 +100,12 @@ const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'uncha
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="divide-y divide-line-soft">
           <tr
             v-for="row in shown"
             :key="row.line"
           >
-            <td class="py-1.5 pr-3 text-gray-600">
+            <td class="py-1.5 pr-3 text-ink-muted">
               {{ row.line }}
             </td>
             <td
@@ -117,7 +117,7 @@ const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'uncha
             <td class="min-w-40 py-1.5 pr-3 wrap-anywhere">
               {{ row.name }}
             </td>
-            <td class="min-w-48 py-1.5 wrap-anywhere text-gray-700">
+            <td class="min-w-48 py-1.5 wrap-anywhere text-ink-muted">
               {{ row.detail }}
             </td>
           </tr>
@@ -126,7 +126,7 @@ const hiddenCount = computed(() => plan.rows.filter((row) => row.kind !== 'uncha
     </div>
     <p
       v-if="hiddenCount > 0"
-      class="text-sm text-gray-500"
+      class="text-sm text-ink-subtle"
     >
       {{ t('importExport.preview.more', { count: hiddenCount }) }}
     </p>

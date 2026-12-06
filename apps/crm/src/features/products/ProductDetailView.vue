@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
 import type { Id } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
@@ -68,6 +69,7 @@ const restore = () => run(() => productService.restore(id.value))
       class="text-sm"
       :to="{ name: 'products' }"
     >
+      <ArrowLeft :size="16" />
       {{ t('products.detail.back') }}
     </AppButton>
 
@@ -76,7 +78,7 @@ const restore = () => run(() => productService.restore(id.value))
     </ErrorAlert>
     <p
       v-else-if="detail.data.value === undefined"
-      class="text-gray-500"
+      class="text-ink-subtle"
     >
       {{ t('products.list.loading') }}
     </p>
@@ -92,7 +94,7 @@ const restore = () => run(() => productService.restore(id.value))
         <PendingBadge v-if="product.pending" />
         <span
           v-if="isDeleted"
-          class="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-700"
+          class="rounded-full bg-line px-2 py-0.5 text-xs font-medium text-ink-muted"
         >
           {{ t('products.detail.deleted') }}
         </span>

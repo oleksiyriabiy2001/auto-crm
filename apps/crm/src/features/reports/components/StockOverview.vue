@@ -29,9 +29,9 @@ const tiles = computed(() => [
     <div
       v-for="tile in tiles"
       :key="tile.label"
-      class="rounded-xl bg-white p-4 ring-1 ring-gray-200"
+      class="rounded-xl bg-surface p-4 ring-1 ring-line"
     >
-      <dt class="text-sm text-gray-600">
+      <dt class="text-sm text-ink-muted">
         {{ tile.label }}
       </dt>
       <dd

@@ -1,13 +1,95 @@
 @import 'tailwindcss';
+/* Onest, self-hosted so it works offline; the PWA precaches its files. */
+@import '@fontsource-variable/onest';
 
 /*
   Theme tokens go in @theme (Tailwind v4 has no tailwind.config.js).
   https://tailwindcss.com/docs/theme
+
+  The visual world (apps/crm/.impeccable/surfaces/src.md): a graphite sidebar,
+  a cool blue-grey ground under white panels, plate blue for actions and
+  selection, Onest type. Screens use these tokens only; raw palette classes
+  (bg-gray-100, text-blue-600, ...) are refused by ESLint. Text pairs are
+  checked at 4.5:1 or better, field borders at 3:1.
 */
 
 @theme {
+  --font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Grounds and panels */
+  --color-ground: #e9eef6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f2f6fc;
+
+  /* Lines: decorative dividers, and field borders that must read at 3:1 */
+  --color-line: #d9e1ee;
+  --color-line-soft: #eef2f8;
+  --color-line-strong: #7f8ba0;
+
+  /* Text */
+  --color-ink: #15213a;
+  --color-ink-muted: #47536b;
+  --color-ink-subtle: #5f6a81;
+
+  /* Plate blue: primary actions, selection, current page */
+  --color-accent: #1f4fa3;
+  --color-accent-hover: #193f84;
+  --color-accent-tint: #e3ebf8;
+
+  /* The graphite sidebar, tinted towards slate */
+  --color-rail: #1e2430;
+  --color-rail-raised: #363c48;
+  --color-rail-line: #343b49;
+  --color-rail-ink: #c7cdd8;
+  --color-rail-ink-strong: #ffffff;
+  --color-rail-muted: #98a1b2;
+
+  /* States, only where they carry meaning */
+  --color-success: #1d7a45;
+  --color-success-tint: #e2f3e9;
+  --color-warning: #8f5600;
+  --color-warning-tint: #fdf1dc;
+  --color-danger: #b8232b;
+  --color-danger-hover: #9a1d24;
+  --color-danger-tint: #fbe4e3;
+
+  /* Behind modal dialogs */
+  --color-backdrop: rgb(21 33 58 / 0.45);
+
   /* Chart series (dataviz reference palette, validated: CVD ΔE 26.6). Slot 2
      is below 3:1 on white, so every chart ships a table view. */
   --color-series-1: #257de0;
   --color-series-2: #f47230;
+}
+
+/* The parts of the page no component draws still carry the world. */
+@layer base {
+  html {
+    background-color: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Stock, prices and quantities line up in columns. */
+    font-variant-numeric: tabular-nums;
+    caret-color: var(--color-accent);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-tint);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  ::placeholder {
+    color: var(--color-ink-subtle);
+    opacity: 1;
+  }
 }

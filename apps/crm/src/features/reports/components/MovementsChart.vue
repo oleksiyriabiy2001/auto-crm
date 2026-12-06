@@ -47,13 +47,13 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
 </script>
 
 <template>
-  <figure class="space-y-3 rounded-xl bg-white p-4 ring-1 ring-gray-200">
+  <figure class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">
     <figcaption class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <span class="font-medium">{{ t('reports.chart.title') }}</span>
-      <span class="flex items-center gap-1.5 text-gray-700">
+      <span class="flex items-center gap-1.5 text-ink-muted">
         <span class="size-3 rounded-sm bg-series-1" />{{ t('reports.chart.received') }}
       </span>
-      <span class="flex items-center gap-1.5 text-gray-700">
+      <span class="flex items-center gap-1.5 text-ink-muted">
         <span class="size-3 rounded-sm bg-series-2" />{{ t('reports.chart.outgoing') }}
       </span>
     </figcaption>
@@ -74,14 +74,14 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
             :x2="width"
             :y1="y(tick)"
             :y2="y(tick)"
-            class="stroke-gray-200"
+            class="stroke-line"
             stroke-width="1"
           />
           <text
             :x="LEFT - 6"
             :y="y(tick) + 4"
             text-anchor="end"
-            class="fill-gray-600 text-xs"
+            class="fill-ink-muted text-xs"
           >{{ formatQuantity(tick) }}</text>
         </g>
         <g
@@ -100,7 +100,7 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
             :x="group.x + GROUP / 2"
             :y="TOP + HEIGHT + 18"
             text-anchor="middle"
-            class="fill-gray-600 text-xs"
+            class="fill-ink-muted text-xs"
           >{{ group.label }}</text>
           <rect
             :x="group.x"
@@ -116,7 +116,7 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
       <div
         v-if="activeGroup"
         class="
-          pointer-events-none absolute top-2 rounded-lg bg-gray-900 px-3 py-2 text-xs text-white
+          pointer-events-none absolute top-2 rounded-lg bg-ink px-3 py-2 text-xs text-surface
           shadow-sm
         "
         :style="tooltipStyle"
@@ -126,11 +126,11 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
     </div>
 
     <details>
-      <summary class="cursor-pointer text-sm text-blue-600">
+      <summary class="cursor-pointer text-sm text-accent">
         {{ t('reports.chart.showTable') }}
       </summary>
       <table class="mt-2 w-full text-sm">
-        <thead class="text-left text-gray-600">
+        <thead class="text-left text-ink-muted">
           <tr>
             <th class="py-1 pr-4 font-medium">
               {{ t('reports.chart.period') }}
@@ -143,7 +143,7 @@ const tooltipStyle = computed(() => (activeGroup.value ? { left: `${String(Math.
             </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="divide-y divide-line-soft">
           <tr
             v-for="group in groups"
             :key="group.period.start"

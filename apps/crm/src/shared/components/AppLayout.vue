@@ -42,14 +42,14 @@ const signOut = async () => {
 </script>
 
 <template>
-  <div class="min-h-dvh bg-gray-50">
-    <header class="border-b border-gray-200 bg-white">
+  <div class="min-h-dvh bg-ground">
+    <header class="border-b border-line bg-surface">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <span class="min-w-0 font-semibold wrap-anywhere">{{ session.shop?.tenant.name ?? t('app.title') }}</span>
         <AppNav />
         <SyncStatusIndicator class="ml-auto" />
         <div class="flex items-center gap-3 text-sm">
-          <span class="min-w-0 wrap-anywhere text-gray-600">{{ session.shop?.profile.displayName }}</span>
+          <span class="min-w-0 wrap-anywhere text-ink-muted">{{ session.shop?.profile.displayName }}</span>
           <AppButton
             variant="secondary"
             size="sm"
@@ -63,7 +63,7 @@ const signOut = async () => {
 
     <div
       v-if="sync.status.phase === 'signInRequired'"
-      class="bg-red-50 text-red-800"
+      class="bg-danger-tint text-danger"
       role="alert"
     >
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 text-sm">
@@ -79,7 +79,7 @@ const signOut = async () => {
     </div>
     <div
       v-else-if="sync.status.phase === 'accessDenied'"
-      class="bg-red-50 text-red-800"
+      class="bg-danger-tint text-danger"
       role="alert"
     >
       <div class="mx-auto max-w-6xl px-4 py-2 text-sm">

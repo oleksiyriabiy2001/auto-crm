@@ -11,19 +11,23 @@ const { variant = 'primary', size = 'md', type = 'button', to = null } = defineP
   to?: RouteLocationRaw | null
 }>()
 
+// Icons sit beside the text (an icon in the slot gets the gap). A disabled
+// button stays readable but stops responding.
+const base = 'inline-flex items-center justify-center gap-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55'
+
 const classes = computed(() => {
-  const boxed = size === 'md' ? 'rounded-lg px-4 py-2' : 'rounded-lg px-3 py-1.5 text-sm'
+  const boxed = size === 'md' ? 'rounded-md px-4 py-2 font-medium' : 'rounded-md px-3 py-1.5 text-sm font-medium'
   switch (variant) {
     case 'primary':
-      return `${boxed} bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:opacity-60`
+      return `${base} ${boxed} bg-accent text-surface hover:bg-accent-hover active:bg-accent-hover`
     case 'secondary':
-      return `${boxed} border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-60`
+      return `${base} ${boxed} border border-line-strong bg-surface text-ink hover:bg-surface-muted active:bg-line-soft`
     case 'danger':
-      return `${boxed} border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:opacity-60`
+      return `${base} ${boxed} border border-danger/40 bg-surface text-danger hover:bg-danger-tint active:bg-danger-tint`
     case 'link':
-      return 'text-blue-600 hover:underline disabled:opacity-60'
+      return `${base} rounded-sm text-accent hover:underline`
     case 'dangerLink':
-      return 'text-red-700 hover:underline disabled:opacity-60'
+      return `${base} rounded-sm text-danger hover:underline`
   }
 })
 </script>

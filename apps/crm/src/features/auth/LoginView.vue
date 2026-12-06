@@ -91,7 +91,7 @@ const submit = async () => {
 
       <AppButton
         variant="link"
-        class="block text-center text-sm"
+        class="w-full text-sm"
         :to="{ name: 'forgot-password' }"
       >
         {{ t('auth.login.forgotPassword') }}
