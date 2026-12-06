@@ -7,9 +7,9 @@ import { useI18n } from 'vue-i18n'
 import type { StocktakeLine } from '../stocktake-list'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
-import { formatQuantity } from '@/shared/format'
-import { unitLabel } from '@/shared/labels'
-import { QuantityTextSchema } from '@/shared/number-text'
+import { formatQuantity } from '@/shared/utils/format'
+import { unitLabel } from '@/shared/utils/labels'
+import { QuantityTextSchema } from '@/shared/utils/number-text'
 import type { ProductView } from '@/shared/services/product.service'
 
 // The counted products: what the ledger said when each was counted, what was

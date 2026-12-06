@@ -9,7 +9,8 @@ import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { useScanFeedback } from '@/shared/composables/useScanFeedback'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
+import { matchProducts } from '@/shared/utils/product-search'
 import { productService } from '@/shared/services/product.service'
 
 // SCN-4: a scanned code no product has. The user creates a product with it,
@@ -17,8 +18,6 @@ import { productService } from '@/shared/services/product.service'
 // own label). Both are open to every role.
 const { code } = defineProps<{ code: string }>()
 const emit = defineEmits<{ close: [] }>()
-
-const MAX_MATCHES = 8
 
 const { t } = useI18n()
 const router = useRouter()
@@ -30,13 +29,8 @@ const search = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
 
-const matches = computed(() => {
-  const text = search.value.trim().toLocaleLowerCase('uk')
-  if (text === '') return []
-  return (products.data.value ?? [])
-    .filter((product) => product.name.toLocaleLowerCase('uk').includes(text) || product.sku?.toLocaleLowerCase('uk').includes(text))
-    .slice(0, MAX_MATCHES)
-})
+const matches = computed(() => matchProducts(products.data.value ?? [], search.value))
+const noMatches = computed(() => search.value.trim() !== '' && matches.value.length === 0)
 
 const create = async () => {
   emit('close')
@@ -120,7 +114,7 @@ onBeforeUnmount(() => {
           {{ error }}
         </ErrorAlert>
         <p
-          v-if="search.trim() !== '' && matches.length === 0"
+          v-if="noMatches"
           class="text-sm text-gray-500"
         >
           {{ t('scan.noMatches') }}

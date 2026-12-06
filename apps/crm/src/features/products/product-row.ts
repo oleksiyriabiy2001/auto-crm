@@ -1,7 +1,7 @@
 import type { Id } from '@auto-crm/core'
 
-import { formatMoney, formatQuantity } from '@/shared/format'
-import { unitLabel } from '@/shared/labels'
+import { formatMoney, formatQuantity } from '@/shared/utils/format'
+import { unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 
 // A product as the list shows it, in the table and on phone cards alike.

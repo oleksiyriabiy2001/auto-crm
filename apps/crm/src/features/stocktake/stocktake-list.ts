@@ -2,7 +2,7 @@ import type { Id } from '@auto-crm/core'
 import { countDifference, IdSchema, QuantitySchema, UtcTimestampSchema } from '@auto-crm/core'
 import { z } from 'zod'
 
-import { QuantityTextSchema } from '@/shared/number-text'
+import { QuantityTextSchema } from '@/shared/utils/number-text'
 import type { MovementInput } from '@/shared/services/stock.service'
 
 // STK-5: a stocktake in progress. Each line keeps the stock from when its

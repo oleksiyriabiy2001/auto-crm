@@ -9,15 +9,15 @@ import StocktakeLines from './components/StocktakeLines.vue'
 import { useStocktakeDraft } from './composables/useStocktakeDraft'
 import { stocktakeAdjustments } from './stocktake-list'
 import AppButton from '@/shared/components/AppButton.vue'
-import AppInput from '@/shared/components/AppInput.vue'
 import CameraScanner from '@/shared/components/CameraScanner.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import TypedCodeForm from '@/shared/components/TypedCodeForm.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { useScanFeedback } from '@/shared/composables/useScanFeedback'
 import { useScanHandler } from '@/shared/composables/useScanner'
-import { formatDateTime } from '@/shared/format'
-import { serviceErrorMessage } from '@/shared/labels'
+import { formatDateTime } from '@/shared/utils/format'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 import { productService } from '@/shared/services/product.service'
 import { stockService } from '@/shared/services/stock.service'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -35,7 +35,6 @@ const products = useLiveQuery(() => productService.list())
 const productList = computed(() => products.data.value ?? [])
 const productsById = computed(() => new Map(productList.value.map((product) => [product.id, product])))
 
-const typed = ref('')
 const unknownCode = ref<string | null>(null)
 const uncountedAsZero = ref(false)
 const confirmingCancel = ref(false)
@@ -59,6 +58,7 @@ const plan = computed(() => {
   return stocktakeAdjustments(draft.lines.value, { note: t('stocktake.note', { at: formatDateTime(startedAt) }), uncounted })
 })
 const invalid = computed(() => new Set(showInvalid.value ? plan.value?.invalid ?? [] : []))
+const adjustmentCount = computed(() => plan.value?.adjustments.length ?? 0)
 
 const start = () => {
   applied.value = null
@@ -87,11 +87,6 @@ const handleCode = async (text: string) => {
 }
 
 useScanHandler(handleCode)
-
-const submitTyped = async () => {
-  await handleCode(typed.value)
-  typed.value = ''
-}
 
 const pick = (productId: Id) => {
   const product = productsById.value.get(productId)
@@ -169,27 +164,10 @@ const cancel = () => {
 
       <CameraScanner @scan="handleCode" />
 
-      <form
-        class="flex flex-wrap gap-2"
-        @submit.prevent="submitTyped"
-      >
-        <label class="min-w-48 flex-1">
-          <span class="sr-only">{{ t('scan.typed') }}</span>
-          <AppInput
-            v-model="typed"
-            inputmode="numeric"
-            autocomplete="off"
-            :placeholder="t('scan.typed')"
-            class="w-full"
-          />
-        </label>
-        <AppButton
-          type="submit"
-          variant="secondary"
-        >
-          {{ t('scan.typedAdd') }}
-        </AppButton>
-      </form>
+      <TypedCodeForm
+        :submit-label="t('scan.typedAdd')"
+        @submit="handleCode"
+      />
 
       <ProductPicker
         :products="productList"
@@ -225,7 +203,7 @@ const cancel = () => {
           {{ t('stocktake.uncountedAsZero') }}
         </label>
         <p class="text-sm text-gray-600">
-          {{ t('stocktake.summary', { count: plan?.adjustments.length ?? 0 }) }}
+          {{ t('stocktake.summary', { count: adjustmentCount }) }}
         </p>
         <ErrorAlert v-if="error">
           {{ error }}
@@ -235,7 +213,7 @@ const cancel = () => {
             :disabled="busy"
             @click="apply"
           >
-            {{ t('stocktake.apply', { count: plan?.adjustments.length ?? 0 }) }}
+            {{ t('stocktake.apply', { count: adjustmentCount }) }}
           </AppButton>
           <template v-if="confirmingCancel">
             <span class="text-sm">{{ t('stocktake.cancelQuestion') }}</span>

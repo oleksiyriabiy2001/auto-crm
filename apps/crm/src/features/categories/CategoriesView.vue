@@ -9,7 +9,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 import type { CategoryView } from '@/shared/services/category.service'
 import { categoryService } from '@/shared/services/category.service'
 

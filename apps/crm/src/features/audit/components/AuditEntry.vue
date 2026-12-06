@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 
 import type { ChangeRow } from '../audit.labels'
 import { actionLabel } from '../audit.labels'
-import { formatDateTime } from '@/shared/format'
+import { formatDateTime } from '@/shared/utils/format'
 import type { AuditLogItem } from '@/shared/services/audit-log.service'
 
 // One audit log entry: what happened to which product, who did it and when,

@@ -13,7 +13,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 import { categoryService } from '@/shared/services/category.service'
 import { productService } from '@/shared/services/product.service'
 

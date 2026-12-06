@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
-import { formatMoney, formatQuantity } from '@/shared/format'
-import { unitLabel } from '@/shared/labels'
+import { formatMoney, formatQuantity } from '@/shared/utils/format'
+import { unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 
 // Lookup mode: what the scanned product is, how many are in stock, its price
@@ -11,6 +12,14 @@ import type { ProductView } from '@/shared/services/product.service'
 const { product } = defineProps<{ product: ProductView }>()
 
 const { t } = useI18n()
+
+const stock = computed(() => `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}`)
+const stockColour = computed(() => {
+  if (product.isNegativeStock) return 'text-red-700'
+  if (product.isLowStock) return 'text-amber-700'
+  return ''
+})
+const price = computed(() => (product.salePriceMinor === null ? null : formatMoney(product.salePriceMinor, product.currency)))
 </script>
 
 <template>
@@ -24,15 +33,15 @@ const { t } = useI18n()
       </dt>
       <dd
         class="text-2xl font-semibold"
-        :class="{ 'text-red-700': product.isNegativeStock, 'text-amber-700': !product.isNegativeStock && product.isLowStock }"
+        :class="stockColour"
       >
-        {{ formatQuantity(product.quantity) }} {{ unitLabel(product.unit) }}
+        {{ stock }}
       </dd>
-      <template v-if="product.salePriceMinor !== null">
+      <template v-if="price">
         <dt class="text-gray-600">
           {{ t('scan.price') }}
         </dt>
-        <dd>{{ formatMoney(product.salePriceMinor, product.currency) }}</dd>
+        <dd>{{ price }}</dd>
       </template>
       <template v-if="product.locationNote">
         <dt class="text-gray-600">

@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { formatMoney, formatQuantity } from '@/shared/format'
-import { unitLabel } from '@/shared/labels'
+import { formatMoney, formatQuantity } from '@/shared/utils/format'
+import { unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 
 // The product's stock, with a warning when it is low or negative (STK-2), and

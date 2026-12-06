@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { formatDateTime } from '@/shared/format'
+import { formatDateTime } from '@/shared/utils/format'
 import { useSyncStore } from '@/shared/stores/sync.store'
 
 // SYN-1: online or offline, unsynced changes, last sync time.

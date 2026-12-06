@@ -32,17 +32,27 @@ const errorMessage = computed(() => {
       return null
   }
 })
-const active = computed(() => camera.state.value === 'starting' || camera.state.value === 'on')
+const starting = computed(() => camera.state.value === 'starting')
+const active = computed(() => starting.value || camera.state.value === 'on')
+const buttonLabel = computed(() => {
+  if (starting.value) return t('camera.starting')
+  return active.value ? t('camera.stop') : t('camera.start')
+})
+
+const toggle = () => {
+  if (active.value) camera.stop()
+  else void camera.start()
+}
 </script>
 
 <template>
   <section class="space-y-3">
     <AppButton
       :variant="active ? 'secondary' : 'primary'"
-      :disabled="camera.state.value === 'starting'"
-      @click="active ? camera.stop() : camera.start()"
+      :disabled="starting"
+      @click="toggle"
     >
-      {{ camera.state.value === 'starting' ? t('camera.starting') : active ? t('camera.stop') : t('camera.start') }}
+      {{ buttonLabel }}
     </AppButton>
     <ErrorAlert v-if="errorMessage">
       {{ errorMessage }}

@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PendingBadge from '@/shared/components/PendingBadge.vue'
-import { formatDateTime, formatMoney, formatQuantity } from '@/shared/format'
-import { movementTypeLabel } from '@/shared/labels'
+import { formatDateTime, formatMoney, formatQuantity } from '@/shared/utils/format'
+import { movementTypeLabel } from '@/shared/utils/labels'
 import type { ProductDetail } from '@/shared/services/product.service'
 
 // A product's stock movements, newest first. Cost only for roles that may

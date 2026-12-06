@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { columnPath, niceTicks } from '../chart-geometry'
-import { formatPeriod, formatQuantity } from '@/shared/format'
+import { formatPeriod, formatQuantity } from '@/shared/utils/format'
 
 // Received against sold or consumed per period, as paired columns (dataviz:
 // <= 24px columns, 4px rounded data end, 2px gap, 1px solid gridlines, legend

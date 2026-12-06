@@ -1,7 +1,7 @@
 import { IdSchema, MovementTypeSchema, ProductUnitSchema, QuantitySchema, toQuantityDelta, validateMovement } from '@auto-crm/core'
 import { z } from 'zod'
 
-import { MoneyTextSchema, QuantityTextSchema } from '@/shared/number-text'
+import { MoneyTextSchema, QuantityTextSchema } from '@/shared/utils/number-text'
 
 // zod schemas for the product forms: they turn what the user typed into the
 // product service's input. The service validates again.

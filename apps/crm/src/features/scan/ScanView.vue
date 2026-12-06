@@ -10,13 +10,13 @@ import { useScanDraft } from './composables/useScanDraft'
 import type { ListMode, ScanMode } from './scan-list'
 import { ScanModeSchema } from './scan-list'
 import AppButton from '@/shared/components/AppButton.vue'
-import AppInput from '@/shared/components/AppInput.vue'
 import CameraScanner from '@/shared/components/CameraScanner.vue'
+import TypedCodeForm from '@/shared/components/TypedCodeForm.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { isScanSoundOn, setScanSound, useScanFeedback } from '@/shared/composables/useScanFeedback'
 import { useScanHandler } from '@/shared/composables/useScanner'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 import { productService } from '@/shared/services/product.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 
@@ -35,12 +35,13 @@ const listMode = computed<ListMode | null>(() => (draft.mode.value === 'lookup' 
 const products = useLiveQuery(() => productService.list())
 const productsById = computed(() => new Map((products.data.value ?? []).map((product) => [product.id, product])))
 
-const typed = ref('')
 const lookedUpId = ref<Id | null>(null)
 const lookedUp = computed(() => (lookedUpId.value === null ? null : productsById.value.get(lookedUpId.value) ?? null))
 const unknownCode = ref<string | null>(null)
 const recorded = ref<string | null>(null)
 const soundOn = ref(isScanSoundOn())
+
+const typedLabel = computed(() => (listMode.value === null ? t('scan.typedFind') : t('scan.typedAdd')))
 
 const modeLabel = (mode: ScanMode): string => {
   switch (mode) {
@@ -83,10 +84,7 @@ const handleCode = async (text: string) => {
 
 useScanHandler(handleCode)
 
-const submitTyped = async () => {
-  await handleCode(typed.value)
-  typed.value = ''
-}
+const modes = computed(() => ScanModeSchema.options.map((mode) => ({ mode, label: modeLabel(mode), active: draft.mode.value === mode })))
 
 const toggleSound = () => {
   soundOn.value = !soundOn.value
@@ -119,39 +117,22 @@ const onRecorded = (count: number) => {
       :aria-label="t('scan.modesLabel')"
     >
       <AppButton
-        v-for="mode in ScanModeSchema.options"
+        v-for="{ mode, label, active } in modes"
         :key="mode"
-        :variant="draft.mode.value === mode ? 'primary' : 'secondary'"
-        :aria-pressed="draft.mode.value === mode"
+        :variant="active ? 'primary' : 'secondary'"
+        :aria-pressed="active"
         @click="draft.setMode(mode)"
       >
-        {{ modeLabel(mode) }}
+        {{ label }}
       </AppButton>
     </div>
 
     <CameraScanner @scan="handleCode" />
 
-    <form
-      class="flex flex-wrap gap-2"
-      @submit.prevent="submitTyped"
-    >
-      <label class="min-w-48 flex-1">
-        <span class="sr-only">{{ t('scan.typed') }}</span>
-        <AppInput
-          v-model="typed"
-          inputmode="numeric"
-          autocomplete="off"
-          :placeholder="t('scan.typed')"
-          class="w-full"
-        />
-      </label>
-      <AppButton
-        type="submit"
-        variant="secondary"
-      >
-        {{ listMode === null ? t('scan.typedFind') : t('scan.typedAdd') }}
-      </AppButton>
-    </form>
+    <TypedCodeForm
+      :submit-label="typedLabel"
+      @submit="handleCode"
+    />
 
     <label class="flex items-center gap-2 text-sm">
       <input

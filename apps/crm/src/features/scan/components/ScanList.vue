@@ -8,8 +8,8 @@ import { toMovements } from '../scan-list'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
-import { formatQuantity } from '@/shared/format'
-import { serviceErrorMessage, unitLabel } from '@/shared/labels'
+import { formatQuantity } from '@/shared/utils/format'
+import { serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 import { stockService } from '@/shared/services/stock.service'
 
@@ -33,7 +33,15 @@ const showInvalid = ref(false)
 const busy = ref(false)
 
 const invalid = computed(() => new Set(toMovements(lines, mode).invalid))
-const rows = computed(() => lines.map((line) => ({ line, product: products.get(line.productId) ?? null })))
+const rows = computed(() => lines.map((line) => {
+  const product = products.get(line.productId) ?? null
+  return {
+    line,
+    name: product?.name ?? t('scan.unknownProductLine'),
+    stock: product ? t('scan.inStock', { quantity: `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}` }) : null,
+    invalid: showInvalid.value && invalid.value.has(line.productId),
+  }
+}))
 
 const confirmLabel = computed(() => {
   switch (mode) {
@@ -83,28 +91,28 @@ const record = async () => {
         class="divide-y divide-gray-100 rounded-xl bg-white ring-1 ring-gray-200"
       >
         <li
-          v-for="{ line, product } in rows"
+          v-for="{ line, name, stock, invalid: lineInvalid } in rows"
           :key="line.productId"
           class="flex flex-wrap items-center gap-3 px-4 py-3"
         >
           <div class="min-w-0 flex-1">
             <p class="font-medium wrap-anywhere">
-              {{ product?.name ?? t('scan.unknownProductLine') }}
+              {{ name }}
             </p>
             <p
-              v-if="product"
+              v-if="stock"
               class="text-sm text-gray-600"
             >
-              {{ t('scan.inStock', { quantity: `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}` }) }}
+              {{ stock }}
             </p>
           </div>
           <label>
-            <span class="sr-only">{{ t('scan.lineQuantity', { name: product?.name ?? '' }) }}</span>
+            <span class="sr-only">{{ t('scan.lineQuantity', { name }) }}</span>
             <AppInput
               :model-value="line.quantity"
               inputmode="decimal"
               class="w-24 text-right"
-              :invalid="showInvalid && invalid.has(line.productId)"
+              :invalid="lineInvalid"
               @update:model-value="emit('setQuantity', line.productId, $event)"
             />
           </label>

@@ -2,8 +2,8 @@ import type { AuditLogEntry, Id } from '@auto-crm/core'
 import { ProductUnitSchema } from '@auto-crm/core'
 
 import { i18n } from '@/i18n'
-import { formatMoney, formatQuantity } from '@/shared/format'
-import { unitLabel } from '@/shared/labels'
+import { formatMoney, formatQuantity } from '@/shared/utils/format'
+import { unitLabel } from '@/shared/utils/labels'
 import type { AuditLogItem } from '@/shared/services/audit-log.service'
 
 const { t } = i18n.global

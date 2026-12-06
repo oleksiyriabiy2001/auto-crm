@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id, ReportBucket } from '@auto-crm/core'
 import { dataQuality, dayInZone, lowStock, movementsByPeriod, productsInCategory, slowStock, stockOverview, topMovers } from '@auto-crm/core'
-import { computed, ref } from 'vue'
+import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import MovementsChart from './components/MovementsChart.vue'
@@ -11,8 +11,8 @@ import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { formatDay, formatQuantity, SHOP_TIME_ZONE } from '@/shared/format'
-import { serviceErrorMessage, unitLabel } from '@/shared/labels'
+import { formatDay, formatQuantity, SHOP_TIME_ZONE } from '@/shared/utils/format'
+import { serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 import { reportService } from '@/shared/services/report.service'
 
@@ -32,30 +32,33 @@ const addDays = (day: string, days: number): string => {
 }
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
 
-const from = ref(addDays(today, -DEFAULT_DAYS))
-const to = ref(today)
-const bucket = ref<ReportBucket>('week')
-const categoryId = ref<Id | null>(null)
-const slowDays = ref('90')
+// The controls edit it in place; each report reads only the fields it needs.
+const filter = reactive<{ from: string, to: string, bucket: ReportBucket, categoryId: Id | null, slowDays: string }>({
+  from: addDays(today, -DEFAULT_DAYS),
+  to: today,
+  bucket: 'week',
+  categoryId: null,
+  slowDays: '90',
+})
 
-const rangeError = computed(() => (from.value === '' || to.value === '' || from.value > to.value ? t('reports.filters.badRange') : null))
-const range = computed(() => ({ from: from.value, to: to.value }))
+const rangeError = computed(() => (filter.from === '' || filter.to === '' || filter.from > filter.to ? t('reports.filters.badRange') : null))
+const range = computed(() => ({ from: filter.from, to: filter.to }))
 const slowDaysNumber = computed(() => {
-  const days = Number(slowDays.value)
+  const days = Number(filter.slowDays)
   return Number.isInteger(days) && days > 0 ? days : 90
 })
 
 const categoryOptions = computed(() => (data.data.value?.categories ?? []).map((category) => ({ id: category.id, label: category.path.join(' / ') })))
-const products = computed(() => (data.data.value ? productsInCategory(data.data.value.products, data.data.value.categories, categoryId.value) : []))
+const products = computed(() => (data.data.value ? productsInCategory(data.data.value.products, data.data.value.categories, filter.categoryId) : []))
 const movements = computed(() => {
   const ids = new Set(products.value.map((product) => product.id))
-  return (data.data.value?.movements ?? []).filter((movement) => categoryId.value === null || ids.has(movement.productId))
+  return (data.data.value?.movements ?? []).filter((movement) => filter.categoryId === null || ids.has(movement.productId))
 })
 
 const withUnit = (product: ProductView, quantity: number): string => `${formatQuantity(quantity)} ${unitLabel(product.unit)}`
 
 const overview = computed(() => stockOverview(products.value))
-const periods = computed(() => (rangeError.value ? [] : movementsByPeriod(movements.value, range.value, bucket.value, SHOP_TIME_ZONE)))
+const periods = computed(() => (rangeError.value ? [] : movementsByPeriod(movements.value, range.value, filter.bucket, SHOP_TIME_ZONE)))
 const low = computed(() => lowStock(products.value).map((product) => ({
   id: product.id,
   name: product.name,
@@ -70,6 +73,8 @@ const slow = computed(() => slowStock(products.value, movements.value, slowDaysN
     name: product.name,
     value: lastOutgoingAt === null ? t('reports.slow.never') : formatDay(dayInZone(lastOutgoingAt, SHOP_TIME_ZONE)),
   })))
+const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.error.value) : null))
+
 const quality = computed(() => {
   const result = dataQuality(products.value)
   const rows = (list: ProductView[], value: (product: ProductView) => string, warn = false) =>
@@ -95,7 +100,7 @@ const quality = computed(() => {
       <label class="block">
         <span class="mb-1 block text-sm font-medium">{{ t('reports.filters.from') }}</span>
         <AppInput
-          v-model="from"
+          v-model="filter.from"
           type="date"
           :invalid="rangeError !== null"
         />
@@ -103,14 +108,14 @@ const quality = computed(() => {
       <label class="block">
         <span class="mb-1 block text-sm font-medium">{{ t('reports.filters.to') }}</span>
         <AppInput
-          v-model="to"
+          v-model="filter.to"
           type="date"
           :invalid="rangeError !== null"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-sm font-medium">{{ t('reports.filters.bucket') }}</span>
-        <AppSelect v-model="bucket">
+        <AppSelect v-model="filter.bucket">
           <option value="week">
             {{ t('reports.filters.week') }}
           </option>
@@ -121,7 +126,7 @@ const quality = computed(() => {
       </label>
       <label class="block max-w-full min-w-0">
         <span class="mb-1 block text-sm font-medium">{{ t('reports.filters.category') }}</span>
-        <AppSelect v-model="categoryId">
+        <AppSelect v-model="filter.categoryId">
           <option :value="null">
             {{ t('reports.filters.allCategories') }}
           </option>
@@ -136,8 +141,8 @@ const quality = computed(() => {
       </label>
     </div>
 
-    <ErrorAlert v-if="data.error.value">
-      {{ serviceErrorMessage(data.error.value) }}
+    <ErrorAlert v-if="loadError">
+      {{ loadError }}
     </ErrorAlert>
     <ErrorAlert v-else-if="rangeError">
       {{ rangeError }}
@@ -154,7 +159,7 @@ const quality = computed(() => {
       <MovementsChart
         v-if="!rangeError"
         :periods="periods"
-        :bucket="bucket"
+        :bucket="filter.bucket"
       />
       <div
         class="
@@ -177,7 +182,7 @@ const quality = computed(() => {
           <label class="flex items-center gap-2 text-sm">
             {{ t('reports.slow.days') }}
             <AppInput
-              v-model="slowDays"
+              v-model="filter.slowDays"
               inputmode="numeric"
               class="w-20"
             />

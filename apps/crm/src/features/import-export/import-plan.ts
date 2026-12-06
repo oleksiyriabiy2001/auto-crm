@@ -1,7 +1,7 @@
 import type { Id, ProductUnit } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
 
-import { MoneyTextSchema, QuantityTextSchema } from '@/shared/number-text'
+import { MoneyTextSchema, QuantityTextSchema } from '@/shared/utils/number-text'
 
 // INV-7: what importing a spreadsheet will do, row by row, before anything is
 // saved. Rows are matched to products by SKU, or by barcode when the row has

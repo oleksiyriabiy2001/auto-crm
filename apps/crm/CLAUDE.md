@@ -32,7 +32,8 @@ src/
     components/               PascalCase .vue
     composables/              use<Name>.ts
   shared/                     used by several features: services/ stores/ components/ composables/,
-                              labels.ts (shared display text), format.ts (Intl formatters)
+                              utils/ (plain functions: labels.ts display text, format.ts Intl formatters,
+                              number-text.ts typed numbers, product-search.ts)
   data/                       Dexie: LocalDatabase (one per shop), DeviceDatabase, the core repository interfaces
   sync/                       SyncEngine (push, pull, backoff) and SyncService (starts it for a session)
   router/index.ts             combines feature routes, guards sign-in
@@ -58,5 +59,5 @@ src/
 - **Batch writes:** services expose `build…()` versions of their writes (`buildCreate`, `buildUpdate`, `buildMovement`, …). Combine them with `shopAccess.submitMany` when several operations must be written all or nothing (scan lists, stocktake, CSV import); the single-write methods are one-item submits of the same builds.
 - **Device-only drafts** (scan lists, a stocktake in progress) live in `localStorage` per user, are checked with zod when read back, and are never synced: they become operations only when the user records them.
 - **No native dialogs** (`window.confirm`, `alert`) in new code; confirm inline on the page. The existing ones are to be replaced by an in-app dialog.
-- **Reports** are pure functions in `packages/core/src/reports.ts`; days are calendar days in `SHOP_TIME_ZONE` (`src/shared/format.ts`).
+- **Reports** are pure functions in `packages/core/src/reports.ts`; days are calendar days in `SHOP_TIME_ZONE` (`src/shared/utils/format.ts`).
 - **Screens read live:** `useLiveQuery(() => service.read(), [sources])` (`src/shared/composables/useLiveQuery.ts`) re-runs a service read whenever the local data it touched changes, including pulls and other tabs. The read may await only service and repository calls. Tests of live queries set `Dexie.dependencies.indexedDB` and `IDBKeyRange`, because `liveQuery` does nothing without a global IndexedDB.

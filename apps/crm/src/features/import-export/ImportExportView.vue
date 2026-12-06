@@ -7,7 +7,7 @@ import { toCsv } from './csv-export'
 import { EXPORT_TEXT_COLUMNS, importExportService } from './import-export.service'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 
 // INV-7 and INV-8 (admins; the route checks the role). Both work offline: the
 // export is built from the local data, and an import is saved on the device

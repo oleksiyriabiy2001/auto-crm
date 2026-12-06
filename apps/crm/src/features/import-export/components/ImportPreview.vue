@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { changeLabel, problemLabel } from '../import-export.labels'
 import type { ImportPlan, ProductUpdate } from '../import-plan'
-import { formatQuantity } from '@/shared/format'
+import { formatQuantity } from '@/shared/utils/format'
 
 const { plan, names } = defineProps<{ plan: ImportPlan, names: ReadonlyMap<Id, string> }>()
 

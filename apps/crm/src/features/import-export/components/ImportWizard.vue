@@ -11,7 +11,7 @@ import ImportMapping from './ImportMapping.vue'
 import ImportPreview from './ImportPreview.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 
 // INV-7: choose a file, map its columns, see what will happen, then import,
 // with progress. Nothing is written before the last step.
@@ -33,6 +33,12 @@ const result = shallowRef<{ done: number, error: string | null } | null>(null)
 
 const names = computed(() => new Map<Id, string>((catalog.value?.products ?? []).map((product) => [product.id, product.name])))
 const toWrite = computed(() => plan.value?.rows.filter((row) => row.kind === 'create' || row.kind === 'update').length ?? 0)
+const mappingSummary = computed(() => t('importExport.mapping.summary', {
+  file: fileName.value,
+  rows: rows.value.length,
+  encoding: encoding.value === 'utf-8' ? 'UTF-8' : 'Windows-1251',
+}))
+const progress = computed(() => t('importExport.import.writing', { done: written.value, total: toWrite.value }))
 const canPreview = computed(() => mapping.value !== null && [mapping.value.name, mapping.value.sku, mapping.value.barcodes].some((column) => column !== null))
 
 const csvMessage = (e: unknown): string => {
@@ -124,7 +130,7 @@ const restart = () => {
 
     <template v-else-if="step === 'map' && mapping">
       <p class="text-sm text-gray-600">
-        {{ t('importExport.mapping.summary', { file: fileName, rows: rows.length, encoding: encoding === 'utf-8' ? 'UTF-8' : 'Windows-1251' }) }}
+        {{ mappingSummary }}
       </p>
       <ImportMapping
         v-model="mapping"
@@ -178,11 +184,11 @@ const restart = () => {
       class="space-y-2"
     >
       <p role="status">
-        {{ t('importExport.import.writing', { done: written, total: toWrite }) }}
+        {{ progress }}
       </p>
       <progress
         class="w-full"
-        :aria-label="t('importExport.import.writing', { done: written, total: toWrite })"
+        :aria-label="progress"
         :value="written"
         :max="toWrite"
       />

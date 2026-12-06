@@ -2,7 +2,7 @@ import type { Id } from '@auto-crm/core'
 import { IdSchema } from '@auto-crm/core'
 import { z } from 'zod'
 
-import { QuantityTextSchema } from '@/shared/number-text'
+import { QuantityTextSchema } from '@/shared/utils/number-text'
 import type { MovementInput } from '@/shared/services/stock.service'
 
 // SCN-3: the scan screen's modes. Lookup shows the scanned product; the others

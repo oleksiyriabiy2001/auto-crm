@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import { matchProducts } from '@/shared/utils/product-search'
 import type { ProductView } from '@/shared/services/product.service'
 
 const { products } = defineProps<{ products: readonly ProductView[] }>()
@@ -12,18 +13,11 @@ const { products } = defineProps<{ products: readonly ProductView[] }>()
 const emit = defineEmits<{ pick: [productId: Id] }>()
 
 // Finds a product by name or SKU, for parts that have no barcode.
-const MAX_MATCHES = 8
-
 const { t } = useI18n()
 const search = ref('')
 
-const matches = computed(() => {
-  const text = search.value.trim().toLocaleLowerCase('uk')
-  if (text === '') return []
-  return products
-    .filter((product) => product.name.toLocaleLowerCase('uk').includes(text) || product.sku?.toLocaleLowerCase('uk').includes(text))
-    .slice(0, MAX_MATCHES)
-})
+const matches = computed(() => matchProducts(products, search.value))
+const noMatches = computed(() => search.value.trim() !== '' && matches.value.length === 0)
 
 const pick = (productId: Id) => {
   emit('pick', productId)
@@ -43,7 +37,7 @@ const pick = (productId: Id) => {
       />
     </label>
     <p
-      v-if="search.trim() !== '' && matches.length === 0"
+      v-if="noMatches"
       class="text-sm text-gray-500"
     >
       {{ t('stocktake.noMatches') }}

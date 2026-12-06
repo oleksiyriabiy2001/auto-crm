@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 
 import { useScanFeedback } from '@/shared/composables/useScanFeedback'
 import { useScanHandler } from '@/shared/composables/useScanner'
-import { serviceErrorMessage } from '@/shared/labels'
+import { serviceErrorMessage } from '@/shared/utils/labels'
 import { productService } from '@/shared/services/product.service'
 
 // SCN-1: the app-wide answer to a scan. A known code opens its product; an
