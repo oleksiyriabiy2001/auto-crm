@@ -54,7 +54,8 @@ const groups = computed(() => periods.map((period, index) => {
   // label is the first of them. A month reads by its name.
   const { first, last } = periodSpan(period.start, bucket, range)
   const label = bucket === 'week' ? formatShortDay(first) : formatPeriod(period.start, bucket)
-  const span = bucket === 'week' ? `${formatShortDay(first)}–${formatShortDay(last)}` : label
+  let span = label
+  if (bucket === 'week') span = first === last ? formatShortDay(first) : `${formatShortDay(first)}–${formatShortDay(last)}`
   return {
     period,
     label,
