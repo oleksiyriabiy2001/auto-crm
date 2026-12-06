@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { authErrorMessage } from './auth.labels'
@@ -13,15 +13,17 @@ import { authService } from '@/shared/services/auth.service'
 
 const { t } = useI18n()
 
-const email = ref('')
-const invalid = ref(false)
-const error = ref<string | null>(null)
-const submitting = ref(false)
-const sent = ref(false)
+const form = reactive({ email: '' })
+const invalid = shallowRef(false)
+const error = shallowRef<string | null>(null)
+const submitting = shallowRef(false)
+const sent = shallowRef(false)
+
+const emailError = computed(() => (invalid.value ? t('auth.validation.email') : null))
 
 const submit = async () => {
   error.value = null
-  const parsed = EmailSchema.safeParse(email.value.trim())
+  const parsed = EmailSchema.safeParse(form.email.trim())
   invalid.value = !parsed.success
   if (!parsed.success) return
 
@@ -61,10 +63,10 @@ const submit = async () => {
 
       <FormField
         :label="t('auth.login.email')"
-        :error="invalid ? t('auth.validation.email') : null"
+        :error="emailError"
       >
         <AppInput
-          v-model="email"
+          v-model="form.email"
           type="email"
           autocomplete="username"
           class="w-full"

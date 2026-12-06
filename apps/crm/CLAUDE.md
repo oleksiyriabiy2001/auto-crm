@@ -12,6 +12,7 @@
 
 - Views and components use `<script setup lang="ts">` and Tailwind.
 - Build screens from the shared components in `src/shared/components/`: `AppButton` (variants, `to` for a link styled as a button), `AppInput`, `AppSelect`, `AppTextarea` (`invalid` sets `aria-invalid`), `FormField` (visible label with the error inside it) and `ErrorAlert`. Don't restyle raw controls in a view; add a variant instead. Components set no width, so the caller adds `w-full` or flex classes.
+- A form keeps its fields in one `reactive()` object (`const form = reactive({ email: '', password: '' })`, `v-model="form.email"`), shaped like the zod schema it is checked against. Submit status (`invalid`, `error`, `submitting`) stays in separate `shallowRef`s.
 - Tailwind v4 has no `tailwind.config.js`. Theme tokens go in `@theme` in `src/styles/main.css`.
 - All UI text goes through `t()`. Text for a value (a unit, a movement type, an error code) is a plain function in a `labels.ts` that calls `i18n.global.t`, with one `case` per value so ESLint can check every key; never build a key from a value. Composables are only for code that needs Vue reactivity or lifecycle. Messages live in `src/i18n/locales/uk.json` with camelCase keys nested by feature (`products.form.name`). Format dates and numbers with `Intl`, and money from its currency code.
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -17,21 +17,25 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 
-const email = ref('')
-const password = ref('')
-const invalid = ref<Partial<Record<string, true>>>({})
-const error = ref<string | null>(null)
-const submitting = ref(false)
+const form = reactive({ email: '', password: '' })
+// The fields that failed validation, replaced on every submit.
+const invalid = shallowRef<Partial<Record<string, true>>>({})
+const error = shallowRef<string | null>(null)
+const submitting = shallowRef(false)
+
+const emailError = computed(() => (invalid.value.email ? t('auth.validation.email') : null))
+const passwordError = computed(() => (invalid.value.password ? t('auth.validation.passwordRequired') : null))
+const submitLabel = computed(() => (submitting.value ? t('auth.login.submitting') : t('auth.login.submit')))
 
 const submit = async () => {
   error.value = null
-  const form = LoginFormSchema.safeParse({ email: email.value.trim(), password: password.value })
-  invalid.value = form.success ? {} : invalidFields(form.error)
-  if (!form.success) return
+  const parsed = LoginFormSchema.safeParse({ ...form, email: form.email.trim() })
+  invalid.value = parsed.success ? {} : invalidFields(parsed.error)
+  if (!parsed.success) return
 
   submitting.value = true
   try {
-    await session.signIn(form.data.email, form.data.password)
+    await session.signIn(parsed.data.email, parsed.data.password)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect)
   } catch (e) {
@@ -51,10 +55,10 @@ const submit = async () => {
     >
       <FormField
         :label="t('auth.login.email')"
-        :error="invalid.email && t('auth.validation.email')"
+        :error="emailError"
       >
         <AppInput
-          v-model="email"
+          v-model="form.email"
           type="email"
           autocomplete="username"
           class="w-full"
@@ -64,10 +68,10 @@ const submit = async () => {
 
       <FormField
         :label="t('auth.login.password')"
-        :error="invalid.password && t('auth.validation.passwordRequired')"
+        :error="passwordError"
       >
         <AppInput
-          v-model="password"
+          v-model="form.password"
           type="password"
           autocomplete="current-password"
           class="w-full"
@@ -84,7 +88,7 @@ const submit = async () => {
         class="w-full"
         :disabled="submitting"
       >
-        {{ submitting ? t('auth.login.submitting') : t('auth.login.submit') }}
+        {{ submitLabel }}
       </AppButton>
 
       <AppButton

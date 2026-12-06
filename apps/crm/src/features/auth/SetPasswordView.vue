@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -19,21 +19,24 @@ const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 
-const password = ref('')
-const confirm = ref('')
-const invalid = ref<Partial<Record<string, true>>>({})
-const error = ref<string | null>(null)
-const submitting = ref(false)
+const form = reactive({ password: '', confirm: '' })
+// The fields that failed validation, replaced on every submit.
+const invalid = shallowRef<Partial<Record<string, true>>>({})
+const error = shallowRef<string | null>(null)
+const submitting = shallowRef(false)
+
+const passwordError = computed(() => (invalid.value.password ? t('auth.validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH }) : null))
+const confirmError = computed(() => (invalid.value.confirm ? t('auth.validation.passwordsDiffer') : null))
 
 const submit = async () => {
   error.value = null
-  const form = NewPasswordFormSchema.safeParse({ password: password.value, confirm: confirm.value })
-  invalid.value = form.success ? {} : invalidFields(form.error)
-  if (!form.success) return
+  const parsed = NewPasswordFormSchema.safeParse(form)
+  invalid.value = parsed.success ? {} : invalidFields(parsed.error)
+  if (!parsed.success) return
 
   submitting.value = true
   try {
-    await authService.updatePassword(form.data.password)
+    await authService.updatePassword(parsed.data.password)
     await router.replace({ name: 'products' })
   } catch (e) {
     error.value = authErrorMessage(e)
@@ -66,10 +69,10 @@ const submit = async () => {
     >
       <FormField
         :label="t('auth.setPassword.password')"
-        :error="invalid.password && t('auth.validation.passwordTooShort', { min: MIN_PASSWORD_LENGTH })"
+        :error="passwordError"
       >
         <AppInput
-          v-model="password"
+          v-model="form.password"
           type="password"
           autocomplete="new-password"
           class="w-full"
@@ -79,10 +82,10 @@ const submit = async () => {
 
       <FormField
         :label="t('auth.setPassword.confirm')"
-        :error="invalid.confirm && t('auth.validation.passwordsDiffer')"
+        :error="confirmError"
       >
         <AppInput
-          v-model="confirm"
+          v-model="form.confirm"
           type="password"
           autocomplete="new-password"
           class="w-full"

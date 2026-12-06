@@ -74,7 +74,8 @@ jobs:
           version: 3.2.0
 
       # Postgres, Auth, PostgREST and the API gateway: what the tests use.
-      - run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      # Mailpit stays: e2e/auth.spec.ts reads the password reset email.
+      - run: supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       # pgTAP, including the tenant isolation tests (the phase 1 gate).
       - run: supabase test db
