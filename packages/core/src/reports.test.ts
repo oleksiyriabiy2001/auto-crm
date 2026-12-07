@@ -5,6 +5,7 @@ import {
   dailySales,
   dataQuality,
   dayInZone,
+  idleStock,
   lowStock,
   movementsByPeriod,
   productsInCategory,
@@ -128,6 +129,44 @@ describe('slowStock', () => {
       { product: products[2], lastOutgoingAt: null },
       { product: products[1], lastOutgoingAt: '2026-07-01T08:00:00.000Z' },
     ])
+  })
+})
+
+describe('idleStock', () => {
+  const now = new Date('2026-11-30T12:00:00.000Z')
+  const old = '2026-09-01T08:00:00.000Z'
+  const edited = (n: number, quantity: number, updatedAt: string) => ({ ...product(n, { quantity }), updatedAt })
+
+  it('lists products in stock with no movement of any type and no edit for the given days', () => {
+    const products = [
+      edited(1, 2, old), // idle, sold long ago
+      edited(2, 2, old), // received recently: touched
+      edited(3, 2, '2026-11-20T08:00:00.000Z'), // edited recently: touched
+      edited(4, 0, old), // out of stock
+      edited(5, 1, old), // idle, never sold
+      edited(6, 1, old), // written off recently: touched
+    ]
+    const movements = [
+      move(1, 'sale', -1, '2026-08-01T08:00:00.000Z'),
+      move(1, 'receive', 3, '2026-08-15T08:00:00.000Z'),
+      move(2, 'sale', -1, '2026-07-01T08:00:00.000Z'),
+      move(2, 'receive', 5, '2026-11-25T08:00:00.000Z'),
+      move(5, 'initial', 1, '2026-06-01T08:00:00.000Z'),
+      move(6, 'write_off', -1, '2026-11-28T08:00:00.000Z'),
+    ]
+    expect(idleStock(products, movements, 30, now)).toStrictEqual([
+      { product: products[4], lastSaleAt: null, lastActivityAt: old },
+      { product: products[0], lastSaleAt: '2026-08-01T08:00:00.000Z', lastActivityAt: old },
+    ])
+  })
+
+  it('takes the latest of the last movement and the last edit as the last activity', () => {
+    const products = [edited(1, 1, '2026-08-01T08:00:00.000Z')]
+    const movements = [move(1, 'receive', 1, '2026-10-01T08:00:00.000Z')]
+    expect(idleStock(products, movements, 30, now)).toStrictEqual([
+      { product: products[0], lastSaleAt: null, lastActivityAt: '2026-10-01T08:00:00.000Z' },
+    ])
+    expect(idleStock(products, movements, 90, now)).toStrictEqual([])
   })
 })
 

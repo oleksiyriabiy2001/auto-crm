@@ -3,6 +3,7 @@ import type { Id } from '@auto-crm/core'
 import { BarcodeTextSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
+import PriceReview from './components/PriceReview.vue'
 import ProductPicker from './components/ProductPicker.vue'
 import StocktakeLines from './components/StocktakeLines.vue'
 import { useStocktakeDraft } from './composables/useStocktakeDraft'
@@ -38,6 +39,7 @@ const unknownCode = ref<string | null>(null)
 const uncountedAsZero = ref(false)
 const confirmingCancel = ref(false)
 const showInvalid = ref(false)
+const reviewingPrices = ref(false)
 const error = ref<string | null>(null)
 const applied = ref<string | null>(null)
 const busy = ref(false)
@@ -193,6 +195,17 @@ const cancel = () => {
           @set-counted="draft.setCounted"
           @remove="draft.remove"
         />
+      </div>
+
+      <div class="space-y-3">
+        <AppButton
+          variant="secondary"
+          :aria-expanded="reviewingPrices"
+          @click="reviewingPrices = !reviewingPrices"
+        >
+          {{ reviewingPrices ? t('stocktake.prices.hide') : t('stocktake.prices.show') }}
+        </AppButton>
+        <PriceReview v-if="reviewingPrices" />
       </div>
 
       <div class="space-y-3 rounded-xl bg-surface p-4 ring-1 ring-line">

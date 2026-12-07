@@ -214,6 +214,7 @@ Staff permissions are a proposed default; see the open questions.
 | STK-3 | Adjustments require a note and the admin role | Must |
 | STK-4 | Low-stock threshold per product | Must |
 | STK-5 | Stocktake mode: scan everything counted, review the differences, then apply them as adjustments. Each difference is the count minus the stock when that product was counted, so sales made after counting are not counted twice | Should |
+| STK-6 | Price review during a stocktake: products in stock with no movement of any type and no product edit for 30, 60 or 90 days, with the date of the last sale and an inline sale price edit (an ordinary product edit, so the old price stays in the audit log) | Should |
 | SYN-1 | Status indicator: online or offline, number of unsynced changes, last sync time | Must |
 | SYN-2 | "Needs attention" list for rejected operations, with retry and discard | Must |
 | USR-1 | Email and password sign-in with password reset | Must |

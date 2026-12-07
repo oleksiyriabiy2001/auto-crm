@@ -177,6 +177,39 @@ export const slowStock = <P extends ReportProduct>(
     .sort((a, b) => (a.lastOutgoingAt ?? '').localeCompare(b.lastOutgoingAt ?? ''))
 }
 
+// Products in stock that nobody has touched in the last `days`: no movement of
+// any type and no edit of the product. Their price is the likeliest to be out
+// of date. Never sold first, then the longest since the last sale.
+export const idleStock = <P extends ReportProduct & { updatedAt: UtcTimestamp }>(
+  products: readonly P[],
+  movements: readonly ReportMovement[],
+  days: number,
+  now: Date,
+): { product: P, lastSaleAt: UtcTimestamp | null, lastActivityAt: UtcTimestamp }[] => {
+  const lastMovement = new Map<Id, UtcTimestamp>()
+  const lastSale = new Map<Id, UtcTimestamp>()
+  const later = (map: Map<Id, UtcTimestamp>, movement: ReportMovement) => {
+    const seen = map.get(movement.productId)
+    if (seen === undefined || movement.occurredAt > seen) map.set(movement.productId, movement.occurredAt)
+  }
+  for (const movement of movements) {
+    later(lastMovement, movement)
+    if (OUTGOING.has(movement.type)) later(lastSale, movement)
+  }
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString()
+  return products
+    .map((product) => {
+      const moved = lastMovement.get(product.id) ?? ''
+      return {
+        product,
+        lastSaleAt: lastSale.get(product.id) ?? null,
+        lastActivityAt: moved > product.updatedAt ? moved : product.updatedAt,
+      }
+    })
+    .filter((row) => row.product.quantity > 0 && row.lastActivityAt < since)
+    .sort((a, b) => (a.lastSaleAt ?? '').localeCompare(b.lastSaleAt ?? ''))
+}
+
 // What makes the numbers untrustworthy: negative stock, products a scanner
 // cannot find, products with no price.
 export const dataQuality = <P extends ReportProduct>(products: readonly P[]) => ({
