@@ -9,6 +9,7 @@ import {
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
   DexieTransactionRunner,
@@ -93,6 +94,7 @@ export class SyncService {
         outbox: new DexieOutboxRepository(db),
         syncState: new DexieSyncStateRepository(db),
         auditLog: new DexieAuditLogRepository(db),
+        shopSettings: new DexieShopSettingsRepository(db),
       },
       transactions: new DexieTransactionRunner(db),
     }

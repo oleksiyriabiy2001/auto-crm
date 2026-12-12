@@ -3,6 +3,7 @@ import type {
   AuditLogPullResponse,
   BootstrapResponse,
   Category,
+  FieldChange,
   Operation,
   Product,
   ProductBarcode,
@@ -18,7 +19,8 @@ import { can, GatewayError } from '@auto-crm/core'
 // way the real server does (new rows at version 1, each change bumps the
 // version and the row's sequence number, edits of a missing row are rejected
 // as notFound), dedupes on the operation id, and can fail on cue. Like the
-// server it audits product edits, deletes, restores and adjustments, and
+// server it audits product edits, deletes, restores, adjustments and settings
+// edits, and
 // serves them from a separate stream (pullAuditLog) to roles that may see them. It does not check roles on
 // push or uniqueness: use `decide` for those rejections.
 
@@ -40,6 +42,16 @@ type SyncedKind = Exclude<Kind, 'auditLog'>
 type Method = 'push' | 'pull' | 'pullAuditLog'
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 type ServerRow = { [K in Kind]: { seq: number, kind: K, row: Tables[K] } }[Kind]
+
+// The fields an edit really changed, old and new, as the server audits them;
+// undefined when it changed none.
+const changedFields = <T extends object>(before: T, changes: Partial<T>): Record<string, FieldChange> | undefined => {
+  const fields = Object.entries(changes).flatMap(([field, value]) => {
+    const old: unknown = before[field as keyof T]
+    return old === value ? [] : [[field, { old, new: value }] as const]
+  })
+  return fields.length > 0 ? Object.fromEntries(fields) : undefined
+}
 
 export class FakeGateway implements RemoteGateway {
   readonly pushed: Operation[][] = []
@@ -78,9 +90,11 @@ export class FakeGateway implements RemoteGateway {
     this.failures.push({ method, error, afterApplying })
   }
 
-  // A change made on another device.
-  addRow(row: Product | StockMovement): void {
+  // A change made on another device, or the settings row the server creates
+  // with a shop.
+  addRow(row: Product | StockMovement | ShopSettings): void {
     if ('quantityDelta' in row) this.save('stockMovements', row)
+    else if ('displayName' in row) this.save('shopSettings', row)
     else this.save('products', row)
   }
 
@@ -201,8 +215,14 @@ export class FakeGateway implements RemoteGateway {
         }
         return true
       }
-      case 'settings.update':
-        return this.change('shopSettings', operation.payload.id, operation.payload.changes)
+      case 'settings.update': {
+        const { id, changes } = operation.payload
+        const before = this.get('shopSettings', id)
+        if (!before || !this.change('shopSettings', id, changes)) return false
+        const fields = changedFields(before, changes)
+        if (fields) this.audit({ entity: 'shop_settings', entityId: id, action: 'update', changes: fields })
+        return true
+      }
     }
   }
 
@@ -210,13 +230,8 @@ export class FakeGateway implements RemoteGateway {
   private changeProduct(action: 'update' | 'delete' | 'restore', id: string, changes: Partial<Product>): boolean {
     const before = this.get('products', id)
     if (!this.change('products', id, changes) || !before) return false
-    const fields = Object.entries(changes).flatMap(([field, value]) => {
-      const old: unknown = before[field as keyof Product]
-      return old === value ? [] : [[field, { old, new: value }] as const]
-    })
-    if (fields.length > 0) {
-      this.audit({ entity: 'product', entityId: id, action, changes: Object.fromEntries(fields) })
-    }
+    const fields = changedFields(before, changes)
+    if (fields) this.audit({ entity: 'product', entityId: id, action, changes: fields })
     return true
   }
 

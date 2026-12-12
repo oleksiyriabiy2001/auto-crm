@@ -1,4 +1,4 @@
-import type { Operation, Product, StockMovement } from '@auto-crm/core'
+import type { Operation, Product, ShopSettings, StockMovement } from '@auto-crm/core'
 import { GatewayError } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -10,6 +10,7 @@ import {
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
   DexieTransactionRunner,
@@ -86,6 +87,24 @@ const remoteProduct: Product = {
   isActive: true,
 }
 
+// The settings row the server creates with the shop.
+const remoteSettings: ShopSettings = {
+  id: FAKE_TENANT,
+  tenantId: FAKE_TENANT,
+  createdAt: '2026-11-22T10:00:00.000Z',
+  updatedAt: '2026-11-22T10:00:00.000Z',
+  deletedAt: null,
+  version: 1,
+  displayName: 'Shop A',
+  legalName: null,
+  address: null,
+  phone: null,
+  email: null,
+  taxId: null,
+  iban: null,
+  defaultMinStock: null,
+}
+
 // Timers the test fires by hand: Vitest's fake timers would also freeze
 // the in-memory IndexedDB.
 class ManualTimers {
@@ -133,6 +152,7 @@ beforeEach(() => {
     outbox: new DexieOutboxRepository(db),
     syncState: new DexieSyncStateRepository(db),
     auditLog: new DexieAuditLogRepository(db),
+    shopSettings: new DexieShopSettingsRepository(db),
   }
   engine = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
     batchSize: 2,
@@ -365,6 +385,52 @@ describe('pull', () => {
   it('records when the last full sync finished', async () => {
     await engine.syncNow()
     expect(engine.getStatus().lastSyncedAt).toBe('2026-11-22T12:00:00.000Z')
+  })
+})
+
+describe('shop settings', () => {
+  const editSettings = (changes: Partial<ShopSettings>): Operation => ({
+    ...envelope(),
+    type: 'settings.update',
+    baseVersion: 1,
+    payload: { id: FAKE_TENANT, changes },
+  })
+
+  beforeEach(() => {
+    gateway.addRow(remoteSettings)
+  })
+
+  it('stores the shop\'s settings row from a pull', async () => {
+    await engine.syncNow()
+    expect(await repositories.shopSettings.get()).toStrictEqual(remoteSettings)
+  })
+
+  it('pushes an edit made offline and keeps the server\'s row once it comes back', async () => {
+    await engine.syncNow()
+    await queue(editSettings({ phone: '+380 44 000 00 00', defaultMinStock: 2 }))
+
+    await engine.syncNow()
+
+    expect(await repositories.shopSettings.get()).toMatchObject({ phone: '+380 44 000 00 00', defaultMinStock: 2, version: 2 })
+    expect(await outboxStatuses()).toStrictEqual([])
+  })
+
+  it('brings an admin the audit entry of a settings edit', async () => {
+    gateway.bootstrapResponse.membership.role = 'admin'
+    await gateway.pushOperations({ operations: [editSettings({ legalName: 'ФОП Тест' })] })
+    const admin = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
+      setTimer: timers.set,
+      clearTimer: timers.clear,
+      pullAuditLog: true,
+    })
+
+    await admin.syncNow()
+    expect(await repositories.auditLog.list()).toMatchObject([{
+      entity: 'shop_settings',
+      entityId: FAKE_TENANT,
+      changes: { legalName: { old: null, new: 'ФОП Тест' } },
+    }])
+    admin.stop()
   })
 })
 

@@ -6,6 +6,7 @@ import type {
   OutboxEntry,
   Product,
   ProductBarcode,
+  ShopSettings,
   StockMovement,
   UtcTimestamp,
 } from '@auto-crm/core'
@@ -41,6 +42,7 @@ export class LocalDatabase extends Dexie {
   outbox!: EntityTable<OutboxRow, 'seq'>
   syncState!: EntityTable<SyncStateRow, 'key'>
   auditLog!: EntityTable<AuditLogEntry, 'id'>
+  shopSettings!: EntityTable<ShopSettings, 'id'>
 
   // `options` lets tests pass an in-memory IndexedDB.
   constructor(tenantId: Id, options?: DexieOptions) {
@@ -62,6 +64,15 @@ export class LocalDatabase extends Dexie {
     this.version(3).stores({}).upgrade(async (tx) => {
       await tx.table('auditLog').clear()
       await tx.table('syncState').delete('auditCursor')
+    })
+    // The shop's settings (SET-1). An older app version may already have
+    // pulled past the settings row, dropping a table it did not know, so the
+    // shop is pulled again from the start. Pulled rows are written
+    // idempotently, so nothing is counted twice.
+    this.version(4).stores({
+      shopSettings: 'id',
+    }).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
     })
   }
 }

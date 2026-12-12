@@ -11,6 +11,8 @@ import type {
   ProductBarcode,
   ProductBarcodeRepository,
   ProductRepository,
+  ShopSettings,
+  ShopSettingsRepository,
   RejectReason,
   StockMovement,
   StockMovementRepository,
@@ -189,6 +191,19 @@ export class DexieOutboxRepository implements OutboxRepository {
 
   async remove(operationId: Id): Promise<void> {
     await this.db.outbox.where('operationId').equals(operationId).delete()
+  }
+}
+
+// One row per shop database, so there is nothing to look it up by.
+export class DexieShopSettingsRepository implements ShopSettingsRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  get(): Promise<ShopSettings | undefined> {
+    return this.db.shopSettings.toCollection().first()
+  }
+
+  async put(settings: ShopSettings): Promise<void> {
+    await this.db.shopSettings.put(settings)
   }
 }
 

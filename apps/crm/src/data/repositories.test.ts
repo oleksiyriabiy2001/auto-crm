@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Operation, ProductBarcode, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, Operation, ProductBarcode, ShopSettings, StockMovement } from '@auto-crm/core'
 import { Dexie } from 'dexie'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import {
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
   DexieTransactionRunner,
@@ -270,6 +271,29 @@ describe('DexieAuditLogRepository', () => {
   })
 })
 
+describe('DexieShopSettingsRepository', () => {
+  it('holds the shop\'s one settings row, replaced by each pull', async () => {
+    const repository = new DexieShopSettingsRepository(db)
+    expect(await repository.get()).toBeUndefined()
+
+    const settings: ShopSettings = {
+      ...synced(),
+      id: TENANT,
+      displayName: 'Автозапчастини',
+      legalName: null,
+      address: null,
+      phone: null,
+      email: null,
+      taxId: null,
+      iban: null,
+      defaultMinStock: null,
+    }
+    await repository.put(settings)
+    await repository.put({ ...settings, phone: '+380 44 000 00 00', version: 2 })
+    expect(await repository.get()).toStrictEqual({ ...settings, phone: '+380 44 000 00 00', version: 2 })
+  })
+})
+
 describe('DexieTransactionRunner', () => {
   it('saves nothing when the work fails part-way', async () => {
     const movements = new DexieStockMovementRepository(db)
@@ -314,13 +338,37 @@ describe('LocalDatabase', () => {
     old.version(2).stores({ auditLog: 'id, at' })
     await old.table('auditLog').put({ id: newId(), at: '2026-11-28T10:00:00.000000Z' })
     await old.table('syncState').bulkPut([{ key: 'auditCursor', value: '9' }, { key: 'cursor', value: '12' }])
+    await old.table('stockMovements').put(movement(3))
     old.close()
 
     const upgraded = new LocalDatabase(TENANT, { indexedDB: factory, IDBKeyRange })
     const state = new DexieSyncStateRepository(upgraded)
     expect(await new DexieAuditLogRepository(upgraded).list()).toStrictEqual([])
     expect(await state.getAuditCursor()).toBeNull()
-    expect(await state.getCursor()).toBe('12')
+    expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
+    upgraded.close()
+  })
+
+  it('pulls the shop again from the start when upgrading to version 4, keeping the rest', async () => {
+    const factory = new IDBFactory()
+    // The database as version 3 left it.
+    const old = new Dexie(`auto-crm-${TENANT}`, { indexedDB: factory, IDBKeyRange })
+    old.version(1).stores({
+      categories: 'id', products: 'id', productBarcodes: 'id, barcode, productId', stockMovements: 'id, productId',
+      stockLevels: 'productId', outbox: '++seq, &operationId, [userId+status]', syncState: 'key',
+    })
+    old.version(2).stores({ auditLog: 'id, at' })
+    old.version(3).stores({})
+    await old.table('syncState').bulkPut([{ key: 'auditCursor', value: '9' }, { key: 'cursor', value: '12' }])
+    await old.table('stockMovements').put(movement(3))
+    old.close()
+
+    const upgraded = new LocalDatabase(TENANT, { indexedDB: factory, IDBKeyRange })
+    const state = new DexieSyncStateRepository(upgraded)
+    expect(await state.getCursor()).toBeNull()
+    expect(await state.getAuditCursor()).toBe('9')
+    expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
+    expect(await new DexieShopSettingsRepository(upgraded).get()).toBeUndefined()
     upgraded.close()
   })
 
