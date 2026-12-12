@@ -422,6 +422,15 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
           .toMatchObject([{ productId: product, type: 'sale', quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt' }])
       })
 
+      it('a discount reaches other users with its receipt, and cannot be more than the priced lines', async () => {
+        const receipt = newId()
+        expect(await outcome(shopA.staff.gateway, createReceipt(receipt, shift, [product], 'cash', `${DAY}T11:00:00.000Z`, 5_000))).toBe('accepted')
+        expect(await outcome(shopA.staff.gateway, createReceipt(newId(), shift, [product], 'cash', `${DAY}T11:05:00.000Z`, 29_001))).toBe('invalidPayload')
+
+        const receipts = (await pullAll(shopA.admin.gateway)).flatMap((page) => page.changes.receipts)
+        expect(receipts.find((row) => row.id === receipt)?.discountMinor).toBe(5_000)
+      })
+
       it('keeps the first close, and still accepts a sale made after it', async () => {
         expect(await outcome(shopA.staff.gateway, closeShift(shift, 70_000, `${DAY}T18:00:00.000Z`))).toBe('accepted')
         expect(await outcome(shopA.admin.gateway, closeShift(shift, 1, `${DAY}T19:00:00.000Z`))).toBe('accepted')

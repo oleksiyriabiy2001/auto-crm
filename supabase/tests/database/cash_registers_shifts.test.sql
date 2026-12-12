@@ -4,7 +4,7 @@
 -- shift is still accepted; each shop sees only its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(41);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: shop A with an admin and a staff member and two products; shop B
@@ -59,6 +59,11 @@ returns jsonb language sql as $$
     'id', p_id, 'shiftId', p_shift, 'paymentMethod', p_method, 'currency', 'UAH',
     'occurredAt', p_at, 'lines', p_lines
   ))
+$$;
+
+-- A receipt with a discount, for part B.
+create function tests.discounted(p_id uuid, p_shift uuid, p_lines jsonb, p_discount bigint) returns jsonb language sql as $$
+  select jsonb_set(tests.receipt(p_id, p_shift, p_lines), '{payload,discountMinor}', to_jsonb(p_discount))
 $$;
 
 insert into public.tenants (id, name) values
@@ -186,6 +191,34 @@ select is(tests.outcome(tests.receipt('aaaaaaaa-0000-4000-8000-0000000000c7', te
   'notFound', 'a receipt needs a shift that was opened');
 
 -- ---------------------------------------------------------------------------
+-- Discounts: off the whole receipt, at most what its priced lines come to.
+-- Each receipt below has a line at 290,00 and a line without a price.
+
+select is(tests.outcome(tests.discounted('aaaaaaaa-0000-4000-8000-0000000000cb', tests.id('S1'), jsonb_build_array(
+    tests.line('aaaaaaaa-0000-4000-8000-0000000000db', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1),
+    tests.line('aaaaaaaa-0000-4000-8000-0000000000dc', 'aaaaaaaa-0000-4000-8000-0000000000f2', -1, null)), 29000)),
+  'accepted', 'a discount of all the priced lines is accepted');
+select is(tests.outcome(tests.discounted('aaaaaaaa-0000-4000-8000-0000000000cc', tests.id('S1'), jsonb_build_array(
+    tests.line('aaaaaaaa-0000-4000-8000-0000000000dd', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1),
+    tests.line('aaaaaaaa-0000-4000-8000-0000000000de', 'aaaaaaaa-0000-4000-8000-0000000000f2', -1, null)), 29001)),
+  'invalidPayload', 'a discount above the priced lines is refused');
+select is(
+  (select array_agg(row(id, discount_minor)::text order by id) from public.receipts
+   where id in ('aaaaaaaa-0000-4000-8000-0000000000c1', 'aaaaaaaa-0000-4000-8000-0000000000cb', 'aaaaaaaa-0000-4000-8000-0000000000cc')),
+  array[
+    row('aaaaaaaa-0000-4000-8000-0000000000c1'::uuid, 0::bigint)::text,
+    row('aaaaaaaa-0000-4000-8000-0000000000cb'::uuid, 29000::bigint)::text
+  ],
+  'the discount is stored, a receipt sent without one has none, and a refused one leaves nothing'
+);
+select is(
+  (select r -> 'discountMinor' from jsonb_array_elements(public.pull(null) -> 'changes' -> 'receipts') r
+   where r ->> 'id' = 'aaaaaaaa-0000-4000-8000-0000000000cb'),
+  '29000'::jsonb,
+  'pull sends a receipt''s discount'
+);
+
+-- ---------------------------------------------------------------------------
 -- Closing: once; a sale after it is still accepted.
 
 select is(tests.outcome(tests.op('shift.close', jsonb_build_object(
@@ -216,7 +249,7 @@ select is(tests.outcome(tests.op('shift.close', jsonb_build_object(
 select is(tests.outcome(tests.op('register.delete', '{"id": "aaaaaaaa-0000-4000-8000-0000000000e1"}', 2)),
   'accepted', 'an admin deletes a register');
 select is((select count(*)::integer from public.receipts where shift_id = tests.id('S1')),
-  2, 'its shifts and receipts stay');
+  3, 'its shifts and receipts stay');
 select is(tests.outcome(tests.open_shift('S1 next day', 'aaaaaaaa-0000-4000-8000-0000000000e1', '2026-12-13', 0)),
   'notFound', 'a deleted register opens no shift');
 
@@ -242,7 +275,7 @@ select is(
       'closedAt', '2026-12-12T18:00:00.000000Z', 'closedBy', 'aaaaaaaa-0000-4000-8000-00000000a002',
       'closingCashMinor', 70000, 'deletedAt', null, 'version', 2
     ),
-    'receipts', 2
+    'receipts', 3
   ),
   'pull sends the switch, registers, shifts and receipts in the contract''s shape'
 );
