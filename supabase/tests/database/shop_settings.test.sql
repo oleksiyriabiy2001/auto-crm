@@ -154,6 +154,7 @@ select is(
     'taxId', '12345678',
     'iban', 'UA213223130000026007233566001',
     'defaultMinStock', null,
+    'shiftsEnabled', false,
     'deletedAt', null,
     'version', 5
   ),
