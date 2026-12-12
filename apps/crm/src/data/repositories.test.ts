@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Operation, ProductBarcode, ShopSettings, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, CashRegister, Operation, ProductBarcode, Receipt, Shift, ShopSettings, StockMovement } from '@auto-crm/core'
 import { Dexie } from 'dexie'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,9 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LocalDatabase } from './local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashRegisterRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieReceiptRepository,
+  DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
@@ -295,6 +298,45 @@ describe('DexieShopSettingsRepository', () => {
   })
 })
 
+describe('register, shift and receipt repositories', () => {
+  it('hold what pulls put, a newer version replacing the older', async () => {
+    const register: CashRegister = { ...synced(), id: newId(), name: 'Каса 1' }
+    const shift: Shift = {
+      ...synced(),
+      id: newId(),
+      registerId: register.id,
+      day: '2026-12-12',
+      openedAt: '2026-12-12T06:00:00.000000Z',
+      openedBy: USER,
+      openingCashMinor: 50_000,
+      currency: 'UAH',
+      closedAt: null,
+      closedBy: null,
+      closingCashMinor: null,
+    }
+    const receipt: Receipt = {
+      ...synced(),
+      id: newId(),
+      shiftId: shift.id,
+      paymentMethod: 'cash',
+      currency: 'UAH',
+      occurredAt: '2026-12-12T10:00:00.000000Z',
+      createdBy: USER,
+    }
+    const registers = new DexieCashRegisterRepository(db)
+    const shifts = new DexieShiftRepository(db)
+    const receipts = new DexieReceiptRepository(db)
+    await registers.put(register)
+    await shifts.put(shift)
+    await shifts.put({ ...shift, closedAt: '2026-12-12T18:00:00.000000Z', closedBy: USER, closingCashMinor: 70_000, version: 2 })
+    await receipts.put(receipt)
+
+    expect(await registers.list()).toStrictEqual([register])
+    expect(await shifts.list()).toMatchObject([{ id: shift.id, closingCashMinor: 70_000, version: 2 }])
+    expect(await receipts.list()).toStrictEqual([receipt])
+  })
+})
+
 describe('DexieTransactionRunner', () => {
   it('saves nothing when the work fails part-way', async () => {
     const movements = new DexieStockMovementRepository(db)
@@ -370,6 +412,30 @@ describe('LocalDatabase', () => {
     expect(await state.getAuditCursor()).toBe('9')
     expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
     expect(await new DexieShopSettingsRepository(upgraded).get()).toBeUndefined()
+    upgraded.close()
+  })
+
+  it('pulls the shop again from the start when upgrading to version 5, keeping the rest', async () => {
+    const factory = new IDBFactory()
+    // The database as version 4 left it.
+    const old = new Dexie(`auto-crm-${TENANT}`, { indexedDB: factory, IDBKeyRange })
+    old.version(1).stores({
+      categories: 'id', products: 'id', productBarcodes: 'id, barcode, productId', stockMovements: 'id, productId',
+      stockLevels: 'productId', outbox: '++seq, &operationId, [userId+status]', syncState: 'key',
+    })
+    old.version(2).stores({ auditLog: 'id, at' })
+    old.version(3).stores({})
+    old.version(4).stores({ shopSettings: 'id' })
+    await old.table('syncState').bulkPut([{ key: 'auditCursor', value: '9' }, { key: 'cursor', value: '12' }])
+    await old.table('stockMovements').put(movement(3))
+    old.close()
+
+    const upgraded = new LocalDatabase(TENANT, { indexedDB: factory, IDBKeyRange })
+    const state = new DexieSyncStateRepository(upgraded)
+    expect(await state.getCursor()).toBeNull()
+    expect(await state.getAuditCursor()).toBe('9')
+    expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
+    expect(await new DexieShiftRepository(upgraded).list()).toStrictEqual([])
     upgraded.close()
   })
 

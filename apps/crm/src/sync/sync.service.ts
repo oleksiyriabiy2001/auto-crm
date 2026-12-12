@@ -5,10 +5,13 @@ import { DeviceDatabase, DexieDeviceRepository } from '@/data/device-database'
 import { LocalDatabase } from '@/data/local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashRegisterRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieReceiptRepository,
+  DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
@@ -95,6 +98,9 @@ export class SyncService {
         syncState: new DexieSyncStateRepository(db),
         auditLog: new DexieAuditLogRepository(db),
         shopSettings: new DexieShopSettingsRepository(db),
+        cashRegisters: new DexieCashRegisterRepository(db),
+        shifts: new DexieShiftRepository(db),
+        receipts: new DexieReceiptRepository(db),
       },
       transactions: new DexieTransactionRunner(db),
     }

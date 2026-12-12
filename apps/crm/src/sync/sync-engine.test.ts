@@ -1,15 +1,18 @@
 import type { Operation, Product, ShopSettings, StockMovement } from '@auto-crm/core'
-import { GatewayError } from '@auto-crm/core'
+import { GatewayError, shiftId } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { LocalDatabase } from '@/data/local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashRegisterRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieReceiptRepository,
+  DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
@@ -154,6 +157,9 @@ beforeEach(() => {
     syncState: new DexieSyncStateRepository(db),
     auditLog: new DexieAuditLogRepository(db),
     shopSettings: new DexieShopSettingsRepository(db),
+    cashRegisters: new DexieCashRegisterRepository(db),
+    shifts: new DexieShiftRepository(db),
+    receipts: new DexieReceiptRepository(db),
   }
   engine = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
     batchSize: 2,
@@ -432,6 +438,102 @@ describe('shop settings', () => {
       changes: { legalName: { old: null, new: 'ФОП Тест' } },
     }])
     admin.stop()
+  })
+})
+
+describe('cash registers and shifts', () => {
+  const REGISTER = '0190a5d0-0000-7000-8000-0000000000e1'
+  const DAY = '2026-11-22'
+  const SHIFT = shiftId(REGISTER, DAY)
+
+  const addRegister: Operation = { ...envelope(), type: 'register.create', payload: { id: REGISTER, name: 'Каса 1' } }
+  const openShift = (openingCashMinor: number): Operation => ({
+    ...envelope(),
+    type: 'shift.open',
+    payload: { id: SHIFT, registerId: REGISTER, day: DAY, openingCashMinor, currency: 'UAH', openedAt: '2026-11-22T06:00:00.000Z' },
+  })
+  const receipt = (id = newId()): Operation => ({
+    ...envelope(),
+    type: 'receipt.create',
+    payload: {
+      id,
+      shiftId: SHIFT,
+      paymentMethod: 'cash',
+      currency: 'UAH',
+      occurredAt: '2026-11-22T10:00:00.000Z',
+      lines: [{ id: newId(), productId: PRODUCT, quantityDelta: -1, unitPriceMinor: 25_000, unitCostMinor: null }],
+    },
+  })
+
+  // Another device of the same shop, on its own database, talking to the
+  // same server.
+  const otherDevice = () => {
+    const otherDb = new LocalDatabase(FAKE_TENANT, { indexedDB: new IDBFactory(), IDBKeyRange })
+    const otherRepositories: SyncRepositories = {
+      categories: new DexieCategoryRepository(otherDb),
+      products: new DexieProductRepository(otherDb),
+      barcodes: new DexieProductBarcodeRepository(otherDb),
+      movements: new DexieStockMovementRepository(otherDb),
+      outbox: new DexieOutboxRepository(otherDb),
+      syncState: new DexieSyncStateRepository(otherDb),
+      auditLog: new DexieAuditLogRepository(otherDb),
+      shopSettings: new DexieShopSettingsRepository(otherDb),
+      cashRegisters: new DexieCashRegisterRepository(otherDb),
+      shifts: new DexieShiftRepository(otherDb),
+      receipts: new DexieReceiptRepository(otherDb),
+    }
+    const otherEngine = new SyncEngine(gateway, otherRepositories, new DexieTransactionRunner(otherDb), FAKE_USER, {
+      setTimer: timers.set,
+      clearTimer: timers.clear,
+    })
+    return { db: otherDb, repositories: otherRepositories, engine: otherEngine }
+  }
+
+  beforeEach(async () => {
+    gateway.addRow(remoteProduct)
+    await gateway.pushOperations({ operations: [addRegister] })
+  })
+
+  it('stores the registers, shifts and receipts a pull brings, and the receipts\' lines in the ledger', async () => {
+    const sold = receipt()
+    await gateway.pushOperations({ operations: [openShift(50_000), sold] })
+
+    await engine.syncNow()
+
+    expect(await repositories.cashRegisters.list()).toMatchObject([{ id: REGISTER, name: 'Каса 1' }])
+    expect(await repositories.shifts.list()).toMatchObject([{ id: SHIFT, openingCashMinor: 50_000 }])
+    expect(await repositories.receipts.list()).toMatchObject([{ id: sold.payload.id, shiftId: SHIFT }])
+    expect(await repositories.movements.listByProduct(PRODUCT)).toMatchObject([{ type: 'sale', sourceType: 'receipt', sourceId: sold.payload.id }])
+    expect(await repositories.movements.getQuantity(PRODUCT)).toBe(-1)
+  })
+
+  it('two devices that open the shift offline end up in one shift, the first opening\'s cash kept', async () => {
+    const other = otherDevice()
+    await queue(openShift(50_000))
+    await other.repositories.outbox.add({ operation: openShift(30_000), userId: FAKE_USER, status: 'pending' })
+
+    await engine.syncNow()
+    await other.engine.syncNow()
+    await engine.syncNow()
+
+    for (const device of [repositories, other.repositories]) {
+      expect(await device.shifts.list()).toMatchObject([{ id: SHIFT, openingCashMinor: 50_000 }])
+      expect(await device.outbox.listUnconfirmed(FAKE_USER)).toStrictEqual([])
+    }
+    other.engine.stop()
+    other.db.close()
+  })
+
+  it('counts a receipt sold on this device once when its lines come back', async () => {
+    await queue(openShift(0))
+    await queue(receipt())
+
+    await engine.syncNow()
+    await engine.syncNow()
+
+    expect(await repositories.movements.getQuantity(PRODUCT)).toBe(-1)
+    expect(await repositories.movements.listByProduct(PRODUCT)).toHaveLength(1)
+    expect(await outboxStatuses()).toStrictEqual([])
   })
 })
 

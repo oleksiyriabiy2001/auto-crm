@@ -1,11 +1,14 @@
 import type {
   AuditLogEntry,
+  CashRegister,
   Category,
   Cursor,
   Id,
   OutboxEntry,
   Product,
   ProductBarcode,
+  Receipt,
+  Shift,
   ShopSettings,
   StockMovement,
   UtcTimestamp,
@@ -43,6 +46,9 @@ export class LocalDatabase extends Dexie {
   syncState!: EntityTable<SyncStateRow, 'key'>
   auditLog!: EntityTable<AuditLogEntry, 'id'>
   shopSettings!: EntityTable<ShopSettings, 'id'>
+  cashRegisters!: EntityTable<CashRegister, 'id'>
+  shifts!: EntityTable<Shift, 'id'>
+  receipts!: EntityTable<Receipt, 'id'>
 
   // `options` lets tests pass an in-memory IndexedDB.
   constructor(tenantId: Id, options?: DexieOptions) {
@@ -71,6 +77,15 @@ export class LocalDatabase extends Dexie {
     // idempotently, so nothing is counted twice.
     this.version(4).stores({
       shopSettings: 'id',
+    }).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
+    })
+    // Cash registers, shifts and receipts. Pulled from the start again, for
+    // the same reason as version 4.
+    this.version(5).stores({
+      cashRegisters: 'id',
+      shifts: 'id',
+      receipts: 'id',
     }).upgrade(async (tx) => {
       await tx.table('syncState').delete('cursor')
     })

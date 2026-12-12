@@ -4,10 +4,13 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { LocalDatabase } from '@/data/local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashRegisterRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
   DexieProductBarcodeRepository,
   DexieProductRepository,
+  DexieReceiptRepository,
+  DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
   DexieSyncStateRepository,
@@ -134,6 +137,9 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       outbox: new DexieOutboxRepository(db),
       auditLog: new DexieAuditLogRepository(db),
       shopSettings: new DexieShopSettingsRepository(db),
+      cashRegisters: new DexieCashRegisterRepository(db),
+      shifts: new DexieShiftRepository(db),
+      receipts: new DexieReceiptRepository(db),
       syncState: new DexieSyncStateRepository(db),
     },
     transactions: new DexieTransactionRunner(db),

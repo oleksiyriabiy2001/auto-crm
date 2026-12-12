@@ -1,6 +1,8 @@
 import type {
   AuditLogEntry,
   AuditLogRepository,
+  CashRegister,
+  CashRegisterRepository,
   Category,
   CategoryRepository,
   Cursor,
@@ -11,6 +13,10 @@ import type {
   ProductBarcode,
   ProductBarcodeRepository,
   ProductRepository,
+  Receipt,
+  ReceiptRepository,
+  Shift,
+  ShiftRepository,
   ShopSettings,
   ShopSettingsRepository,
   RejectReason,
@@ -191,6 +197,42 @@ export class DexieOutboxRepository implements OutboxRepository {
 
   async remove(operationId: Id): Promise<void> {
     await this.db.outbox.where('operationId').equals(operationId).delete()
+  }
+}
+
+export class DexieCashRegisterRepository implements CashRegisterRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<CashRegister[]> {
+    return this.db.cashRegisters.toArray()
+  }
+
+  async put(register: CashRegister): Promise<void> {
+    await this.db.cashRegisters.put(register)
+  }
+}
+
+export class DexieShiftRepository implements ShiftRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<Shift[]> {
+    return this.db.shifts.toArray()
+  }
+
+  async put(shift: Shift): Promise<void> {
+    await this.db.shifts.put(shift)
+  }
+}
+
+export class DexieReceiptRepository implements ReceiptRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<Receipt[]> {
+    return this.db.receipts.toArray()
+  }
+
+  async put(receipt: Receipt): Promise<void> {
+    await this.db.receipts.put(receipt)
   }
 }
 
