@@ -15,6 +15,7 @@ const TABLE: [Capability, boolean, boolean, boolean][] = [
   ['manageCategories', false, true, true],
   ['viewReports', false, true, true],
   ['importExport', false, true, true],
+  ['manageSettings', false, true, true],
   ['manageUsers', false, false, true],
 ]
 

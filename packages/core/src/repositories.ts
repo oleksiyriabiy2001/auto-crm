@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Category, Product, ProductBarcode, StockMovement } from './entities'
+import type { AuditLogEntry, Category, Product, ProductBarcode, ShopSettings, StockMovement } from './entities'
 import type { AuthSession } from './gateway'
 import type { Operation } from './operations'
 import type { Id, UtcTimestamp } from './primitives'
@@ -48,6 +48,13 @@ export interface StockMovementRepository {
   getQuantity: (productId: Id) => Promise<number>
   // Every product's cached quantity; a product with no movements is absent.
   listQuantities: () => Promise<Map<Id, number>>
+}
+
+// The shop's one settings row (SET-1), written only by pull.
+export interface ShopSettingsRepository {
+  // Undefined until the first pull brings it.
+  get: () => Promise<ShopSettings | undefined>
+  put: (settings: ShopSettings) => Promise<void>
 }
 
 // pending: not confirmed by the server yet.

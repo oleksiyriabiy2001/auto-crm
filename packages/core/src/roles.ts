@@ -16,6 +16,7 @@ export type Capability
     | 'manageCategories' // create, edit, delete and restore categories
     | 'viewReports' // see cost prices, analytics and the audit log
     | 'importExport' // import and export CSV
+    | 'manageSettings' // edit the shop's settings
     | 'manageUsers' // manage the shop's users
 
 const ALL: readonly Role[] = ['staff', 'admin', 'super_admin']
@@ -34,6 +35,7 @@ const PERMISSIONS: Record<Capability, readonly Role[]> = {
   manageCategories: ADMINS,
   viewReports: ADMINS,
   importExport: ADMINS,
+  manageSettings: ADMINS,
   manageUsers: SUPER_ADMIN,
 }
 

@@ -9,6 +9,7 @@ const envelope = {
 }
 const productId = '01890a5d-ac96-774b-bcce-b302099a8062'
 const categoryId = '01890a5d-ac96-774b-bcce-b302099a8065'
+const tenantId = '01890a5d-ac96-774b-bcce-b302099a8066'
 
 const productFields = {
   sku: null,
@@ -109,6 +110,21 @@ describe('OperationSchema', () => {
     }
   })
 
+  it('requires a base version and at least one change on a settings update', () => {
+    const update = { ...envelope, type: 'settings.update', payload: { id: tenantId, changes: { phone: '+380 44 000 00 00' } } }
+    expect(OperationSchema.safeParse(update).success).toBe(false)
+    expect(OperationSchema.safeParse({ ...update, baseVersion: 1 }).success).toBe(true)
+    expect(OperationSchema.safeParse({ ...update, baseVersion: 1, payload: { id: tenantId, changes: {} } }).success).toBe(false)
+  })
+
+  it('rejects a settings update with an invalid value', () => {
+    const update = (changes: object) => ({ ...envelope, type: 'settings.update', baseVersion: 1, payload: { id: tenantId, changes } })
+    expect(OperationSchema.safeParse(update({ iban: 'UA213223130000026007233566002' })).success).toBe(false)
+    expect(OperationSchema.safeParse(update({ defaultMinStock: -1 })).success).toBe(false)
+    expect(OperationSchema.safeParse(update({ displayName: null })).success).toBe(false)
+    expect(OperationSchema.safeParse(update({ legalName: null })).success).toBe(true)
+  })
+
   it('rejects an unknown operation type', () => {
     expect(OperationSchema.safeParse({ ...envelope, type: 'product.merge', payload: { id: productId } }).success).toBe(false)
   })
@@ -132,6 +148,7 @@ describe('requiredCapability', () => {
     [stockMove('initial', 1), 'adjustStock'],
     [stockMove('adjustment', -1, 'Брак'), 'adjustStock'],
     [stockMove('write_off', -1), 'adjustStock'],
+    [{ ...envelope, type: 'settings.update', baseVersion: 1, payload: { id: tenantId, changes: { defaultMinStock: 2 } } }, 'manageSettings'],
   ])('%#: needs %s', (input, capability) => {
     expect(requiredCapability(parse(input))).toBe(capability)
   })

@@ -71,8 +71,18 @@ describe('lowStock', () => {
       product(3, { quantity: 0 }),
       product(4, { quantity: -2, minStock: 1 }),
       product(5, { quantity: 4 }),
-    ])
+    ], null)
     expect(result.map((p) => p.name)).toStrictEqual(['P4', 'P3', 'P2'])
+  })
+
+  it('uses the shop default for products without a threshold of their own', () => {
+    const result = lowStock([
+      product(1, { quantity: 4 }), // default 5: one short
+      product(2, { quantity: 6 }), // above the default
+      product(3, { quantity: 4, minStock: 2 }), // its own threshold wins
+      product(4, { quantity: 1 }), // default 5: four short
+    ], 5)
+    expect(result.map((p) => p.name)).toStrictEqual(['P4', 'P1'])
   })
 })
 

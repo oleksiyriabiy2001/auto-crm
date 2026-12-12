@@ -64,6 +64,10 @@ export const countDifference = (counted: number, stockWhenCounted: number): numb
 // Negative stock is allowed and flagged, never rejected.
 export const isNegativeStock = (quantity: number): boolean => quantity < 0
 
+// A product's own threshold, else the shop's default (SET-1).
+export const lowStockThreshold = (own: number | null, shopDefault: number | null): number | null =>
+  own ?? shopDefault
+
 // At or below the threshold counts as low. No threshold means never low.
 export const isLowStock = (quantity: number, minStock: number | null): boolean =>
   minStock !== null && quantity <= minStock

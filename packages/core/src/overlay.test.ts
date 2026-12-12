@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Category, Product, ProductBarcode } from './entities'
+import type { Category, Product, ProductBarcode, ShopSettings } from './entities'
 import type { Operation } from './operations'
 import type { CatalogRows } from './overlay'
-import { pendingMovements, replayCatalog } from './overlay'
+import { pendingMovements, replayCatalog, replaySettings } from './overlay'
 
 const context = {
   tenantId: '01890a5d-ac96-774b-bcce-b30209900001',
@@ -249,5 +249,46 @@ describe('pendingMovements', () => {
   it('ignores other operation types', () => {
     const result = pendingMovements([op('product.delete', { id: uuid(1) }, 3), move(uuid(10), -1)], new Set(), context)
     expect(result.map((row) => row.quantityDelta)).toStrictEqual([-1])
+  })
+})
+
+describe('replaySettings', () => {
+  const settings: ShopSettings = {
+    ...synced(context.tenantId),
+    displayName: 'Автозапчастини',
+    legalName: null,
+    address: null,
+    phone: null,
+    email: null,
+    taxId: null,
+    iban: null,
+    defaultMinStock: null,
+  }
+
+  it('returns the server row unchanged and not pending without operations', () => {
+    expect(replaySettings(settings, [])).toStrictEqual({ ...settings, pending: false })
+  })
+
+  it('applies edits in order, field by field, and marks the row pending', () => {
+    const result = replaySettings(settings, [
+      op('settings.update', { id: context.tenantId, changes: { phone: '+380 44 000 00 00', defaultMinStock: 2 } }, 3),
+      op('settings.update', { id: context.tenantId, changes: { defaultMinStock: null } }, 3),
+    ])
+    expect(result).toStrictEqual({
+      ...settings,
+      phone: '+380 44 000 00 00',
+      defaultMinStock: null,
+      updatedAt: at,
+      pending: true,
+    })
+  })
+
+  it('ignores other operations', () => {
+    const result = replaySettings(settings, [op('category.create', { id: uuid(1), name: 'Оливи', parentId: null })])
+    expect(result?.pending).toBe(false)
+  })
+
+  it('shows nothing before the first pull brings the row', () => {
+    expect(replaySettings(undefined, [op('settings.update', { id: context.tenantId, changes: { phone: '1' } }, 1)])).toBeUndefined()
   })
 })

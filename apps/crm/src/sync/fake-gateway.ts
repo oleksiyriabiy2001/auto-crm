@@ -9,6 +9,7 @@ import type {
   PullResponse,
   PushResult,
   RemoteGateway,
+  ShopSettings,
   StockMovement,
 } from '@auto-crm/core'
 import { can, GatewayError } from '@auto-crm/core'
@@ -30,6 +31,7 @@ interface Tables {
   products: Product
   productBarcodes: ProductBarcode
   stockMovements: StockMovement
+  shopSettings: ShopSettings
   auditLog: AuditLogEntry
 }
 type Kind = keyof Tables
@@ -105,6 +107,7 @@ export class FakeGateway implements RemoteGateway {
         products: of('products'),
         productBarcodes: of('productBarcodes'),
         stockMovements: of('stockMovements'),
+        shopSettings: of('shopSettings'),
       },
       cursor: next,
       hasMore,
@@ -198,6 +201,8 @@ export class FakeGateway implements RemoteGateway {
         }
         return true
       }
+      case 'settings.update':
+        return this.change('shopSettings', operation.payload.id, operation.payload.changes)
     }
   }
 

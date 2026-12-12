@@ -4,6 +4,7 @@ import {
   CategoryFieldsSchema,
   MovementFieldsSchema,
   ProductFieldsSchema,
+  ShopSettingsFieldsSchema,
 } from './entities'
 import { IdSchema, UtcTimestampSchema } from './primitives'
 import type { Capability } from './roles'
@@ -127,6 +128,21 @@ const CategoryRestoreSchema = z.object({
   payload: z.object({ id: IdSchema }),
 })
 
+// SET-1. The row's id is the tenant's id. Edits are last write wins per field,
+// like products.
+const SettingsUpdateSchema = z.object({
+  ...envelope,
+  type: z.literal('settings.update'),
+  baseVersion,
+  payload: z.object({
+    id: IdSchema,
+    changes: ShopSettingsFieldsSchema.partial().refine(
+      (changes) => Object.keys(changes).length > 0,
+      { message: 'An update must change at least one field' },
+    ),
+  }),
+})
+
 export const OperationSchema = z.discriminatedUnion('type', [
   CategoryCreateSchema,
   CategoryUpdateSchema,
@@ -139,6 +155,7 @@ export const OperationSchema = z.discriminatedUnion('type', [
   BarcodeAddSchema,
   BarcodeRemoveSchema,
   StockMoveSchema,
+  SettingsUpdateSchema,
 ])
 export type Operation = z.infer<typeof OperationSchema>
 export type OperationType = Operation['type']
@@ -178,5 +195,7 @@ export const requiredCapability = (operation: Operation): Capability => {
       return 'deleteProduct'
     case 'stock.move':
       return movementCapability(operation.payload.type)
+    case 'settings.update':
+      return 'manageSettings'
   }
 }

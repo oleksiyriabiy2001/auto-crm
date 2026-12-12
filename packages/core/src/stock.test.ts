@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MovementType } from './stock'
-import { countDifference, isLowStock, isNegativeStock, sumStock, toQuantityDelta, validateMovement } from './stock'
+import { countDifference, isLowStock, isNegativeStock, lowStockThreshold, sumStock, toQuantityDelta, validateMovement } from './stock'
 
 describe('toQuantityDelta', () => {
   it.each<[MovementType, number, number]>([
@@ -95,5 +95,17 @@ describe('isLowStock', () => {
 
   it('is never low without a threshold', () => {
     expect(isLowStock(-10, null)).toBe(false)
+  })
+})
+
+describe('lowStockThreshold', () => {
+  it('prefers the product\'s own threshold, zero included', () => {
+    expect(lowStockThreshold(3, 5)).toBe(3)
+    expect(lowStockThreshold(0, 5)).toBe(0)
+  })
+
+  it('falls back to the shop default, else none', () => {
+    expect(lowStockThreshold(null, 5)).toBe(5)
+    expect(lowStockThreshold(null, null)).toBeNull()
   })
 })

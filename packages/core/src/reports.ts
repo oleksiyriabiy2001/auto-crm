@@ -1,6 +1,6 @@
 import type { MovementType } from './stock'
 import type { Id, UtcTimestamp } from './primitives'
-import { isLowStock, sumStock } from './stock'
+import { isLowStock, lowStockThreshold, sumStock } from './stock'
 
 // SPEC "Analytics": reports computed on the device from the local ledger, so
 // they work offline and the same on any backend. Days are calendar days in the
@@ -87,12 +87,16 @@ export const stockOverview = (products: readonly ReportProduct[]) => {
   }
 }
 
-// At or below the threshold, or out of stock even without one; the most short
-// of their threshold first.
-export const lowStock = <P extends ReportProduct>(products: readonly P[]): P[] =>
-  products
-    .filter((product) => product.quantity <= 0 || isLowStock(product.quantity, product.minStock))
-    .sort((a, b) => (a.quantity - (a.minStock ?? 0)) - (b.quantity - (b.minStock ?? 0)) || a.quantity - b.quantity)
+// At or below the threshold (the product's own, else the shop's default), or
+// out of stock even without one; the most short of their threshold first.
+export const lowStock = <P extends ReportProduct>(products: readonly P[], defaultMinStock: number | null): P[] => {
+  const shortfall = (product: P): number =>
+    product.quantity - (lowStockThreshold(product.minStock, defaultMinStock) ?? 0)
+  return products
+    .filter((product) => product.quantity <= 0
+      || isLowStock(product.quantity, lowStockThreshold(product.minStock, defaultMinStock)))
+    .sort((a, b) => shortfall(a) - shortfall(b) || a.quantity - b.quantity)
+}
 
 const parseDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`)
 const formatDay = (date: Date): string => date.toISOString().slice(0, 10)

@@ -43,6 +43,8 @@ const describe = (operation: Operation, catalog: OverlaidCatalog): Pick<Attentio
     }
     case 'stock.move':
       return { name: productName(catalog, operation.payload.productId), barcode: null }
+    case 'settings.update':
+      return { name: null, barcode: null }
   }
 }
 

@@ -121,6 +121,37 @@ export const StockMovementSchema = z.object({
 })
 export type StockMovement = z.infer<typeof StockMovementSchema>
 
+// ЄДРПОУ (8 digits) for a company, ІПН (10 digits) for a sole trader.
+export const TaxIdSchema = z.string().regex(/^(\d{8}|\d{10})$/)
+
+// A Ukrainian IBAN: UA, then 27 digits, with a valid mod-97 checksum.
+export const IbanSchema = z.iban().regex(/^UA\d{27}$/)
+
+// The fields an admin edits (SET-1). Shared by the settings row and its
+// operation.
+export const ShopSettingsFieldsSchema = z.object({
+  // The name the shop shows. Starts as the tenant's name, which stays the
+  // platform owner's.
+  displayName: TextSchema,
+  legalName: TextSchema.nullable(),
+  address: TextSchema.nullable(),
+  phone: TextSchema.nullable(),
+  email: z.email().nullable(),
+  taxId: TaxIdSchema.nullable(),
+  iban: IbanSchema.nullable(),
+  // The low-stock threshold of every product that has none of its own.
+  defaultMinStock: QuantitySchema.min(0).nullable(),
+})
+export type ShopSettingsFields = z.infer<typeof ShopSettingsFieldsSchema>
+
+// One row per shop, created by the server, so its id is the tenant's id.
+// It is never deleted: `deletedAt` stays null.
+export const ShopSettingsSchema = z.object({
+  ...syncedRow,
+  ...ShopSettingsFieldsSchema.shape,
+})
+export type ShopSettings = z.infer<typeof ShopSettingsSchema>
+
 // Written by the server only (AUD-1), and pulled by admins.
 const auditFields = {
   id: IdSchema,
@@ -138,13 +169,20 @@ const auditFields = {
 export const FieldChangeSchema = z.object({ old: z.unknown(), new: z.unknown() })
 export type FieldChange = z.infer<typeof FieldChangeSchema>
 
-export const AuditLogEntrySchema = z.discriminatedUnion('action', [
+export const AuditLogEntrySchema = z.union([
   // Changed fields keyed by their camelCase name; a delete or restore changes
   // deletedAt.
   z.object({
     ...auditFields,
     entity: z.literal('product'),
     action: z.enum(['update', 'delete', 'restore']),
+    changes: z.record(z.string(), FieldChangeSchema),
+  }),
+  // Changed settings fields keyed by their camelCase name.
+  z.object({
+    ...auditFields,
+    entity: z.literal('shop_settings'),
+    action: z.literal('update'),
     changes: z.record(z.string(), FieldChangeSchema),
   }),
   z.object({

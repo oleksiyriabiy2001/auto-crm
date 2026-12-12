@@ -6,6 +6,7 @@ import {
   ProductBarcodeSchema,
   ProductSchema,
   ProfileSchema,
+  ShopSettingsSchema,
   StockMovementSchema,
   TenantSchema,
 } from './entities'
@@ -62,6 +63,7 @@ export const PullResponseSchema = z.object({
     products: z.array(ProductSchema),
     productBarcodes: z.array(ProductBarcodeSchema),
     stockMovements: z.array(StockMovementSchema),
+    shopSettings: z.array(ShopSettingsSchema),
   }),
   cursor: CursorSchema,
   hasMore: z.boolean(),

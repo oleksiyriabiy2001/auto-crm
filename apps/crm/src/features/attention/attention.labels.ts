@@ -29,6 +29,8 @@ export const operationLabel = (type: OperationType): string => {
       return t('attention.operations.barcodeRemove')
     case 'stock.move':
       return t('attention.operations.stockMove')
+    case 'settings.update':
+      return t('attention.operations.settingsUpdate')
   }
 }
 

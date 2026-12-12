@@ -1,4 +1,4 @@
-import type { Category, Product, ProductBarcode, StockMovement } from './entities'
+import type { Category, Product, ProductBarcode, ShopSettings, StockMovement } from './entities'
 import type { Operation } from './operations'
 import type { Id } from './primitives'
 
@@ -125,11 +125,29 @@ export const replayCatalog = (
         barcodes.change(operation.payload.id, { deletedAt: at, updatedAt: at })
         break
       case 'stock.move':
+      case 'settings.update':
         break
     }
   }
 
   return { categories: categories.toArray(), products: products.toArray(), barcodes: barcodes.toArray() }
+}
+
+// The shop's settings with the user's unconfirmed edits on top. The server
+// creates the row, so before the first pull there is nothing to show: an edit
+// made then is replayed once the row arrives.
+export const replaySettings = (
+  row: ShopSettings | undefined,
+  operations: readonly Operation[],
+): Overlaid<ShopSettings> | undefined => {
+  if (!row) return undefined
+  let settings: Overlaid<ShopSettings> = { ...row, pending: false }
+  for (const operation of operations) {
+    if (operation.type !== 'settings.update' || operation.payload.id !== row.id) continue
+    const defined = Object.entries(operation.payload.changes).filter(([, value]) => value !== undefined)
+    settings = { ...settings, ...Object.fromEntries(defined), updatedAt: operation.clientTimestamp, pending: true }
+  }
+  return settings
 }
 
 // The user's movements the local ledger does not hold yet. `knownIds` are the
