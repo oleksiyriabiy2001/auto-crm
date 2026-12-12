@@ -2,7 +2,8 @@
 // Every adapter runs it against a real backend: Supabase now, the Node.js
 // backend before cutover. It only talks to the gateway interface.
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { AuditLogEntry, Operation, ProductFields, PullResponse, RemoteGateway, ShopSettings, ShopSettingsFields } from '@auto-crm/core'
+import type { AuditLogEntry, Operation, PaymentMethod, ProductFields, PullResponse, RemoteGateway, ShopSettings, ShopSettingsFields } from '@auto-crm/core'
+import { shiftId } from '@auto-crm/core'
 
 // Available in browsers and Node; declared here because this package has
 // neither DOM nor Node types.
@@ -111,6 +112,39 @@ const updateSettings = (tenantId: string, changes: Partial<ShopSettingsFields>):
   type: 'settings.update',
   baseVersion: 1,
   payload: { id: tenantId, changes },
+})
+
+const createRegister = (id: string, name: string): Operation => ({
+  ...envelope(),
+  type: 'register.create',
+  payload: { id, name },
+})
+
+// Under the id its register and day give, as every device derives it.
+const openShift = (registerId: string, day: string, openingCashMinor: number, id = shiftId(registerId, day)): Operation => ({
+  ...envelope(),
+  type: 'shift.open',
+  payload: { id, registerId, day, openingCashMinor, currency: 'UAH', openedAt: `${day}T06:00:00.000Z` },
+})
+
+const closeShift = (id: string, closingCashMinor: number, closedAt: string): Operation => ({
+  ...envelope(),
+  type: 'shift.close',
+  payload: { id, closingCashMinor, closedAt },
+})
+
+// One line per product, each selling one unit at 290,00.
+const createReceipt = (id: string, shift: string, productIds: string[], paymentMethod: PaymentMethod, occurredAt: string): Operation => ({
+  ...envelope(),
+  type: 'receipt.create',
+  payload: {
+    id,
+    shiftId: shift,
+    paymentMethod,
+    currency: 'UAH',
+    occurredAt,
+    lines: productIds.map((productId) => ({ id: newId(), productId, quantityDelta: -1, unitPriceMinor: 29_000, unitCostMinor: 18_000 })),
+  },
 })
 
 // "accepted", "duplicate" or the rejection reason of a single operation.
@@ -339,6 +373,62 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
           actorId: shopA.admin.userId,
           changes: { legalName: { old: null, new: 'ФОП Тест' } },
         }])
+      })
+    })
+
+    describe('cash registers and shifts', () => {
+      const DAY = '2026-12-12'
+      const register = newId()
+      const product = newId()
+      let shift: string
+
+      beforeAll(async () => {
+        shift = shiftId(register, DAY)
+        expect(await outcome(shopA.admin.gateway, createRegister(register, 'Каса 1'))).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, createProduct(product, 'Shift product'))).toBe('accepted')
+      })
+
+      it('staff cannot add a register', async () => {
+        expect(await outcome(shopA.staff.gateway, createRegister(newId(), 'Моя'))).toBe('forbidden')
+      })
+
+      it('two devices opening the shift offline end up in one shift, the first opening\'s cash kept', async () => {
+        expect(await outcome(shopA.staff.gateway, openShift(register, DAY, 50_000))).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, openShift(register, DAY, 30_000))).toBe('accepted')
+
+        const shifts = (await pullAll(shopA.admin.gateway)).flatMap((page) => page.changes.shifts)
+        expect(shifts).toMatchObject([{ id: shift, registerId: register, day: DAY, openedBy: shopA.staff.userId, openingCashMinor: 50_000, closedAt: null }])
+      })
+
+      it('refuses a shift id that does not come from its register and day', async () => {
+        expect(await outcome(shopA.staff.gateway, openShift(register, '2026-12-14', 0, newId()))).toBe('invalidPayload')
+      })
+
+      it('a receipt reaches other users with its seller and its lines as sales pointing at it', async () => {
+        const receipt = newId()
+        expect(await outcome(shopA.staff.gateway, createReceipt(receipt, shift, [product], 'card', `${DAY}T10:00:00.000Z`))).toBe('accepted')
+
+        const pages = await pullAll(shopA.admin.gateway)
+        expect(pages.flatMap((page) => page.changes.receipts).find((row) => row.id === receipt))
+          .toMatchObject({ shiftId: shift, paymentMethod: 'card', createdBy: shopA.staff.userId })
+        expect(pages.flatMap((page) => page.changes.stockMovements).filter((row) => row.sourceId === receipt))
+          .toMatchObject([{ productId: product, type: 'sale', quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt' }])
+      })
+
+      it('keeps the first close, and still accepts a sale made after it', async () => {
+        expect(await outcome(shopA.staff.gateway, closeShift(shift, 70_000, `${DAY}T18:00:00.000Z`))).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, closeShift(shift, 1, `${DAY}T19:00:00.000Z`))).toBe('accepted')
+        expect(await outcome(shopA.staff.gateway, createReceipt(newId(), shift, [product], 'cash', `${DAY}T18:30:00.000Z`))).toBe('accepted')
+
+        const shifts = (await pullAll(shopA.admin.gateway)).flatMap((page) => page.changes.shifts)
+        expect(shifts).toMatchObject([{ id: shift, closedBy: shopA.staff.userId, closingCashMinor: 70_000 }])
+      })
+
+      it('a user of shop B reads none of it and cannot sell into the shift', async () => {
+        const pages = await pullAll(shopB.admin.gateway)
+        expect(pages.flatMap((page) => [...page.changes.cashRegisters, ...page.changes.shifts, ...page.changes.receipts])).toStrictEqual([])
+        expect(await outcome(shopB.admin.gateway, createReceipt(newId(), shift, [product], 'cash', `${DAY}T12:00:00.000Z`))).toBe('notFound')
+        expect(await outcome(shopB.admin.gateway, openShift(register, '2026-12-13', 0))).toBe('notFound')
       })
     })
 
