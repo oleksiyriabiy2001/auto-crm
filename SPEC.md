@@ -16,6 +16,7 @@ Terms used below: a **tenant** is one shop that bought the product, a **user** i
 - Full offline use with automatic sync when the connection returns
 - CSV import of a shop's existing product list, so onboarding a new shop is fast
 - Multi-tenant data isolation, with accounts created manually by the platform owner after payment
+- Shop settings: the shop's details for printouts and a default low-stock threshold
 
 ### Out of scope for v1
 
@@ -128,11 +129,11 @@ The whole backend surface for sync is three calls, defined as zod schemas in `co
 - `pull(cursor)` returns rows changed since the cursor, including tombstones, and the new cursor. Every synced row carries a monotonically increasing `server_seq`.
 - `pullAuditLog(cursor)` returns audit log entries after the device's separate audit cursor, to admins only (staff get empty pages). The audit log has its own cursor because the local database and its cursor belong to the shop: on a device an admin and a staff member share, staff pulls must not skip entries the admin has not received.
 
-Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
+Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`, `settings.update`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
 
 ## Data model
 
-Eight tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
+Nine tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
 
 ### Conventions
 
@@ -153,6 +154,7 @@ Eight tables cover v1. Stock is a ledger of movements, so the current quantity o
 | `products` | `id`, `tenant_id`, `sku`, `name`, `description`, `category_id`, `unit` (pcs, l, kg, set, m), `cost_price_minor`, `sale_price_minor`, `currency`, `min_stock`, `location_note`, `is_active` | `sku` unique per tenant when set |
 | `product_barcodes` | `id`, `tenant_id`, `product_id`, `barcode`, `symbology` | Unique per `(tenant_id, barcode)`; several barcodes per product allowed |
 | `stock_movements` | `id`, `tenant_id`, `product_id`, `type`, `quantity_delta`, `unit_cost_minor`, `unit_price_minor`, `note`, `occurred_at`, `created_by`, `device_id`, `source_type`, `source_id` | Never edited or deleted |
+| `shop_settings` | `id` (the tenant's id), `tenant_id`, `display_name`, `legal_name`, `address`, `phone`, `email`, `tax_id`, `iban`, `default_min_stock` | One per shop, created by the server with the shop and never deleted; devices only update it. `display_name` starts as `tenants.name`, which stays the platform owner's |
 | `audit_log` | `id`, `tenant_id`, `actor_id`, `entity`, `entity_id`, `action`, `changes`, `at` | Written by the server only |
 
 Several barcodes per product matter in practice: a part has the manufacturer's code, and the shop often adds its own label.
@@ -189,6 +191,7 @@ Staff permissions are a proposed default; see the open questions.
 | Adjustments, write-offs and initial counts | No | Yes | Yes |
 | See cost prices, analytics and the audit log | No | Yes | Yes |
 | Import and export CSV | No | Yes | Yes |
+| Edit the shop's settings | No | Yes | Yes |
 | Manage the shop's users | No | No | Yes |
 
 ### Requirements
@@ -212,26 +215,27 @@ Staff permissions are a proposed default; see the open questions.
 | STK-1 | Record a movement with type, quantity and optional note | Must |
 | STK-2 | Negative stock is allowed and flagged | Must |
 | STK-3 | Adjustments require a note and the admin role | Must |
-| STK-4 | Low-stock threshold per product | Must |
+| STK-4 | Low-stock threshold per product; a product without one uses the shop's default threshold (SET-1), if set | Must |
 | STK-5 | Stocktake mode: scan everything counted, review the differences, then apply them as adjustments. Each difference is the count minus the stock when that product was counted, so sales made after counting are not counted twice | Should |
 | STK-6 | Price review during a stocktake: products in stock with no movement of any type and no product edit for 30, 60 or 90 days, with the date of the last sale and an inline sale price edit (an ordinary product edit, so the old price stays in the audit log) | Should |
 | SYN-1 | Status indicator: online or offline, number of unsynced changes, last sync time | Must |
 | SYN-2 | "Needs attention" list for rejected operations, with retry and discard | Must |
 | USR-1 | Email and password sign-in with password reset | Must |
 | USR-2 | Super admin adds and deactivates the shop's staff accounts in the app. Until then you create accounts by hand. | Should |
-| AUD-1 | Audit log of product edits, deletes and adjustments, visible to admin and super admin | Must |
+| AUD-1 | Audit log of product edits, deletes and adjustments, and of settings edits, visible to admin and super admin | Must |
+| SET-1 | Shop settings, edited by admin and super admin: the shop's name, legal name, ІПН or ЄДРПОУ, IBAN, address, phone and email, printed on the daily report (and later on receipts), and a default low-stock threshold. Last write wins per field, like products | Should |
 
 ### Analytics
 
 Reports are computed on the device from the local movement ledger, so they work offline and behave the same on any backend. All reports can be filtered by date range and category.
 
 - **Stock overview:** number of products, units on hand, stock value at cost and at sale price.
-- **Low and out of stock:** products at or below their threshold.
+- **Low and out of stock:** products at or below their threshold (their own, else the shop's default).
 - **Movements by period:** received versus sold or consumed, per week or month, as a chart.
 - **Top movers:** products with the most outgoing quantity in the period.
 - **Slow stock:** products with no outgoing movement for a chosen number of days.
 - **Data quality:** negative stock, products without a barcode, products without a price.
-- **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. It can be printed (or saved as PDF) and downloaded as CSV.
+- **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. It can be printed (or saved as PDF), with the shop's details from its settings at the top, and downloaded as CSV.
 
 If a shop's history grows too large to compute on the device, the same reports move behind the gateway as server-side queries without changing the screens.
 

@@ -78,6 +78,8 @@ pnpm provision --env staging create-shop --shop "Назва СТО" --email owne
 ```
 Prints the shop id, the owner's user id and the link. Keep the shop id; the other commands need it.
 
+The shop's settings are created with it, named after `--shop`. The shop can change its name, details and default low-stock threshold in the app (Налаштування, admins and super admins); the name you gave stays in `tenants.name` as yours, so renames in the app never change your records.
+
 **Add an admin or staff member** (until shops can do this in the app, USR-2):
 ```sh
 pnpm provision --env staging add-user --tenant <shop id> --email person@example.com --name "Імʼя" --role staff

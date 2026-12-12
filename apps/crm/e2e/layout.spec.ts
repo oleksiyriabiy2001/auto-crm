@@ -20,6 +20,7 @@ test('an admin sees every page, and the current one is marked', async ({ page })
     'Звіти',
     'Імпорт і експорт',
     'Журнал змін',
+    'Налаштування',
     'Потребує уваги',
   ])
 
