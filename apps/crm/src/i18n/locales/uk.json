@@ -239,7 +239,13 @@
       "barcodeAdd": "Додавання штрихкоду",
       "barcodeRemove": "Видалення штрихкоду",
       "stockMove": "Рух товару",
-      "settingsUpdate": "Зміна налаштувань магазину"
+      "settingsUpdate": "Зміна налаштувань магазину",
+      "registerCreate": "Додавання каси",
+      "registerUpdate": "Зміна каси",
+      "registerDelete": "Видалення каси",
+      "shiftOpen": "Відкриття зміни",
+      "shiftClose": "Закриття зміни",
+      "receiptCreate": "Продаж"
     },
     "reasons": {
       "forbidden": "Ваша роль не дозволяє цю дію. Можливо, права змінилися, поки пристрій був офлайн.",

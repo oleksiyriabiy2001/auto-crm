@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Receipt, Shift } from './entities'
+import type { ReceiptLine } from './shifts'
+import { isLateSale, shiftId, shiftReport, shiftState } from './shifts'
+
+const KYIV = 'Europe/Kyiv'
+const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
+const REGISTER = id(1)
+const OTHER_REGISTER = id(2)
+const OLENA = id(101)
+const ANDRIY = id(102)
+
+const shift = (fields: Partial<Shift> = {}): Shift => ({
+  id: shiftId(REGISTER, '2026-12-12'),
+  tenantId: id(900),
+  createdAt: '2026-12-12T06:00:00.000Z',
+  updatedAt: '2026-12-12T06:00:00.000Z',
+  deletedAt: null,
+  version: 1,
+  registerId: REGISTER,
+  day: '2026-12-12',
+  openedAt: '2026-12-12T06:00:00.000Z',
+  openedBy: OLENA,
+  openingCashMinor: 50_000,
+  currency: 'UAH',
+  closedAt: null,
+  closedBy: null,
+  closingCashMinor: null,
+  ...fields,
+})
+
+const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: string, occurredAt = '2026-12-12T10:00:00.000Z', shiftOf = shift()): Receipt => ({
+  id: id(n),
+  tenantId: id(900),
+  createdAt: occurredAt,
+  updatedAt: occurredAt,
+  deletedAt: null,
+  version: 1,
+  shiftId: shiftOf.id,
+  paymentMethod,
+  currency: 'UAH',
+  occurredAt,
+  createdBy,
+})
+
+const line = (receiptId: string, productId: string, quantity: number, unitPriceMinor: number | null): ReceiptLine => ({
+  productId,
+  quantityDelta: -quantity,
+  unitPriceMinor,
+  sourceType: 'receipt',
+  sourceId: receiptId,
+})
+
+describe('shiftId', () => {
+  it('is the same for a register and day on every device', () => {
+    expect(shiftId(REGISTER, '2026-12-12')).toBe(shiftId(REGISTER, '2026-12-12'))
+    expect(shiftId(REGISTER, '2026-12-12')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+
+  it('differs by register and by day', () => {
+    const ids = new Set([
+      shiftId(REGISTER, '2026-12-12'),
+      shiftId(REGISTER, '2026-12-13'),
+      shiftId(OTHER_REGISTER, '2026-12-12'),
+    ])
+    expect(ids.size).toBe(3)
+  })
+})
+
+describe('shiftState', () => {
+  it('is open on its day until closed', () => {
+    expect(shiftState(shift(), '2026-12-12')).toBe('open')
+    expect(shiftState(shift({ closedAt: '2026-12-12T18:00:00.000Z' }), '2026-12-12')).toBe('closed')
+  })
+
+  it('counts as closed at midnight when nobody closed it', () => {
+    expect(shiftState(shift(), '2026-12-13')).toBe('closedAtMidnight')
+    expect(shiftState(shift({ closedAt: '2026-12-13T08:00:00.000Z' }), '2026-12-13')).toBe('closed')
+  })
+})
+
+describe('isLateSale', () => {
+  const closed = shift({ closedAt: '2026-12-12T18:00:00Z' })
+
+  it('is a sale after the close, whatever the timestamps\' precision', () => {
+    expect(isLateSale('2026-12-12T17:59:59.999999Z', closed, KYIV)).toBe(false)
+    expect(isLateSale('2026-12-12T18:00:00.000001Z', closed, KYIV)).toBe(true)
+  })
+
+  it('is a sale on a later shop day, even into a shift nobody closed', () => {
+    // 21:30 UTC on the 12th is 23:30 in Kyiv; 22:30 UTC is past midnight there.
+    expect(isLateSale('2026-12-12T21:30:00.000Z', shift(), KYIV)).toBe(false)
+    expect(isLateSale('2026-12-12T22:30:00.000Z', shift(), KYIV)).toBe(true)
+  })
+})
+
+describe('shiftReport', () => {
+  const OIL = id(201)
+  const FILTER = id(202)
+
+  it('adds up revenue by payment method, seller and product, and compares the cash', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 79_000 })
+    const receipts = [
+      receipt(11, 'cash', OLENA, '2026-12-12T09:00:00.000Z', closed),
+      receipt(12, 'card', ANDRIY, '2026-12-12T11:00:00.000Z', closed),
+      receipt(13, 'cash', ANDRIY, '2026-12-12T12:00:00.000Z', closed),
+      // After the close: revenue, but not in the cash the seller counted.
+      receipt(14, 'cash', OLENA, '2026-12-12T18:30:00.000Z', closed),
+      // Another register's shift: left out.
+      receipt(15, 'cash', OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+    ]
+    const lines = [
+      line(id(11), OIL, 1.5, 36_000), // 540,00
+      line(id(11), FILTER, 1, null), // unpriced
+      line(id(12), FILTER, 2, 29_000), // 580,00
+      line(id(13), OIL, 0.5, 36_000), // 180,00
+      line(id(14), FILTER, 1, 29_000), // 290,00, late
+      line(id(15), OIL, 10, 36_000),
+      { ...line(id(13), OIL, 9, 36_000), sourceType: null, sourceId: null }, // not a receipt's line
+    ]
+
+    expect(shiftReport(closed, receipts, lines, '2026-12-12', KYIV)).toStrictEqual({
+      state: 'closed',
+      receiptCount: 4,
+      revenueMinor: 159_000,
+      unpricedLines: 1,
+      byPaymentMethod: { cash: 101_000, card: 58_000, transfer: 0 },
+      bySeller: [
+        { sellerId: OLENA, receiptCount: 2, revenueMinor: 83_000 },
+        { sellerId: ANDRIY, receiptCount: 2, revenueMinor: 76_000 },
+      ],
+      products: [
+        { productId: FILTER, quantity: 4, revenueMinor: 87_000 },
+        { productId: OIL, quantity: 2, revenueMinor: 72_000 },
+      ],
+      // 500,00 opening + 540,00 + 180,00 in cash before the close.
+      expectedCashMinor: 122_000,
+      countedCashMinor: 79_000,
+      differenceMinor: -43_000,
+      lateReceiptIds: [id(14)],
+    })
+  })
+
+  it('has no difference until the cash is counted, and says when midnight closed it', () => {
+    const report = shiftReport(shift(), [], [], '2026-12-13', KYIV)
+    expect(report).toMatchObject({ state: 'closedAtMidnight', receiptCount: 0, expectedCashMinor: 50_000, countedCashMinor: null, differenceMinor: null })
+  })
+
+  it('rounds each line like the daily report', () => {
+    const receipts = [receipt(21, 'cash', OLENA)]
+    // 0.333 l at 1,01 per litre is 33.633 kopiykas: 34 for each line.
+    const lines = [line(id(21), OIL, 0.333, 101), line(id(21), OIL, 0.333, 101)]
+    expect(shiftReport(shift(), receipts, lines, '2026-12-12', KYIV)).toMatchObject({
+      revenueMinor: 68,
+      products: [{ productId: OIL, quantity: 0.666, revenueMinor: 68 }],
+    })
+  })
+})

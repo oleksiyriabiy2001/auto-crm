@@ -31,6 +31,18 @@ export const operationLabel = (type: OperationType): string => {
       return t('attention.operations.stockMove')
     case 'settings.update':
       return t('attention.operations.settingsUpdate')
+    case 'register.create':
+      return t('attention.operations.registerCreate')
+    case 'register.update':
+      return t('attention.operations.registerUpdate')
+    case 'register.delete':
+      return t('attention.operations.registerDelete')
+    case 'shift.open':
+      return t('attention.operations.shiftOpen')
+    case 'shift.close':
+      return t('attention.operations.shiftClose')
+    case 'receipt.create':
+      return t('attention.operations.receiptCreate')
   }
 }
 

@@ -287,6 +287,7 @@ describe('DexieShopSettingsRepository', () => {
       taxId: null,
       iban: null,
       defaultMinStock: null,
+      shiftsEnabled: false,
     }
     await repository.put(settings)
     await repository.put({ ...settings, phone: '+380 44 000 00 00', version: 2 })

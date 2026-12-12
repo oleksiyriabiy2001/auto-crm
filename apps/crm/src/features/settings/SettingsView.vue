@@ -40,7 +40,7 @@ const filled = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form-element')
 
 // The form showing stored values: what the service holds, or just saved.
-const fill = (values: ShopSettingsFields) => {
+const fill = (values: Omit<ShopSettingsFields, 'shiftsEnabled'>) => {
   Object.assign(form, {
     displayName: values.displayName,
     legalName: values.legalName ?? '',

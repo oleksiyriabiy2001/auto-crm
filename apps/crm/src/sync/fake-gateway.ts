@@ -2,6 +2,7 @@ import type {
   AuditLogEntry,
   AuditLogPullResponse,
   BootstrapResponse,
+  CashRegister,
   Category,
   FieldChange,
   Operation,
@@ -9,7 +10,9 @@ import type {
   ProductBarcode,
   PullResponse,
   PushResult,
+  Receipt,
   RemoteGateway,
+  Shift,
   ShopSettings,
   StockMovement,
 } from '@auto-crm/core'
@@ -34,6 +37,9 @@ interface Tables {
   productBarcodes: ProductBarcode
   stockMovements: StockMovement
   shopSettings: ShopSettings
+  cashRegisters: CashRegister
+  shifts: Shift
+  receipts: Receipt
   auditLog: AuditLogEntry
 }
 type Kind = keyof Tables
@@ -122,6 +128,9 @@ export class FakeGateway implements RemoteGateway {
         productBarcodes: of('productBarcodes'),
         stockMovements: of('stockMovements'),
         shopSettings: of('shopSettings'),
+        cashRegisters: of('cashRegisters'),
+        shifts: of('shifts'),
+        receipts: of('receipts'),
       },
       cursor: next,
       hasMore,
@@ -221,6 +230,50 @@ export class FakeGateway implements RemoteGateway {
         if (!before || !this.change('shopSettings', id, changes)) return false
         const fields = changedFields(before, changes)
         if (fields) this.audit({ entity: 'shop_settings', entityId: id, action: 'update', changes: fields })
+        return true
+      }
+      case 'register.create':
+        this.save('cashRegisters', { ...created(operation.payload.id), ...operation.payload })
+        return true
+      case 'register.update':
+        return this.change('cashRegisters', operation.payload.id, operation.payload.changes)
+      case 'register.delete':
+        return this.change('cashRegisters', operation.payload.id, { deletedAt: AT })
+      case 'shift.open': {
+        // Opening an open shift joins it: the first opening stays.
+        const { payload } = operation
+        if (!this.get('cashRegisters', payload.registerId)) return false
+        if (!this.get('shifts', payload.id)) {
+          this.save('shifts', { ...created(payload.id), ...payload, openedBy: FAKE_USER, closedAt: null, closedBy: null, closingCashMinor: null })
+        }
+        return true
+      }
+      case 'shift.close': {
+        // Closing a closed shift changes nothing.
+        const { id, closingCashMinor, closedAt } = operation.payload
+        const shift = this.get('shifts', id)
+        if (!shift) return false
+        if (shift.closedAt === null) this.change('shifts', id, { closingCashMinor, closedAt, closedBy: FAKE_USER })
+        return true
+      }
+      case 'receipt.create': {
+        const { lines, ...receipt } = operation.payload
+        if (!this.get('shifts', receipt.shiftId) || lines.some((line) => !this.get('products', line.productId))) return false
+        this.save('receipts', { ...created(receipt.id), ...receipt, createdBy: FAKE_USER })
+        for (const { id, ...line } of lines) {
+          this.save('stockMovements', {
+            ...created(id),
+            ...line,
+            type: 'sale',
+            currency: receipt.currency,
+            note: null,
+            occurredAt: receipt.occurredAt,
+            createdBy: FAKE_USER,
+            deviceId: operation.deviceId,
+            sourceType: 'receipt',
+            sourceId: receipt.id,
+          })
+        }
         return true
       }
     }

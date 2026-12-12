@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Category, Product, ProductBarcode, ShopSettings } from './entities'
+import type { CashRegister, Category, Product, ProductBarcode, Shift, ShopSettings } from './entities'
 import type { Operation } from './operations'
 import type { CatalogRows } from './overlay'
-import { pendingMovements, replayCatalog, replaySettings } from './overlay'
+import { operationMovementIds, pendingMovements, replayCatalog, replaySettings, replayShifts } from './overlay'
+import { shiftId } from './shifts'
 
 const context = {
   tenantId: '01890a5d-ac96-774b-bcce-b30209900001',
@@ -250,6 +251,139 @@ describe('pendingMovements', () => {
     const result = pendingMovements([op('product.delete', { id: uuid(1) }, 3), move(uuid(10), -1)], new Set(), context)
     expect(result.map((row) => row.quantityDelta)).toStrictEqual([-1])
   })
+
+  it('turns a receipt\'s lines into pending sales that point at the receipt', () => {
+    const receipt = op('receipt.create', {
+      id: uuid(20),
+      shiftId: uuid(30),
+      paymentMethod: 'card',
+      currency: 'UAH',
+      occurredAt: at,
+      lines: [
+        { id: uuid(21), productId: uuid(1), quantityDelta: -2, unitPriceMinor: 25_000, unitCostMinor: 15_000 },
+        { id: uuid(22), productId: uuid(2), quantityDelta: -0.5, unitPriceMinor: null, unitCostMinor: null },
+      ],
+    })
+    const result = pendingMovements([receipt], new Set([uuid(22)]), context)
+    expect(result).toStrictEqual([{
+      id: uuid(21),
+      tenantId: context.tenantId,
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+      version: 1,
+      productId: uuid(1),
+      type: 'sale',
+      quantityDelta: -2,
+      unitCostMinor: 15_000,
+      unitPriceMinor: 25_000,
+      currency: 'UAH',
+      note: null,
+      occurredAt: at,
+      createdBy: context.userId,
+      deviceId,
+      sourceType: 'receipt',
+      sourceId: uuid(20),
+      pending: true,
+    }])
+    expect(operationMovementIds(receipt)).toStrictEqual([uuid(21), uuid(22)])
+    expect(operationMovementIds(move(uuid(10), 1))).toStrictEqual([uuid(10)])
+    expect(operationMovementIds(op('product.delete', { id: uuid(1) }, 3))).toStrictEqual([])
+  })
+})
+
+describe('replayShifts', () => {
+  const REGISTER = uuid(40)
+  const SHIFT = shiftId(REGISTER, '2026-12-12')
+  const register: CashRegister = { ...synced(REGISTER), name: 'Каса 1' }
+  const open = (openingCashMinor: number) => op('shift.open', {
+    id: SHIFT,
+    registerId: REGISTER,
+    day: '2026-12-12',
+    openingCashMinor,
+    currency: 'UAH',
+    openedAt: at,
+  })
+  const close = (closingCashMinor: number, closedAt = at) => op('shift.close', { id: SHIFT, closingCashMinor, closedAt })
+  const serverShift = (fields: Partial<Shift> = {}): Shift => ({
+    ...synced(SHIFT),
+    registerId: REGISTER,
+    day: '2026-12-12',
+    openedAt: serverTime,
+    openedBy: uuid(99),
+    openingCashMinor: 30_000,
+    currency: 'UAH',
+    closedAt: null,
+    closedBy: null,
+    closingCashMinor: null,
+    ...fields,
+  })
+  const empty = { registers: [register], shifts: [], receipts: [] }
+
+  it('adds, renames and deletes registers', () => {
+    const result = replayShifts(empty, [
+      op('register.create', { id: uuid(41), name: 'Каса 2' }),
+      op('register.update', { id: REGISTER, changes: { name: 'Головна' } }, 3),
+      op('register.delete', { id: uuid(41) }, 1),
+    ], context)
+    expect(result.registers.map((row) => [row.name, row.deletedAt !== null, row.pending])).toStrictEqual([
+      ['Головна', false, true],
+      ['Каса 2', true, true],
+    ])
+  })
+
+  it('opens a shift by this user, and closes it once', () => {
+    const result = replayShifts(empty, [open(50_000), close(70_000), close(1)], context)
+    expect(result.shifts).toStrictEqual([{
+      ...serverShift(),
+      createdAt: at,
+      updatedAt: at,
+      version: 1,
+      openedAt: at,
+      openedBy: context.userId,
+      openingCashMinor: 50_000,
+      closedAt: at,
+      closedBy: context.userId,
+      closingCashMinor: 70_000,
+      pending: true,
+    }])
+  })
+
+  it('joins a shift another device opened first, keeping its opening cash', () => {
+    const result = replayShifts({ ...empty, shifts: [serverShift()] }, [open(50_000)], context)
+    expect(result.shifts).toStrictEqual([{ ...serverShift(), pending: false }])
+  })
+
+  it('leaves a shift another device closed as it was', () => {
+    const closed = serverShift({ closedAt: serverTime, closedBy: uuid(99), closingCashMinor: 40_000 })
+    const result = replayShifts({ ...empty, shifts: [closed] }, [close(70_000)], context)
+    expect(result.shifts).toStrictEqual([{ ...closed, pending: false }])
+  })
+
+  it('adds a receipt by this user, its lines left to the ledger', () => {
+    const result = replayShifts(empty, [op('receipt.create', {
+      id: uuid(50),
+      shiftId: SHIFT,
+      paymentMethod: 'cash',
+      currency: 'UAH',
+      occurredAt: at,
+      lines: [{ id: uuid(51), productId: uuid(1), quantityDelta: -1, unitPriceMinor: 25_000, unitCostMinor: null }],
+    })], context)
+    expect(result.receipts).toStrictEqual([{
+      id: uuid(50),
+      tenantId: context.tenantId,
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+      version: 1,
+      shiftId: SHIFT,
+      paymentMethod: 'cash',
+      currency: 'UAH',
+      occurredAt: at,
+      createdBy: context.userId,
+      pending: true,
+    }])
+  })
 })
 
 describe('replaySettings', () => {
@@ -263,6 +397,7 @@ describe('replaySettings', () => {
     taxId: null,
     iban: null,
     defaultMinStock: null,
+    shiftsEnabled: false,
   }
 
   it('returns the server row unchanged and not pending without operations', () => {

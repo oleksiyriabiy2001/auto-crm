@@ -97,6 +97,7 @@ export const serverSettings = (fields: Partial<ShopSettings> = {}): ShopSettings
   taxId: null,
   iban: null,
   defaultMinStock: null,
+  shiftsEnabled: false,
   ...fields,
 })
 

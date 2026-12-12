@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   CurrencySchema,
+  DaySchema,
   IdSchema,
   MoneyMinorSchema,
   QuantitySchema,
@@ -115,7 +116,8 @@ export const StockMovementSchema = z.object({
   ...MovementFieldsSchema.shape,
   createdBy: IdSchema,
   deviceId: IdSchema,
-  // Empty in v1. Later a work order points its consumed parts here.
+  // What the movement belongs to: 'receipt' for a receipt's lines. Later a
+  // work order points its consumed parts here.
   sourceType: TextSchema.nullable(),
   sourceId: IdSchema.nullable(),
 })
@@ -141,6 +143,9 @@ export const ShopSettingsFieldsSchema = z.object({
   iban: IbanSchema.nullable(),
   // The low-stock threshold of every product that has none of its own.
   defaultMinStock: QuantitySchema.min(0).nullable(),
+  // Cash registers and shifts: with them on, a sale is a receipt in an open
+  // shift.
+  shiftsEnabled: z.boolean(),
 })
 export type ShopSettingsFields = z.infer<typeof ShopSettingsFieldsSchema>
 
@@ -151,6 +156,51 @@ export const ShopSettingsSchema = z.object({
   ...ShopSettingsFieldsSchema.shape,
 })
 export type ShopSettings = z.infer<typeof ShopSettingsSchema>
+
+// A place with a cash drawer. Any device can sell at any register; the device
+// remembers which one it is at. Admins add, rename and delete them.
+export const CashRegisterFieldsSchema = z.object({
+  name: TextSchema,
+})
+
+export const CashRegisterSchema = z.object({
+  ...syncedRow,
+  ...CashRegisterFieldsSchema.shape,
+})
+export type CashRegister = z.infer<typeof CashRegisterSchema>
+
+export const PaymentMethodSchema = z.enum(['cash', 'card', 'transfer'])
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>
+
+// One register's shift on one shop day. Its id comes from the register and
+// the day (shiftId), so two devices that open it offline open the same shift.
+// Never deleted. A shift left open ends at midnight (shiftState).
+export const ShiftSchema = z.object({
+  ...syncedRow,
+  registerId: IdSchema,
+  day: DaySchema,
+  openedAt: UtcTimestampSchema,
+  openedBy: IdSchema,
+  openingCashMinor: MoneyMinorSchema,
+  currency: CurrencySchema,
+  closedAt: UtcTimestampSchema.nullable(),
+  closedBy: IdSchema.nullable(),
+  // Counted by the seller at the close, without seeing what was expected.
+  closingCashMinor: MoneyMinorSchema.nullable(),
+})
+export type Shift = z.infer<typeof ShiftSchema>
+
+// A sale to one customer: its lines are `sale` movements whose source is the
+// receipt. Never edited or deleted. The seller is `createdBy`.
+export const ReceiptSchema = z.object({
+  ...syncedRow,
+  shiftId: IdSchema,
+  paymentMethod: PaymentMethodSchema,
+  currency: CurrencySchema,
+  occurredAt: UtcTimestampSchema,
+  createdBy: IdSchema,
+})
+export type Receipt = z.infer<typeof ReceiptSchema>
 
 // Written by the server only (AUD-1), and pulled by admins.
 const auditFields = {

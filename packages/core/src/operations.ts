@@ -1,12 +1,15 @@
 import { z } from 'zod'
 import {
   BarcodeFieldsSchema,
+  CashRegisterFieldsSchema,
   CategoryFieldsSchema,
   MovementFieldsSchema,
+  PaymentMethodSchema,
   ProductFieldsSchema,
   ShopSettingsFieldsSchema,
 } from './entities'
-import { IdSchema, UtcTimestampSchema } from './primitives'
+import { CurrencySchema, DaySchema, IdSchema, MoneyMinorSchema, QuantitySchema, UtcTimestampSchema } from './primitives'
+import { shiftId } from './shifts'
 import type { Capability } from './roles'
 import type { MovementType } from './stock'
 import { validateMovement } from './stock'
@@ -143,6 +146,92 @@ const SettingsUpdateSchema = z.object({
   }),
 })
 
+// Cash registers, admins only. A deleted register keeps its shifts.
+const RegisterCreateSchema = z.object({
+  ...envelope,
+  type: z.literal('register.create'),
+  payload: z.object({ id: IdSchema, ...CashRegisterFieldsSchema.shape }),
+})
+
+const RegisterUpdateSchema = z.object({
+  ...envelope,
+  type: z.literal('register.update'),
+  baseVersion,
+  payload: z.object({
+    id: IdSchema,
+    changes: CashRegisterFieldsSchema.partial().refine(
+      (changes) => Object.keys(changes).length > 0,
+      { message: 'An update must change at least one field' },
+    ),
+  }),
+})
+
+const RegisterDeleteSchema = z.object({
+  ...envelope,
+  type: z.literal('register.delete'),
+  baseVersion,
+  payload: z.object({ id: IdSchema }),
+})
+
+// Opening a shift that is already open (another device did it offline) joins
+// it: the first opening's cash stays. The id must be the one shiftId gives.
+const ShiftOpenSchema = z.object({
+  ...envelope,
+  type: z.literal('shift.open'),
+  payload: z
+    .object({
+      id: IdSchema,
+      registerId: IdSchema,
+      day: DaySchema,
+      openingCashMinor: MoneyMinorSchema,
+      currency: CurrencySchema,
+      openedAt: UtcTimestampSchema,
+    })
+    .refine(({ id, registerId, day }) => id === shiftId(registerId, day), {
+      message: 'A shift\'s id comes from its register and day',
+      path: ['id'],
+    }),
+})
+
+// Closing a closed shift changes nothing; the first close stays.
+const ShiftCloseSchema = z.object({
+  ...envelope,
+  type: z.literal('shift.close'),
+  payload: z.object({
+    id: IdSchema,
+    closingCashMinor: MoneyMinorSchema,
+    closedAt: UtcTimestampSchema,
+  }),
+})
+
+// One customer's purchase: the receipt and its lines, as `sale` movements, in
+// one operation. Copied prices, like every movement.
+const ReceiptLineSchema = z.object({
+  id: IdSchema,
+  productId: IdSchema,
+  quantityDelta: QuantitySchema.refine((quantity) => quantity < 0, { message: 'A sale takes stock out' }),
+  unitPriceMinor: MoneyMinorSchema.nullable(),
+  unitCostMinor: MoneyMinorSchema.nullable(),
+})
+
+const ReceiptCreateSchema = z.object({
+  ...envelope,
+  type: z.literal('receipt.create'),
+  payload: z
+    .object({
+      id: IdSchema,
+      shiftId: IdSchema,
+      paymentMethod: PaymentMethodSchema,
+      currency: CurrencySchema,
+      occurredAt: UtcTimestampSchema,
+      lines: z.array(ReceiptLineSchema).min(1),
+    })
+    .refine(({ id, lines }) => new Set([id, ...lines.map((line) => line.id)]).size === lines.length + 1, {
+      message: 'Every line needs its own id',
+      path: ['lines'],
+    }),
+})
+
 export const OperationSchema = z.discriminatedUnion('type', [
   CategoryCreateSchema,
   CategoryUpdateSchema,
@@ -156,6 +245,12 @@ export const OperationSchema = z.discriminatedUnion('type', [
   BarcodeRemoveSchema,
   StockMoveSchema,
   SettingsUpdateSchema,
+  RegisterCreateSchema,
+  RegisterUpdateSchema,
+  RegisterDeleteSchema,
+  ShiftOpenSchema,
+  ShiftCloseSchema,
+  ReceiptCreateSchema,
 ])
 export type Operation = z.infer<typeof OperationSchema>
 export type OperationType = Operation['type']
@@ -197,5 +292,14 @@ export const requiredCapability = (operation: Operation): Capability => {
       return movementCapability(operation.payload.type)
     case 'settings.update':
       return 'manageSettings'
+    case 'register.create':
+    case 'register.update':
+    case 'register.delete':
+      return 'manageRegisters'
+    case 'shift.open':
+    case 'shift.close':
+      return 'workShifts'
+    case 'receipt.create':
+      return 'recordMovement'
   }
 }

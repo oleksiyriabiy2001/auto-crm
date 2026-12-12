@@ -1,5 +1,5 @@
 import type { Id, Operation, Overlaid, OverlaidCatalog, ShopSettings, StockMovement } from '@auto-crm/core'
-import { can, OperationSchema, pendingMovements, replayCatalog, replaySettings, requiredCapability } from '@auto-crm/core'
+import { can, OperationSchema, operationMovementIds, pendingMovements, replayCatalog, replaySettings, requiredCapability } from '@auto-crm/core'
 import { v7 } from 'uuid'
 import type { z } from 'zod'
 
@@ -74,10 +74,8 @@ export class ShopAccess {
   // The user's movements the local ledger does not hold yet.
   async pendingMovements(context: ShopContext, operations: readonly Operation[]): Promise<Overlaid<StockMovement>[]> {
     const known = new Set<Id>()
-    for (const operation of operations) {
-      if (operation.type === 'stock.move' && await context.repositories.movements.has(operation.payload.id)) {
-        known.add(operation.payload.id)
-      }
+    for (const id of operations.flatMap(operationMovementIds)) {
+      if (await context.repositories.movements.has(id)) known.add(id)
     }
     return pendingMovements(operations, known, context)
   }

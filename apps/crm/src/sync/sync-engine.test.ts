@@ -103,6 +103,7 @@ const remoteSettings: ShopSettings = {
   taxId: null,
   iban: null,
   defaultMinStock: null,
+  shiftsEnabled: false,
 }
 
 // Timers the test fires by hand: Vitest's fake timers would also freeze

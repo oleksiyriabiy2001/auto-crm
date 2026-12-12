@@ -1,0 +1,131 @@
+import { v5 } from 'uuid'
+
+import type { PaymentMethod, Receipt, Shift, StockMovement } from './entities'
+import type { Day, Id, UtcTimestamp } from './primitives'
+import { dayInZone } from './reports'
+
+// Cash registers and shifts: one shift per register per shop day.
+
+// Fixed for good: a new namespace would give every shift a new id, so the
+// same register and day would no longer meet in one shift.
+const SHIFT_NAMESPACE = '649c8ab6-3376-40fb-a171-afcb6050b96a'
+
+// The id of a register's shift on a day. Every device derives the same one,
+// so two devices that open the shift offline open the same row, and the
+// server re-derives it to refuse any other. A UUIDv5 (RFC 9562).
+export const shiftId = (registerId: Id, day: Day): Id => v5(`${registerId}/${day}`, SHIFT_NAMESPACE)
+
+// open: a sale can go into it. closedAtMidnight: nobody closed it, and the day
+// is over, so it counts as closed with no cash counted.
+export type ShiftState = 'open' | 'closed' | 'closedAtMidnight'
+
+export const shiftState = (shift: Pick<Shift, 'day' | 'closedAt'>, today: Day): ShiftState => {
+  if (shift.closedAt !== null) return 'closed'
+  return shift.day < today ? 'closedAtMidnight' : 'open'
+}
+
+// Microseconds since 1970. Server timestamps carry microseconds, which Date
+// drops, so they are added back from the text. Fits a safe integer until 2255.
+const micros = (at: UtcTimestamp): number => {
+  const fraction = /\.(\d+)Z$/.exec(at)?.[1] ?? ''
+  return new Date(at).getTime() * 1000 + Number(fraction.padEnd(6, '0').slice(3, 6))
+}
+
+// A sale made after its shift closed, or on a later day: the server accepts it
+// (it happened), and the report shows it as "after the close".
+export const isLateSale = (
+  occurredAt: UtcTimestamp,
+  shift: Pick<Shift, 'day' | 'closedAt'>,
+  timeZone: string,
+): boolean =>
+  (shift.closedAt !== null && micros(occurredAt) > micros(shift.closedAt))
+  || dayInZone(occurredAt, timeZone) !== shift.day
+
+// What a shift report needs of a receipt's line: a `sale` movement whose
+// source is the receipt.
+export type ReceiptLine = Pick<StockMovement, 'productId' | 'quantityDelta' | 'unitPriceMinor' | 'sourceType' | 'sourceId'>
+
+// Rounded per line, like the daily report, so the two agree.
+const lineRevenue = (line: ReceiptLine): number => Math.round(-line.quantityDelta * (line.unitPriceMinor ?? 0))
+
+export interface ShiftReport {
+  state: ShiftState
+  receiptCount: number
+  revenueMinor: number
+  // Lines without a price are counted here, not guessed.
+  unpricedLines: number
+  byPaymentMethod: Record<PaymentMethod, number>
+  // Most revenue first.
+  bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number }[]
+  // Most sold first.
+  products: { productId: Id, quantity: number, revenueMinor: number }[]
+  // The opening cash plus cash sales made before the close. A late sale's
+  // money went into the drawer after the count, so it is left out here.
+  expectedCashMinor: number
+  countedCashMinor: number | null
+  // Counted minus expected: negative is a shortage. Null until counted.
+  differenceMinor: number | null
+  lateReceiptIds: Id[]
+}
+
+// One shift's report, from the shift's receipts and their lines. Receipts and
+// lines of other shifts may be passed in; they are left out.
+export const shiftReport = (
+  shift: Shift,
+  receipts: readonly Receipt[],
+  lines: readonly ReceiptLine[],
+  today: Day,
+  timeZone: string,
+): ShiftReport => {
+  const own = receipts.filter((receipt) => receipt.shiftId === shift.id)
+  const ownIds = new Set(own.map((receipt) => receipt.id))
+  const linesOf = new Map<Id, ReceiptLine[]>()
+  for (const line of lines) {
+    if (line.sourceType !== 'receipt' || line.sourceId === null || !ownIds.has(line.sourceId)) continue
+    linesOf.set(line.sourceId, [...linesOf.get(line.sourceId) ?? [], line])
+  }
+
+  const byPaymentMethod: Record<PaymentMethod, number> = { cash: 0, card: 0, transfer: 0 }
+  const sellers = new Map<Id, { sellerId: Id, receiptCount: number, revenueMinor: number }>()
+  const products = new Map<Id, { productId: Id, quantity: number, revenueMinor: number }>()
+  const lateReceiptIds: Id[] = []
+  let revenueMinor = 0
+  let unpricedLines = 0
+  let cashBeforeCloseMinor = 0
+
+  for (const receipt of own) {
+    const receiptLines = linesOf.get(receipt.id) ?? []
+    const total = receiptLines.reduce((sum, line) => sum + lineRevenue(line), 0)
+    const late = isLateSale(receipt.occurredAt, shift, timeZone)
+    if (late) lateReceiptIds.push(receipt.id)
+    else if (receipt.paymentMethod === 'cash') cashBeforeCloseMinor += total
+
+    revenueMinor += total
+    byPaymentMethod[receipt.paymentMethod] += total
+    const seller = sellers.get(receipt.createdBy) ?? { sellerId: receipt.createdBy, receiptCount: 0, revenueMinor: 0 }
+    sellers.set(receipt.createdBy, { ...seller, receiptCount: seller.receiptCount + 1, revenueMinor: seller.revenueMinor + total })
+
+    for (const line of receiptLines) {
+      if (line.unitPriceMinor === null) unpricedLines += 1
+      const product = products.get(line.productId) ?? { productId: line.productId, quantity: 0, revenueMinor: 0 }
+      // Quantities have three decimals: summed in thousandths, like sumStock.
+      const quantity = Math.round((product.quantity - line.quantityDelta) * 1000) / 1000
+      products.set(line.productId, { ...product, quantity, revenueMinor: product.revenueMinor + lineRevenue(line) })
+    }
+  }
+
+  const expectedCashMinor = shift.openingCashMinor + cashBeforeCloseMinor
+  return {
+    state: shiftState(shift, today),
+    receiptCount: own.length,
+    revenueMinor,
+    unpricedLines,
+    byPaymentMethod,
+    bySeller: [...sellers.values()].sort((a, b) => b.revenueMinor - a.revenueMinor),
+    products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenueMinor - a.revenueMinor),
+    expectedCashMinor,
+    countedCashMinor: shift.closingCashMinor,
+    differenceMinor: shift.closingCashMinor === null ? null : shift.closingCashMinor - expectedCashMinor,
+    lateReceiptIds,
+  }
+}

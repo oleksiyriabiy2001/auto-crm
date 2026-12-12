@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Category, Product, ProductBarcode, ShopSettings, StockMovement } from './entities'
+import type { AuditLogEntry, CashRegister, Category, Product, ProductBarcode, Receipt, Shift, ShopSettings, StockMovement } from './entities'
 import type { AuthSession } from './gateway'
 import type { Operation } from './operations'
 import type { Id, UtcTimestamp } from './primitives'
@@ -55,6 +55,23 @@ export interface ShopSettingsRepository {
   // Undefined until the first pull brings it.
   get: () => Promise<ShopSettings | undefined>
   put: (settings: ShopSettings) => Promise<void>
+}
+
+// Cash registers, deleted ones included.
+export interface CashRegisterRepository {
+  list: () => Promise<CashRegister[]>
+  put: (register: CashRegister) => Promise<void>
+}
+
+export interface ShiftRepository {
+  list: () => Promise<Shift[]>
+  put: (shift: Shift) => Promise<void>
+}
+
+// Never edited: a pull only adds receipts.
+export interface ReceiptRepository {
+  list: () => Promise<Receipt[]>
+  put: (receipt: Receipt) => Promise<void>
 }
 
 // pending: not confirmed by the server yet.

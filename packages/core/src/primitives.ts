@@ -26,5 +26,9 @@ export const QuantitySchema = z
   .max(QUANTITY_LIMIT)
   .refine(hasAtMostThreeDecimals, { message: 'Quantity has more than three decimals' })
 
+// A calendar day in the shop's time zone, 'YYYY-MM-DD'.
+export const DaySchema = z.iso.date()
+export type Day = z.infer<typeof DaySchema>
+
 // A trimmed, non-empty string.
 export const TextSchema = z.string().trim().min(1)

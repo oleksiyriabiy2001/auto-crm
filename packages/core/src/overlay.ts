@@ -1,4 +1,4 @@
-import type { Category, Product, ProductBarcode, ShopSettings, StockMovement } from './entities'
+import type { CashRegister, Category, Product, ProductBarcode, Receipt, Shift, ShopSettings, StockMovement } from './entities'
 import type { Operation } from './operations'
 import type { Id } from './primitives'
 
@@ -34,7 +34,7 @@ export interface ReplayContext {
   userId: Id
 }
 
-type Row = Category | Product | ProductBarcode
+type Row = Category | Product | ProductBarcode | CashRegister | Shift | Receipt
 
 // The synced columns of a row that exists only on this device so far.
 // Version 1 is what the server gives a new row.
@@ -52,6 +52,10 @@ class Table<T extends Row> {
 
   constructor(rows: readonly T[]) {
     this.rows = new Map(rows.map((row) => [row.id, { ...row, pending: false }]))
+  }
+
+  get(id: Id): Overlaid<T> | undefined {
+    return this.rows.get(id)
   }
 
   create(row: T): void {
@@ -126,11 +130,94 @@ export const replayCatalog = (
         break
       case 'stock.move':
       case 'settings.update':
+      case 'register.create':
+      case 'register.update':
+      case 'register.delete':
+      case 'shift.open':
+      case 'shift.close':
+      case 'receipt.create':
         break
     }
   }
 
   return { categories: categories.toArray(), products: products.toArray(), barcodes: barcodes.toArray() }
+}
+
+export interface ShiftRows {
+  registers: readonly CashRegister[]
+  shifts: readonly Shift[]
+  receipts: readonly Receipt[]
+}
+
+export interface OverlaidShifts {
+  registers: Overlaid<CashRegister>[]
+  shifts: Overlaid<Shift>[]
+  receipts: Overlaid<Receipt>[]
+}
+
+// Registers, shifts and receipts with the user's unconfirmed operations on
+// top. Opening a shift that exists already (another device opened it) joins
+// it, as on the server; closing a closed shift changes nothing.
+export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], context: ReplayContext): OverlaidShifts => {
+  const registers = new Table(rows.registers)
+  const shifts = new Table(rows.shifts)
+  const receipts = new Table(rows.receipts)
+
+  for (const operation of operations) {
+    const at = operation.clientTimestamp
+    switch (operation.type) {
+      case 'register.create': {
+        const { id, ...fields } = operation.payload
+        registers.create({ ...newRow(id, operation, context), ...fields })
+        break
+      }
+      case 'register.update':
+        registers.change(operation.payload.id, { ...operation.payload.changes, updatedAt: at })
+        break
+      case 'register.delete':
+        registers.change(operation.payload.id, { deletedAt: at, updatedAt: at })
+        break
+      case 'shift.open': {
+        const { id, ...fields } = operation.payload
+        shifts.create({
+          ...newRow(id, operation, context),
+          ...fields,
+          openedBy: context.userId,
+          closedAt: null,
+          closedBy: null,
+          closingCashMinor: null,
+        })
+        break
+      }
+      case 'shift.close': {
+        const { id, closingCashMinor, closedAt } = operation.payload
+        if (shifts.get(id)?.closedAt === null) {
+          shifts.change(id, { closingCashMinor, closedAt, closedBy: context.userId, updatedAt: at })
+        }
+        break
+      }
+      case 'receipt.create': {
+        const { id, shiftId, paymentMethod, currency, occurredAt } = operation.payload
+        receipts.create({ ...newRow(id, operation, context), shiftId, paymentMethod, currency, occurredAt, createdBy: context.userId })
+        break
+      }
+      case 'category.create':
+      case 'category.update':
+      case 'category.delete':
+      case 'category.restore':
+      case 'product.create':
+      case 'product.update':
+      case 'product.delete':
+      case 'product.restore':
+      case 'barcode.add':
+      case 'barcode.remove':
+      case 'stock.move':
+      case 'settings.update':
+        break
+    }
+  }
+
+  return { registers: registers.toArray(), shifts: shifts.toArray(), receipts: receipts.toArray() }
 }
 
 // The shop's settings with the user's unconfirmed edits on top. The server
@@ -160,17 +247,65 @@ export const pendingMovements = (
 ): Overlaid<StockMovement>[] => {
   const movements: Overlaid<StockMovement>[] = []
   for (const operation of operations) {
-    if (operation.type !== 'stock.move' || knownIds.has(operation.payload.id)) continue
-    const { id, ...fields } = operation.payload
-    movements.push({
-      ...newRow(id, operation, context),
-      ...fields,
-      createdBy: context.userId,
-      deviceId: operation.deviceId,
-      sourceType: null,
-      sourceId: null,
-      pending: true,
-    })
+    if (operation.type === 'stock.move' && !knownIds.has(operation.payload.id)) {
+      const { id, ...fields } = operation.payload
+      movements.push({
+        ...newRow(id, operation, context),
+        ...fields,
+        createdBy: context.userId,
+        deviceId: operation.deviceId,
+        sourceType: null,
+        sourceId: null,
+        pending: true,
+      })
+    }
+    if (operation.type === 'receipt.create') {
+      const { id: receiptId, currency, occurredAt, lines } = operation.payload
+      for (const { id, ...line } of lines) {
+        if (knownIds.has(id)) continue
+        movements.push({
+          ...newRow(id, operation, context),
+          ...line,
+          type: 'sale',
+          currency,
+          note: null,
+          occurredAt,
+          createdBy: context.userId,
+          deviceId: operation.deviceId,
+          sourceType: 'receipt',
+          sourceId: receiptId,
+          pending: true,
+        })
+      }
+    }
   }
   return movements
+}
+
+// The ids of the movements an operation adds to the ledger, so a caller can
+// tell which of them the ledger holds already.
+export const operationMovementIds = (operation: Operation): Id[] => {
+  switch (operation.type) {
+    case 'stock.move':
+      return [operation.payload.id]
+    case 'receipt.create':
+      return operation.payload.lines.map((line) => line.id)
+    case 'category.create':
+    case 'category.update':
+    case 'category.delete':
+    case 'category.restore':
+    case 'product.create':
+    case 'product.update':
+    case 'product.delete':
+    case 'product.restore':
+    case 'barcode.add':
+    case 'barcode.remove':
+    case 'settings.update':
+    case 'register.create':
+    case 'register.update':
+    case 'register.delete':
+    case 'shift.open':
+    case 'shift.close':
+      return []
+  }
 }

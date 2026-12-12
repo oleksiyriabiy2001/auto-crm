@@ -17,6 +17,8 @@ export type Capability
     | 'viewReports' // see cost prices, analytics and the audit log
     | 'importExport' // import and export CSV
     | 'manageSettings' // edit the shop's settings
+    | 'manageRegisters' // add, rename and delete cash registers
+    | 'workShifts' // open and close shifts
     | 'manageUsers' // manage the shop's users
 
 const ALL: readonly Role[] = ['staff', 'admin', 'super_admin']
@@ -36,6 +38,8 @@ const PERMISSIONS: Record<Capability, readonly Role[]> = {
   viewReports: ADMINS,
   importExport: ADMINS,
   manageSettings: ADMINS,
+  manageRegisters: ADMINS,
+  workShifts: ALL,
   manageUsers: SUPER_ADMIN,
 }
 

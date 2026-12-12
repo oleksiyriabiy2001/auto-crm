@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Operation } from './operations'
 import { movementCapability, OperationSchema, requiredCapability } from './operations'
+import { shiftId } from './shifts'
 
 const envelope = {
   id: '01890a5d-ac96-774b-bcce-b302099a8060',
@@ -10,6 +11,30 @@ const envelope = {
 const productId = '01890a5d-ac96-774b-bcce-b302099a8062'
 const categoryId = '01890a5d-ac96-774b-bcce-b302099a8065'
 const tenantId = '01890a5d-ac96-774b-bcce-b302099a8066'
+const registerId = '01890a5d-ac96-774b-bcce-b302099a8067'
+const receiptId = '01890a5d-ac96-774b-bcce-b302099a8068'
+const lineId = '01890a5d-ac96-774b-bcce-b302099a8069'
+
+const openShift = (id = shiftId(registerId, '2026-12-12')) => ({
+  ...envelope,
+  type: 'shift.open',
+  payload: { id, registerId, day: '2026-12-12', openingCashMinor: 50_000, currency: 'UAH', openedAt: '2026-12-12T06:00:00Z' },
+})
+
+const receiptLine = (fields: object = {}) => ({ id: lineId, productId, quantityDelta: -1, unitPriceMinor: 29_000, unitCostMinor: 18_000, ...fields })
+const createReceipt = (fields: object = {}) => ({
+  ...envelope,
+  type: 'receipt.create',
+  payload: {
+    id: receiptId,
+    shiftId: shiftId(registerId, '2026-12-12'),
+    paymentMethod: 'cash',
+    currency: 'UAH',
+    occurredAt: '2026-12-12T10:00:00Z',
+    lines: [receiptLine()],
+    ...fields,
+  },
+})
 
 const productFields = {
   sku: null,
@@ -125,6 +150,33 @@ describe('OperationSchema', () => {
     expect(OperationSchema.safeParse(update({ legalName: null })).success).toBe(true)
   })
 
+  it('accepts a shift opened under the id its register and day give, and no other', () => {
+    expect(OperationSchema.safeParse(openShift()).success).toBe(true)
+    expect(OperationSchema.safeParse(openShift(shiftId(registerId, '2026-12-13'))).success).toBe(false)
+    expect(OperationSchema.safeParse(openShift(receiptId)).success).toBe(false)
+  })
+
+  it('accepts a receipt with sale lines only', () => {
+    expect(OperationSchema.safeParse(createReceipt()).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ lines: [] })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 1 })] })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 0 })] })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ paymentMethod: 'credit' })).success).toBe(false)
+  })
+
+  it('needs a distinct id for the receipt and each line', () => {
+    expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine(), receiptLine()] })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ id: receiptId })] })).success).toBe(false)
+  })
+
+  it('requires a base version on register edits and deletes', () => {
+    for (const [type, payload] of [['register.update', { id: registerId, changes: { name: 'Каса 2' } }], ['register.delete', { id: registerId }]] as const) {
+      const op = { ...envelope, type, payload }
+      expect(OperationSchema.safeParse(op).success).toBe(false)
+      expect(OperationSchema.safeParse({ ...op, baseVersion: 1 }).success).toBe(true)
+    }
+  })
+
   it('rejects an unknown operation type', () => {
     expect(OperationSchema.safeParse({ ...envelope, type: 'product.merge', payload: { id: productId } }).success).toBe(false)
   })
@@ -149,6 +201,12 @@ describe('requiredCapability', () => {
     [stockMove('adjustment', -1, 'Брак'), 'adjustStock'],
     [stockMove('write_off', -1), 'adjustStock'],
     [{ ...envelope, type: 'settings.update', baseVersion: 1, payload: { id: tenantId, changes: { defaultMinStock: 2 } } }, 'manageSettings'],
+    [{ ...envelope, type: 'register.create', payload: { id: registerId, name: 'Каса 1' } }, 'manageRegisters'],
+    [{ ...envelope, type: 'register.update', baseVersion: 1, payload: { id: registerId, changes: { name: 'Каса 2' } } }, 'manageRegisters'],
+    [{ ...envelope, type: 'register.delete', baseVersion: 1, payload: { id: registerId } }, 'manageRegisters'],
+    [openShift(), 'workShifts'],
+    [{ ...envelope, type: 'shift.close', payload: { id: shiftId(registerId, '2026-12-12'), closingCashMinor: 0, closedAt: '2026-12-12T18:00:00Z' } }, 'workShifts'],
+    [createReceipt(), 'recordMovement'],
   ])('%#: needs %s', (input, capability) => {
     expect(requiredCapability(parse(input))).toBe(capability)
   })

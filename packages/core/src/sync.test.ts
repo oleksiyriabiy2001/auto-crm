@@ -48,7 +48,7 @@ describe('PullRequestSchema', () => {
 describe('PullResponseSchema', () => {
   it('accepts an empty batch', () => {
     const response = {
-      changes: { categories: [], products: [], productBarcodes: [], stockMovements: [], shopSettings: [] },
+      changes: { categories: [], products: [], productBarcodes: [], stockMovements: [], shopSettings: [], cashRegisters: [], shifts: [], receipts: [] },
       cursor: '1042',
       hasMore: false,
     }

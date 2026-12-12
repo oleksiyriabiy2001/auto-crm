@@ -134,6 +134,7 @@ describe('ShopSettingsSchema', () => {
     taxId: '1234567890',
     iban: 'UA213223130000026007233566001',
     defaultMinStock: 2.5,
+    shiftsEnabled: true,
   }
 
   it('accepts filled settings and settings with only a name', () => {
