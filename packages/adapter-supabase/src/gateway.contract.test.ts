@@ -29,6 +29,8 @@ const createShop = async (name: string): Promise<ContractShop> => {
   const runId = crypto.randomUUID()
   const tenantId = crypto.randomUUID()
   await must(admin.from('tenants').insert({ id: tenantId, name }))
+  // provision_shop creates the settings row with the shop.
+  await must(admin.from('shop_settings').insert({ id: tenantId, tenant_id: tenantId, display_name: name }))
 
   const createUser = async (role: 'admin' | 'staff') => {
     const email = `${role}-${runId}@contract.test`

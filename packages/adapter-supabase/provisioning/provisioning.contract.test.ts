@@ -59,6 +59,9 @@ describe('provisioning', () => {
     expect(bootstrap.tenant).toMatchObject({ id: shop.tenantId, name: 'СТО Провізія', status: 'active' })
     expect(bootstrap.membership).toMatchObject({ userId: shop.userId, role: 'super_admin' })
     expect(bootstrap.profile.displayName).toBe('Олег')
+
+    const settings = (await gateway.pullChanges({ cursor: null })).changes.shopSettings
+    expect(settings).toStrictEqual([expect.objectContaining({ id: shop.tenantId, displayName: 'СТО Провізія', version: 1 })])
   })
 
   it('adds staff to an existing shop', async () => {

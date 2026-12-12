@@ -2,7 +2,7 @@
 // Every adapter runs it against a real backend: Supabase now, the Node.js
 // backend before cutover. It only talks to the gateway interface.
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { AuditLogEntry, Operation, ProductFields, PullResponse, RemoteGateway } from '@auto-crm/core'
+import type { AuditLogEntry, Operation, ProductFields, PullResponse, RemoteGateway, ShopSettings, ShopSettingsFields } from '@auto-crm/core'
 
 // Available in browsers and Node; declared here because this package has
 // neither DOM nor Node types.
@@ -22,7 +22,8 @@ export interface ContractShop {
 }
 
 export interface ContractHarness {
-  // Provisions two new, empty shops, each with an active admin and staff.
+  // Provisions two new, empty shops, each with an active admin and staff and
+  // the settings row the server creates with a shop.
   createShops: () => Promise<{ shopA: ContractShop, shopB: ContractShop }>
   // A gateway whose backend cannot be reached, as when the device is offline.
   createUnreachableGateway: () => RemoteGateway
@@ -103,6 +104,15 @@ const moveStock = (productId: string, type: 'receive' | 'sale' | 'adjustment', q
   },
 })
 
+// The shop's settings row is its own id. Edits are last write wins, so the
+// base version need not be the latest.
+const updateSettings = (tenantId: string, changes: Partial<ShopSettingsFields>): Operation => ({
+  ...envelope(),
+  type: 'settings.update',
+  baseVersion: 1,
+  payload: { id: tenantId, changes },
+})
+
 // "accepted", "duplicate" or the rejection reason of a single operation.
 const outcome = async (gateway: RemoteGateway, operation: Operation): Promise<string | undefined> => {
   const { results } = await gateway.pushOperations({ operations: [operation] })
@@ -132,6 +142,10 @@ const pullAuditAll = async (gateway: RemoteGateway, cursor: string | null = null
   }
   return { entries, cursor: page.cursor }
 }
+
+// Every settings row a user receives from a full pull.
+const pulledSettings = async (gateway: RemoteGateway): Promise<ShopSettings[]> =>
+  (await pullAll(gateway)).flatMap((page) => page.changes.shopSettings)
 
 const productIds = (pages: PullResponse[]): string[] =>
   pages.flatMap((page) => page.changes.products.map((product) => product.id))
@@ -252,6 +266,8 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         ['admin', 'creates a category', 'accepted', () => createCategory(newId(), 'By admin')],
         ['admin', 'edits a product', 'accepted', () => updateProduct(productId, 'Edited')],
         ['admin', 'records an adjustment', 'accepted', () => moveStock(productId, 'adjustment', 1, 'Перерахунок')],
+        ['staff', 'edits the shop settings', 'forbidden', () => updateSettings(shopA.tenantId, { phone: '0' })],
+        ['admin', 'edits the shop settings', 'accepted', () => updateSettings(shopA.tenantId, { address: 'Київ' })],
       ] as const)('%s %s: %s', async (role, _, expected, operation) => {
         expect(await outcome(shopA[role].gateway, operation())).toBe(expected)
       })
@@ -283,6 +299,46 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(await outcome(shopA.admin.gateway, createCategory(newId(), 'Sneaky', categoryB))).toBe('notFound')
         const idsInA = (await pullAll(shopA.staff.gateway)).flatMap((page) => page.changes.categories.map((category) => category.id))
         expect(idsInA).not.toContain(categoryB)
+      })
+    })
+
+    describe('shop settings', () => {
+      it('each shop receives only its own settings row', async () => {
+        expect((await pulledSettings(shopA.staff.gateway)).map((row) => row.id)).toStrictEqual([shopA.tenantId])
+        expect((await pulledSettings(shopB.staff.gateway)).map((row) => row.id)).toStrictEqual([shopB.tenantId])
+      })
+
+      it('an admin\'s edit reaches staff, field by field, with a new version', async () => {
+        const [before] = await pulledSettings(shopA.staff.gateway)
+        const changes = { phone: '+380 44 000 00 00', iban: 'UA213223130000026007233566001', taxId: '12345678', defaultMinStock: 2.5 }
+        expect(await outcome(shopA.admin.gateway, updateSettings(shopA.tenantId, changes))).toBe('accepted')
+
+        const [after] = await pulledSettings(shopA.staff.gateway)
+        expect(after).toMatchObject({ ...changes, displayName: before?.displayName })
+        expect(after?.version).toBe((before?.version ?? 0) + 1)
+      })
+
+      it('rejects an IBAN whose checksum is wrong', async () => {
+        expect(await outcome(shopA.admin.gateway, updateSettings(shopA.tenantId, { iban: 'UA213223130000026007233566002' })))
+          .toBe('invalidPayload')
+      })
+
+      it('a user of shop A cannot change shop B settings', async () => {
+        expect(await outcome(shopA.admin.gateway, updateSettings(shopB.tenantId, { displayName: 'Hacked' }))).toBe('notFound')
+        expect((await pulledSettings(shopB.staff.gateway))[0]?.displayName).not.toBe('Hacked')
+      })
+
+      it('an admin pulls a settings edit with the old and new values', async () => {
+        const { cursor } = await pullAuditAll(shopA.admin.gateway)
+        expect(await outcome(shopA.admin.gateway, updateSettings(shopA.tenantId, { legalName: 'ФОП Тест' }))).toBe('accepted')
+        const { entries } = await pullAuditAll(shopA.admin.gateway, cursor)
+        expect(entries).toMatchObject([{
+          entity: 'shop_settings',
+          action: 'update',
+          entityId: shopA.tenantId,
+          actorId: shopA.admin.userId,
+          changes: { legalName: { old: null, new: 'ФОП Тест' } },
+        }])
       })
     })
 
