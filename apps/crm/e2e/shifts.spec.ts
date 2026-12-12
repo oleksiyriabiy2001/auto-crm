@@ -1,0 +1,140 @@
+import type { BrowserContext, Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+
+import { ADMIN, openProduct, PRODUCT, signIn, STAFF, waitForServiceWorker, waitForSync } from './helpers'
+
+// Cash registers and shifts, part A. The tests share the seeded shop with
+// every other spec, so this one turns shifts off and deletes its register
+// before it ends.
+
+const unique = () => crypto.randomUUID().slice(0, 8)
+
+// Back online until the changes made offline reached the server: the status
+// line's unsynced count, seen while still offline, is gone. Seen first,
+// because a count not shown yet would pass at once with changes still waiting.
+const goOnline = async (context: BrowserContext, page: Page): Promise<void> => {
+  await expect(page.getByText(/Не синхронізовано: \d/)).toBeVisible()
+  await context.setOffline(false)
+  await expect(page.getByText(/Не синхронізовано: \d/)).toBeHidden({ timeout: 15_000 })
+}
+
+// The change just made on this page reached the server: its badge shows from
+// the save (the sync waits 500 ms after a write) until the server has it.
+const pageSynced = async (page: Page): Promise<void> => {
+  const badge = page.getByRole('main').getByText('Не синхронізовано', { exact: true })
+  await expect(badge.first()).toBeVisible()
+  await expect(badge).toHaveCount(0, { timeout: 15_000 })
+}
+
+const chooseRegister = async (page: Page, register: string): Promise<void> => {
+  await page.goto('/shift')
+  await page.getByLabel('Каса на цьому пристрої').selectOption({ label: register })
+}
+
+const openShift = async (page: Page, cash: string): Promise<void> => {
+  await page.getByLabel('Гроші в касі на початку, грн').fill(cash)
+  await page.getByRole('button', { name: 'Відкрити зміну' }).click()
+  await expect(page.getByText(/Зміну відкрито о/)).toBeVisible()
+}
+
+const sell = async (page: Page, payment: string): Promise<void> => {
+  await page.getByRole('link', { name: 'Товари', exact: true }).click()
+  await openProduct(page, PRODUCT)
+  await page.getByLabel('Тип').selectOption({ label: 'Продаж' })
+  await page.getByLabel('Кількість').fill('1')
+  await page.getByLabel('Спосіб оплати').selectOption({ label: payment })
+  await page.getByRole('button', { name: 'Записати', exact: true }).click()
+  await expect(page.getByText('Записано: Продаж')).toBeVisible()
+}
+
+test('two devices open one shift offline and sell; the admin\'s report adds it up, late sale included', async ({ browser }) => {
+  // Two devices, offline and back, twice: longer than the usual limit.
+  test.setTimeout(90_000)
+  const register = `Каса ${unique()}`
+  const adminContext = await browser.newContext()
+  const admin = await adminContext.newPage()
+  await signIn(admin, ADMIN)
+  await waitForSync(admin)
+  await waitForServiceWorker(admin)
+
+  // The admin turns shifts on and adds a register.
+  await admin.goto('/settings')
+  await expect(admin.getByLabel('Назва магазину')).not.toHaveValue('')
+  await admin.getByLabel('Увімкнути каси та зміни').check()
+  await admin.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(admin.getByText('Налаштування збережено')).toBeVisible()
+  await admin.getByRole('textbox', { name: 'Нова каса' }).fill(register)
+  await admin.getByRole('button', { name: 'Додати касу' }).click()
+  await expect(admin.getByText(register, { exact: true })).toBeVisible()
+  await pageSynced(admin)
+
+  const staffContext = await browser.newContext()
+  const staff = await staffContext.newPage()
+  await signIn(staff, STAFF)
+  await waitForSync(staff)
+  await waitForServiceWorker(staff)
+
+  // Both devices at the same register, offline: each opens the shift and sells.
+  await chooseRegister(admin, register)
+  await chooseRegister(staff, register)
+  await adminContext.setOffline(true)
+  await staffContext.setOffline(true)
+  await openShift(staff, '300')
+  await sell(staff, 'Картка')
+  await openShift(admin, '500')
+  await sell(admin, 'Готівка')
+
+  // The staff device reaches the server first, so its opening stays.
+  await goOnline(staffContext, staff)
+  await goOnline(adminContext, admin)
+
+  // The admin's device goes offline again; meanwhile staff close the shift
+  // with the count, never shown what it should be.
+  await adminContext.setOffline(true)
+  await staff.goto('/shift')
+  await expect(staff.getByText(/Зміну відкрито о/)).toBeVisible()
+  await expect(staff.getByText(/Має бути/)).toHaveCount(0)
+  await staff.getByLabel('Гроші в касі зараз, грн').fill('590')
+  await staff.getByRole('button', { name: 'Закрити зміну' }).click()
+  await staff.getByRole('dialog').getByRole('button', { name: 'Закрити зміну' }).click()
+  await expect(staff.getByText(/Зміну закрито о/)).toBeVisible()
+  await pageSynced(staff)
+
+  // The offline admin device still sells: after the close, so it is late.
+  await sell(admin, 'Готівка')
+  await goOnline(adminContext, admin)
+
+  // Staff cannot open the report.
+  await staff.goto('/reports/shifts')
+  await expect(staff.getByRole('heading', { name: 'Товари' })).toBeVisible()
+
+  // The admin's report: both sellers, totals by payment, cash compared, the
+  // late sale shown and left out of the expected cash.
+  await admin.goto('/reports')
+  await admin.getByRole('link', { name: 'Зміни' }).click()
+  const card = admin.getByRole('region', { name: register })
+  await expect(card.getByText('Перераховано', { exact: true })).toBeVisible()
+  await expect(card.getByText('Каса зійшлася.')).toBeVisible()
+  await expect(card.getByText(/^Продажі після закриття зміни: 1/)).toBeVisible()
+  await expect(card.getByRole('row').filter({ hasText: 'Андрій Адмін' })).toContainText('чеків: 2')
+  await expect(card.getByRole('row').filter({ hasText: 'Сергій Механік' })).toContainText('чеків: 1')
+  await expect(card.getByRole('row').filter({ hasText: 'Картка' })).toContainText('290,00')
+  await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('580,00')
+  await expect(card.getByText('На початку зміни: 300,00 грн.')).toBeVisible()
+  await card.screenshot({ path: 'test-results/shift-report.png' })
+
+  // Back as the seed left it: the register gone, then shifts off. Changes are
+  // sent in order, so once the settings are synced the deletion is too.
+  await admin.goto('/settings')
+  await expect(admin.getByLabel('Назва магазину')).not.toHaveValue('')
+  await admin.getByRole('listitem').filter({ hasText: register }).getByRole('button', { name: 'Видалити' }).click()
+  await admin.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
+  await expect(admin.getByText(register, { exact: true })).toBeHidden()
+  await admin.getByLabel('Увімкнути каси та зміни').uncheck()
+  await admin.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(admin.getByText('Налаштування збережено')).toBeVisible()
+  await pageSynced(admin)
+
+  await staffContext.close()
+  await adminContext.close()
+})

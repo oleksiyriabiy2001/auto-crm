@@ -1,9 +1,10 @@
 import { shiftId } from '@auto-crm/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ReceiptService } from './receipt.service'
 import { ShiftService } from './shift.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverRegister, serverSettings, serverShift, TEST_NOW, TEST_USER, testId } from './test-shop'
+import { createTestShop, serverProduct, serverRegister, serverSettings, serverShift, TEST_NOW, TEST_USER, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -100,5 +101,27 @@ describe('ShiftService shifts', () => {
     const service = await open()
     expect(await service.saleContext(testId(9))).toStrictEqual({ register: null, shift: null, state: 'notOpened' })
     expect(await service.saleContext(null)).toStrictEqual({ register: null, shift: null, state: 'notOpened' })
+  })
+})
+
+describe('ShiftService.day', () => {
+  it('gathers the day\'s shifts with their receipts and lines, unsynced ones included', async () => {
+    const service = await open('admin', {
+      shifts: [serverShift(REGISTER), serverShift(REGISTER, { id: shiftId(REGISTER, '2026-11-21'), day: '2026-11-21' })],
+      products: [serverProduct(testId(10), { name: 'Фільтр' })],
+    })
+    await new ReceiptService(shop.access, service).create({ shiftId: SHIFT, paymentMethod: 'card', lines: [{ productId: testId(10), quantity: 2 }] })
+
+    const day = await service.day('2026-11-22')
+    expect(day.today).toBe('2026-11-22')
+    expect(day.shifts.map(({ shift, registerName }) => [shift.id, registerName])).toStrictEqual([[SHIFT, 'Каса 1']])
+    expect(day.receipts).toMatchObject([{ shiftId: SHIFT, paymentMethod: 'card', pending: true }])
+    expect(day.lines).toMatchObject([{ productId: testId(10), quantityDelta: -2, sourceType: 'receipt', sourceId: day.receipts[0]?.id }])
+    expect(day.productNames.get(testId(10))).toBe('Фільтр')
+  })
+
+  it('is for admins only', async () => {
+    const service = await open('staff')
+    await expect(service.day('2026-11-22')).rejects.toMatchObject({ code: 'forbidden' })
   })
 })

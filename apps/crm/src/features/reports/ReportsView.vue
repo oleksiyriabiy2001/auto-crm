@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays } from '@lucide/vue'
+import { CalendarDays, Wallet } from '@lucide/vue'
 import type { Id, ReportBucket } from '@auto-crm/core'
 import { dataQuality, dayInZone, lowStock, movementsByPeriod, productsInCategory, slowStock, stockOverview, topMovers } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
@@ -17,6 +17,7 @@ import { formatDay, formatQuantity, SHOP_TIME_ZONE } from '@/shared/utils/format
 import { serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
 import { reportService } from '@/shared/services/report.service'
+import { settingsService } from '@/shared/services/settings.service'
 
 // SPEC "Analytics" (admins; the route checks the role): reports computed on
 // this device from the local ledger, so they work offline. Each report is its
@@ -26,6 +27,8 @@ const DEFAULT_DAYS = 84 // twelve weeks
 
 const { t } = useI18n()
 const data = useLiveQuery(() => reportService.load())
+const settings = useLiveQuery(() => settingsService.get())
+const shiftsEnabled = computed(() => settings.data.value?.shiftsEnabled ?? false)
 
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
 
@@ -92,13 +95,23 @@ const quality = computed(() => {
       <h1 class="text-2xl font-bold tracking-tight">
         {{ t('reports.title') }}
       </h1>
-      <AppButton
-        variant="secondary"
-        :to="{ name: 'daily-report' }"
-      >
-        <CalendarDays />
-        {{ t('reports.daily.title') }}
-      </AppButton>
+      <div class="flex flex-wrap gap-2">
+        <AppButton
+          v-if="shiftsEnabled"
+          variant="secondary"
+          :to="{ name: 'shifts-report' }"
+        >
+          <Wallet />
+          {{ t('reports.shifts.title') }}
+        </AppButton>
+        <AppButton
+          variant="secondary"
+          :to="{ name: 'daily-report' }"
+        >
+          <CalendarDays />
+          {{ t('reports.daily.title') }}
+        </AppButton>
+      </div>
     </div>
     <p class="text-sm text-ink-muted">
       {{ t('reports.hint') }}

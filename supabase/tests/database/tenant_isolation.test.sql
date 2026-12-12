@@ -2,7 +2,7 @@
 -- can write any table directly.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(48);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: shop A (admin, staff), shop B (admin), and a user with no shop.
@@ -169,6 +169,9 @@ select is(
 set local request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-00000000a002';
 select is(public.bootstrap() -> 'tenant' ->> 'id', 'aaaaaaaa-0000-4000-8000-000000000000', 'bootstrap returns the caller''s shop');
 select is(public.bootstrap() -> 'membership' ->> 'role', 'staff', 'bootstrap returns the caller''s role');
+select is(public.bootstrap() -> 'members',
+  '[{"userId": "aaaaaaaa-0000-4000-8000-00000000a001", "displayName": "A admin"}, {"userId": "aaaaaaaa-0000-4000-8000-00000000a002", "displayName": "A staff"}]'::jsonb,
+  'bootstrap names the shop''s members, and no one from another shop');
 
 -- ---------------------------------------------------------------------------
 -- Shop B is untouched by everything above.

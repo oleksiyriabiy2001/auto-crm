@@ -252,6 +252,12 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(profile.id).toBe(shopA.staff.userId)
         expect(membership.role).toBe('staff')
       })
+
+      it('names the shop\'s members, and no one from another shop', async () => {
+        const { members } = await shopA.staff.gateway.bootstrap()
+        expect(members.map((member) => member.userId).sort()).toStrictEqual([shopA.admin.userId, shopA.staff.userId].sort())
+        expect(members.every((member) => member.displayName.length > 0)).toBe(true)
+      })
     })
 
     describe('tenant isolation', () => {

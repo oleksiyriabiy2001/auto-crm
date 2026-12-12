@@ -205,6 +205,18 @@ describe('DexieDeviceRepository', () => {
     expect(await device.getBootstrap(FAKE_USER)).toStrictEqual(gateway.bootstrapResponse)
   })
 
+  it('reads a bootstrap saved by an older version, without members, as having none', async () => {
+    const { tenant, profile, membership } = gateway.bootstrapResponse
+    const older = { tenant, profile, membership }
+    await deviceDb.bootstraps.put({ userId: FAKE_USER, bootstrap: older as typeof gateway.bootstrapResponse, onlineAt: '2026-11-22T10:00:00.000Z' })
+    expect(await device.getBootstrap(FAKE_USER)).toStrictEqual({ ...older, members: [] })
+  })
+
+  it('ignores a saved bootstrap that is not one', async () => {
+    await deviceDb.bootstraps.put({ userId: FAKE_USER, bootstrap: { tenant: null } as unknown as typeof gateway.bootstrapResponse, onlineAt: '2026-11-22T10:00:00.000Z' })
+    expect(await device.getBootstrap(FAKE_USER)).toBeUndefined()
+  })
+
   it('keeps the last session until it is cleared', async () => {
     expect(await device.getLastSession()).toBeUndefined()
     await device.saveLastSession(session)

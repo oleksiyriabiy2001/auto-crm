@@ -84,6 +84,7 @@ export class FakeGateway implements RemoteGateway {
     tenant: { id: FAKE_TENANT, name: 'Shop A', status: 'active' },
     profile: { id: FAKE_USER, displayName: 'Staff' },
     membership: { id: '0190a5d0-0000-7000-8000-0000000000b1', tenantId: FAKE_TENANT, userId: FAKE_USER, role: 'staff', isActive: true },
+    members: [{ userId: FAKE_USER, displayName: 'Staff' }],
   }
 
   bootstrap(): Promise<BootstrapResponse> {

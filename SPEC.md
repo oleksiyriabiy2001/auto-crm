@@ -17,10 +17,11 @@ Terms used below: a **tenant** is one shop that bought the product, a **user** i
 - CSV import of a shop's existing product list, so onboarding a new shop is fast
 - Multi-tenant data isolation, with accounts created manually by the platform owner after payment
 - Shop settings: the shop's details for printouts and a default low-stock threshold
+- Cash registers and shifts (non-fiscal, optional per shop): sales recorded as receipts with a payment method and seller, and a shift report with the cash expected and counted
 
 ### Out of scope for v1
 
-Customers, vehicles and work orders; invoices and payments; the customer portal (online product reservations and service appointments); in-app billing or license checks; languages other than Ukrainian; currencies other than UAH; multiple warehouses or branches per shop.
+Customers, vehicles and work orders; invoices; fiscal receipts (РРО/ПРРО) and payment processing; the customer portal (online product reservations and service appointments); in-app billing or license checks; languages other than Ukrainian; currencies other than UAH; multiple warehouses or branches per shop.
 
 ### Key decisions
 
@@ -87,7 +88,7 @@ Every device keeps a full copy of its shop's catalog and records changes as oper
 
 ### How it works
 
-1. On first sign-in the app downloads the shop's products, barcodes and movements into IndexedDB (`bootstrap`).
+1. On first sign-in the app learns the user's shop, role and the shop's members (`bootstrap`), then downloads the shop's data into IndexedDB.
 2. Every write is saved locally at once and appended to an outbox as an operation with a client-generated UUID.
 3. When online, the sync engine pushes the outbox in order. The server applies each operation once, using the UUID to ignore repeats, and answers accepted or rejected per operation.
 4. The engine then pulls everything changed since its last cursor and merges it into the local database.
@@ -103,6 +104,8 @@ Every device keeps a full copy of its shop's catalog and records changes as oper
 | Categories | Name and parent are last write wins, like products. A move that would put a category under its own descendant is rejected and lands in "needs attention". Deleting a category keeps its products and subcategories pointing at it, so a restore brings the tree back. | Two offline moves must never form a loop. |
 | Barcodes | Unique per `(tenant_id, barcode)`. If two offline devices attach one barcode to different products, the later push is rejected and lands in a "needs attention" list. | A barcode must point to one product. |
 | Negative stock | Allowed and flagged. | A sale already happened in the real world; the app must not reject it. |
+| Shifts | One per register per shop day. Its id is derived from the register and the day, so two devices opening it offline open the same shift: the second opening joins the first and the first opening cash stays. The first close stays. | Two offline devices at one register never split its shift. |
+| Sales into a closed shift | Accepted, and shown in the shift report as "after the close". Only the device refuses to sell without an open shift. | Like negative stock: the sale happened. |
 | Permissions | The server re-checks the role at push time. Operations from a user who lost rights while offline are rejected and listed in "needs attention". | Offline devices cannot bypass role changes. |
 
 ### Sessions while offline
@@ -129,11 +132,11 @@ The whole backend surface for sync is three calls, defined as zod schemas in `co
 - `pull(cursor)` returns rows changed since the cursor, including tombstones, and the new cursor. Every synced row carries a monotonically increasing `server_seq`.
 - `pullAuditLog(cursor)` returns audit log entries after the device's separate audit cursor, to admins only (staff get empty pages). The audit log has its own cursor because the local database and its cursor belong to the shop: on a device an admin and a staff member share, staff pulls must not skip entries the admin has not received.
 
-Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`, `settings.update`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
+Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`, `settings.update`, `register.create`, `register.update`, `register.delete`, `shift.open`, `shift.close`, `receipt.create`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
 
 ## Data model
 
-Nine tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
+Twelve tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
 
 ### Conventions
 
@@ -153,7 +156,10 @@ Nine tables cover v1. Stock is a ledger of movements, so the current quantity of
 | `categories` | `id`, `tenant_id`, `name`, `parent_id` | Optional simple tree |
 | `products` | `id`, `tenant_id`, `sku`, `name`, `description`, `category_id`, `unit` (pcs, l, kg, set, m), `cost_price_minor`, `sale_price_minor`, `currency`, `min_stock`, `location_note`, `is_active` | `sku` unique per tenant when set |
 | `product_barcodes` | `id`, `tenant_id`, `product_id`, `barcode`, `symbology` | Unique per `(tenant_id, barcode)`; several barcodes per product allowed |
-| `stock_movements` | `id`, `tenant_id`, `product_id`, `type`, `quantity_delta`, `unit_cost_minor`, `unit_price_minor`, `note`, `occurred_at`, `created_by`, `device_id`, `source_type`, `source_id` | Never edited or deleted |
+| `stock_movements` | `id`, `tenant_id`, `product_id`, `type`, `quantity_delta`, `unit_cost_minor`, `unit_price_minor`, `note`, `occurred_at`, `created_by`, `device_id`, `source_type`, `source_id` | Never edited or deleted. A receipt's lines are `sale` movements with `source_type` `receipt` |
+| `cash_registers` | `id`, `tenant_id`, `name` | Soft delete; a deleted register keeps its shifts and receipts |
+| `shifts` | `id` (derived from the register and day), `tenant_id`, `register_id`, `day`, `opened_at`, `opened_by`, `opening_cash_minor`, `closed_at`, `closed_by`, `closing_cash_minor`, `currency` | One per register per shop day; never deleted. Left open, it ends at midnight |
+| `receipts` | `id`, `tenant_id`, `shift_id`, `payment_method` (cash, card, transfer), `occurred_at`, `created_by` (the seller), `currency` | One customer's purchase; never edited or deleted |
 | `shop_settings` | `id` (the tenant's id), `tenant_id`, `display_name`, `legal_name`, `address`, `phone`, `email`, `tax_id`, `iban`, `default_min_stock` | One per shop, created by the server with the shop and never deleted; devices only update it. `display_name` starts as `tenants.name`, which stays the platform owner's |
 | `audit_log` | `id`, `tenant_id`, `actor_id`, `entity`, `entity_id`, `action`, `changes`, `at` | Written by the server only |
 
@@ -168,7 +174,7 @@ Several barcodes per product matter in practice: a part has the manufacturer's c
 
 ### Room for parked modules
 
-`source_type` and `source_id` on movements stay empty in v1. A later work order can write its consumed parts as `consume` movements pointing back at it. Customers, vehicles (VIN, plate, mileage) and work orders become new tables beside these; product reservations for the portal become holds that reduce available stock without touching on-hand stock.
+`source_type` and `source_id` on movements point a receipt's lines at their receipt. A later work order can write its consumed parts as `consume` movements pointing back at it. Customers, vehicles (VIN, plate, mileage) and work orders become new tables beside these; product reservations for the portal become holds that reduce available stock without touching on-hand stock.
 
 ## Functional requirements
 
@@ -192,6 +198,9 @@ Staff permissions are a proposed default; see the open questions.
 | See cost prices, analytics and the audit log | No | Yes | Yes |
 | Import and export CSV | No | Yes | Yes |
 | Edit the shop's settings | No | Yes | Yes |
+| Add, rename and delete cash registers | No | Yes | Yes |
+| Open and close shifts, and sell into them | Yes | Yes | Yes |
+| See shift reports and their cash figures | No | Yes | Yes |
 | Manage the shop's users | No | No | Yes |
 
 ### Requirements
@@ -223,6 +232,9 @@ Staff permissions are a proposed default; see the open questions.
 | USR-1 | Email and password sign-in with password reset | Must |
 | USR-2 | Super admin adds and deactivates the shop's staff accounts in the app. Until then you create accounts by hand. | Should |
 | AUD-1 | Audit log of product edits, deletes and adjustments, and of settings edits, visible to admin and super admin | Must |
+| SHF-1 | Cash registers and shifts, off unless the shop turns them on (SET-1). A register is a place with a cash drawer; each device chooses the register it sells at. Any user opens the register's shift with the cash in the drawer and closes it with the cash counted, without being shown the expected amount | Should |
+| SHF-2 | With shifts on, a sale needs an open shift at the device's register and is recorded as a receipt: its lines, one payment method (cash, card or transfer) and the seller. Not fiscal | Should |
+| SHF-3 | Shift report for admin and super admin, per register and day: revenue, number of receipts, products and quantities, totals by payment method and by seller, opening cash, cash expected against counted and the difference, and sales after the close. An admin can enter the count for a shift that ended at midnight | Should |
 | SET-1 | Shop settings, edited by admin and super admin: the shop's name, legal name, ІПН or ЄДРПОУ, IBAN, address, phone and email, printed on the daily report (and later on receipts), and a default low-stock threshold. Last write wins per field, like products | Should |
 
 ### Analytics
@@ -235,6 +247,7 @@ Reports are computed on the device from the local movement ledger, so they work 
 - **Top movers:** products with the most outgoing quantity in the period.
 - **Slow stock:** products with no outgoing movement for a chosen number of days.
 - **Data quality:** negative stock, products without a barcode, products without a price.
+- **Shifts:** for one day, each register's shift: revenue, receipts, totals by payment method and by seller, products sold, and the cash expected (opening cash plus cash sales before the close) against the cash counted. A sale after the close counts in revenue but not in the expected cash, since its money reached the drawer after the count.
 - **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. It can be printed (or saved as PDF), with the shop's details from its settings at the top, and downloaded as CSV.
 
 If a shop's history grows too large to compute on the device, the same reports move behind the gateway as server-side queries without changing the screens.

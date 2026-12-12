@@ -13,7 +13,7 @@ import {
   StockMovementSchema,
   TenantSchema,
 } from './entities'
-import { IdSchema } from './primitives'
+import { IdSchema, TextSchema } from './primitives'
 import { OperationSchema } from './operations'
 
 // The sync contract from SPEC.md. Adapters and the server-side unit that
@@ -93,5 +93,8 @@ export const BootstrapResponseSchema = z.object({
   tenant: TenantSchema,
   profile: ProfileSchema,
   membership: MembershipSchema,
+  // Everyone who works or worked in the shop, so reports can name who sold.
+  // A bootstrap saved by an older version has none.
+  members: z.array(z.object({ userId: IdSchema, displayName: TextSchema })).default([]),
 })
 export type BootstrapResponse = z.infer<typeof BootstrapResponseSchema>

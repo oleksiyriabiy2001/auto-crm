@@ -1,4 +1,5 @@
 import type { AuthSession, BootstrapResponse, DeviceRepository, Id, UtcTimestamp } from '@auto-crm/core'
+import { BootstrapResponseSchema } from '@auto-crm/core'
 import type { DexieOptions, EntityTable } from 'dexie'
 import { Dexie } from 'dexie'
 
@@ -48,8 +49,10 @@ export class DexieDeviceRepository implements DeviceRepository {
     await this.db.bootstraps.put({ userId, bootstrap, onlineAt })
   }
 
+  // Checked like any input: it may have been saved by an older version.
   async getBootstrap(userId: Id): Promise<BootstrapResponse | undefined> {
-    return (await this.db.bootstraps.get(userId))?.bootstrap
+    const saved = BootstrapResponseSchema.safeParse((await this.db.bootstraps.get(userId))?.bootstrap)
+    return saved.success ? saved.data : undefined
   }
 
   async getLastOnlineAt(userId: Id): Promise<UtcTimestamp | undefined> {

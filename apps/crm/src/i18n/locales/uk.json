@@ -440,6 +440,33 @@
       "noBarcode": "Без штрихкоду",
       "noPrice": "Без ціни продажу",
       "sku": "Артикул"
+    },
+    "shifts": {
+      "title": "Зміни",
+      "none": "Цього дня змін не було.",
+      "openSince": "відкрита з {time}",
+      "openedClosed": "{opened} – {closed}",
+      "endedAtMidnight": "відкрита о {opened}, не закрита: закінчилася опівночі",
+      "revenue": "Виторг",
+      "receipts": "Чеків",
+      "expectedCash": "Має бути в касі",
+      "countedCash": "Перераховано",
+      "openingCash": "На початку зміни: {amount}.",
+      "balanced": "Каса зійшлася.",
+      "short": "Недостача {amount}.",
+      "over": "Надлишок {amount}.",
+      "late": "Продажі після закриття зміни: {count} ({times}). Вони у виторгу, але не в сумі, що має бути в касі.",
+      "unpriced": "Рядків без ціни: {count}. Вони не додані до виторгу.",
+      "enterCount": "Перераховано в касі, грн",
+      "saveCount": "Записати суму",
+      "payments": "Оплати",
+      "sellers": "Продавці",
+      "products": "Товари",
+      "receiptCount": "чеків: {count}",
+      "noSales": "Продажів не було",
+      "unknownSeller": "Невідомий продавець",
+      "unknownProduct": "Товар не знайдено",
+      "deletedRegister": "Видалена каса"
     }
   },
   "importExport": {

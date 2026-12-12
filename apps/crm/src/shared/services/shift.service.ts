@@ -1,5 +1,5 @@
-import type { CashRegister, Day, Id, Overlaid, Shift, ShiftState } from '@auto-crm/core'
-import { CashRegisterFieldsSchema, dayInZone, IdSchema, MoneyMinorSchema, shiftId, shiftState } from '@auto-crm/core'
+import type { CashRegister, Day, Id, Overlaid, Receipt, ReceiptLine, Shift, ShiftState } from '@auto-crm/core'
+import { can, CashRegisterFieldsSchema, dayInZone, DaySchema, IdSchema, MoneyMinorSchema, shiftId, shiftState } from '@auto-crm/core'
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
@@ -13,6 +13,17 @@ export interface SaleContext {
   register: Overlaid<CashRegister> | null
   shift: Overlaid<Shift> | null
   state: ShiftState | 'notOpened'
+}
+
+// What the shift report of one day is computed from (shiftReport in core):
+// the day's shifts with their register's name, their receipts and the
+// receipts' lines, the user's unsynced ones included.
+export interface ShiftDay {
+  today: Day
+  shifts: { shift: Overlaid<Shift>, registerName: string }[]
+  receipts: Overlaid<Receipt>[]
+  lines: ReceiptLine[]
+  productNames: ReadonlyMap<Id, string>
 }
 
 const byName = (a: CashRegister, b: CashRegister): number => a.name.localeCompare(b.name, 'uk')
@@ -95,6 +106,37 @@ export class ShiftService {
       type: 'shift.close',
       payload: { id: input.id, closingCashMinor: input.cash, closedAt: this.shop.now().toISOString() },
     }))
+  }
+
+  // Admins only, like the cash figures it leads to.
+  async day(day: Day): Promise<ShiftDay> {
+    const wanted = this.shop.parse(DaySchema, day)
+    const context = this.shop.context()
+    if (!can(context.role, 'viewReports')) throw new ServiceError('forbidden')
+    const operations = await this.shop.unconfirmed(context)
+    const [rows, catalog, ledger, pending] = await Promise.all([
+      this.shop.shiftRows(context, operations),
+      this.shop.catalog(context, operations),
+      context.repositories.movements.list(),
+      this.shop.pendingMovements(context, operations),
+    ])
+    // Deleted registers keep their shifts, and their names.
+    const registerNames = new Map(rows.registers.map((row) => [row.id, row.name]))
+    const shifts = rows.shifts
+      .filter((shift) => shift.day === wanted)
+      .map((shift) => ({ shift, registerName: registerNames.get(shift.registerId) ?? '' }))
+      .sort((a, b) => a.registerName.localeCompare(b.registerName, 'uk'))
+    const shiftIds = new Set(shifts.map(({ shift }) => shift.id))
+    const receipts = rows.receipts.filter((receipt) => shiftIds.has(receipt.shiftId))
+    const receiptIds = new Set(receipts.map((receipt) => receipt.id))
+    const lines = [...ledger, ...pending].filter((line) => line.sourceType === 'receipt' && line.sourceId !== null && receiptIds.has(line.sourceId))
+    return {
+      today: this.today(),
+      shifts,
+      receipts,
+      lines,
+      productNames: new Map(catalog.products.map((product) => [product.id, product.name])),
+    }
   }
 
   private async liveRegister(id: Id): Promise<Overlaid<CashRegister>> {

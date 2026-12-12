@@ -74,6 +74,7 @@ Full model and conflict rules: SPEC.md "Data model" and "Conflict rules".
 - Money is integer minor units (`*_minor`) with a `currency` column defaulting to `UAH`. Quantities are decimals with 3 places.
 - Product fields: last write wins by server receive time, the loser kept in `audit_log`. Deletes are soft and restorable. Barcodes are unique per `(tenant_id, barcode)`; a conflicting push goes to "needs attention".
 - `audit_log` is written by the server only. Analytics are computed on the device from the local ledger.
+- Shifts: one per register per shop day, its id derived by `shiftId` in `core` (the server re-derives it), so offline openings join. A receipt's lines are `sale` movements with `source_type` `receipt`. "Late" and "closed at midnight" are computed, never stored.
 
 ## Working style
 
