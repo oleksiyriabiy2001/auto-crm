@@ -89,5 +89,10 @@ export class LocalDatabase extends Dexie {
     }).upgrade(async (tx) => {
       await tx.table('syncState').delete('cursor')
     })
+    // Receipts' discounts: a new field, which an older app version dropped
+    // from the receipts it pulled, so the shop is pulled again.
+    this.version(6).stores({}).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
+    })
   }
 }

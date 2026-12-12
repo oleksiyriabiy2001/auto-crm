@@ -1,4 +1,4 @@
-import type { DailyMovement } from '@auto-crm/core'
+import type { DailyMovement, DayDiscount } from '@auto-crm/core'
 import { can } from '@auto-crm/core'
 
 import type { CategoryService, CategoryView } from './category.service'
@@ -20,6 +20,9 @@ export interface ReportData {
   movements: DailyMovement[]
   // The shop's default low-stock threshold, for the low-stock report.
   defaultMinStock: number | null
+  // Receipts' discounts, the user's unsynced ones included, for the daily
+  // report (none without shifts).
+  discounts: DayDiscount[]
 }
 
 // SPEC "Analytics": reports are computed on the device (pure functions in
@@ -41,9 +44,10 @@ export class ReportService {
       context.repositories.movements.list(),
       this.shop.unconfirmed(context),
     ])
-    const [pending, settings] = await Promise.all([
+    const [pending, settings, shiftRows] = await Promise.all([
       this.shop.pendingMovements(context, operations),
       this.shop.settings(context, operations),
+      this.shop.shiftRows(context, operations),
     ])
     return {
       products,
@@ -51,6 +55,9 @@ export class ReportService {
       categories,
       movements: [...ledger, ...pending],
       defaultMinStock: settings?.defaultMinStock ?? null,
+      discounts: shiftRows.receipts
+        .filter((receipt) => receipt.discountMinor > 0)
+        .map(({ occurredAt, discountMinor }) => ({ occurredAt, discountMinor })),
     }
   }
 }

@@ -497,13 +497,14 @@ describe('cash registers and shifts', () => {
 
   it('stores the registers, shifts and receipts a pull brings, and the receipts\' lines in the ledger', async () => {
     const sold = receipt()
+    if (sold.type === 'receipt.create') sold.payload.discountMinor = 5_000
     await gateway.pushOperations({ operations: [openShift(50_000), sold] })
 
     await engine.syncNow()
 
     expect(await repositories.cashRegisters.list()).toMatchObject([{ id: REGISTER, name: 'Каса 1' }])
     expect(await repositories.shifts.list()).toMatchObject([{ id: SHIFT, openingCashMinor: 50_000 }])
-    expect(await repositories.receipts.list()).toMatchObject([{ id: sold.payload.id, shiftId: SHIFT }])
+    expect(await repositories.receipts.list()).toMatchObject([{ id: sold.payload.id, shiftId: SHIFT, discountMinor: 5_000 }])
     expect(await repositories.movements.listByProduct(PRODUCT)).toMatchObject([{ type: 'sale', sourceType: 'receipt', sourceId: sold.payload.id }])
     expect(await repositories.movements.getQuantity(PRODUCT)).toBe(-1)
   })

@@ -1,5 +1,5 @@
 import type { Id } from '@auto-crm/core'
-import { IdSchema, PaymentMethodSchema, QuantitySchema, shiftState } from '@auto-crm/core'
+import { IdSchema, MoneyMinorSchema, PaymentMethodSchema, QuantitySchema, receiptSubtotal, shiftState } from '@auto-crm/core'
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
@@ -8,16 +8,19 @@ import { shiftService } from './shift.service'
 import type { ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
-// What the seller typed: how much of each product was sold.
+// What the seller typed: how much of each product was sold, and any discount
+// off the whole receipt.
 const ReceiptInputSchema = z.object({
   shiftId: IdSchema,
   paymentMethod: PaymentMethodSchema,
+  discountMinor: MoneyMinorSchema.default(0),
   lines: z.array(z.object({ productId: IdSchema, quantity: QuantitySchema.positive() })).min(1),
 })
 export type ReceiptInput = z.input<typeof ReceiptInputSchema>
 
 // A sale to one customer with shifts on: the receipt and its lines, all or
-// nothing, each line with the product's current price and cost copied in.
+// nothing, each line with the product's current price and cost copied in. A
+// discount is at most what the priced lines come to.
 export class ReceiptService {
   constructor(
     private readonly shop: ShopAccess,
@@ -27,7 +30,7 @@ export class ReceiptService {
   // A sale needs the shift open on this device. Late sales from other devices
   // still reach the server; this is only for what is sold here and now.
   async create(input: ReceiptInput): Promise<Id> {
-    const { shiftId, paymentMethod, lines } = this.shop.parse(ReceiptInputSchema, input)
+    const { shiftId, paymentMethod, discountMinor, lines } = this.shop.parse(ReceiptInputSchema, input)
     const context = this.shop.context()
     const { shifts } = await this.shop.shiftRows(context, await this.shop.unconfirmed(context))
     const shift = shifts.find((row) => row.id === shiftId)
@@ -48,9 +51,10 @@ export class ReceiptService {
           unitCostMinor: product.costPriceMinor,
         }
       })
+      if (discountMinor > receiptSubtotal(priced)) throw new ServiceError('discountTooLarge')
       return {
         type: 'receipt.create',
-        payload: { id, shiftId, paymentMethod, discountMinor: 0, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
+        payload: { id, shiftId, paymentMethod, discountMinor, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
       }
     })
     return id

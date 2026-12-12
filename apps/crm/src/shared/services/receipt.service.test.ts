@@ -58,6 +58,27 @@ describe('ReceiptService.create', () => {
     expect(products.find((row) => row.id === OIL)?.quantity).toBe(-1.5)
   })
 
+  it('takes a discount off the whole receipt, at most what its priced lines come to', async () => {
+    const service = await open()
+    await shop.seed({ products: [serverProduct(testId(12), { name: 'Без ціни', salePriceMinor: null })] })
+    // 2 × 290,00 + 1,5 × 360,00 = 1 120,00; the unpriced line adds nothing.
+    const lines = [{ productId: FILTER, quantity: 2 }, { productId: OIL, quantity: 1.5 }, { productId: testId(12), quantity: 1 }]
+    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: 112_001, lines }))
+      .rejects.toMatchObject({ code: 'discountTooLarge' })
+    expect(await shop.outbox()).toStrictEqual([])
+
+    await service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: 112_000, lines })
+    expect(await shop.outbox()).toMatchObject([{ type: 'receipt.create', payload: { discountMinor: 112_000 } }])
+  })
+
+  it('records no discount unless one is given, and refuses a negative one', async () => {
+    const service = await open()
+    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: -1, lines: [{ productId: FILTER, quantity: 1 }] }))
+      .rejects.toMatchObject({ code: 'invalid' })
+    await service.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }] })
+    expect(await shop.outbox()).toMatchObject([{ payload: { discountMinor: 0 } }])
+  })
+
   it('needs the shift open', async () => {
     const closed = await open({ closedAt: TEST_NOW, closedBy: testId(5), closingCashMinor: 0 })
     await expect(closed.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }] }))

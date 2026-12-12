@@ -9,6 +9,7 @@ export type ServiceErrorCode
     | 'skuInUse' // another product, deleted ones included, has this SKU
     | 'categoryCycle' // the move would put a category under its own descendant
     | 'shiftNotOpen' // a sale needs an open shift at the register
+    | 'discountTooLarge' // a receipt's discount is more than its priced lines
 
 export class ServiceError extends Error {
   constructor(readonly code: ServiceErrorCode, options?: ErrorOptions) {

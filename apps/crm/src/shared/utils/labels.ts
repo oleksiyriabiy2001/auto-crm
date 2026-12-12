@@ -74,6 +74,8 @@ export const serviceErrorMessage = (error: unknown): string => {
       return t('errors.service.categoryCycle')
     case 'shiftNotOpen':
       return t('errors.service.shiftNotOpen')
+    case 'discountTooLarge':
+      return t('errors.service.discountTooLarge')
   }
 }
 
