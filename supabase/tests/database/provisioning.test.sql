@@ -2,7 +2,7 @@
 -- secret key may call them, and each is all or nothing.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(22);
 
 -- ---------------------------------------------------------------------------
 -- Only service_role may execute them.
@@ -45,6 +45,12 @@ select ok(
   'the secret key cannot delete shops or people'
 );
 select ok(
+  has_table_privilege('service_role', 'public.shop_settings', 'insert')
+  and not has_table_privilege('service_role', 'public.shop_settings', 'update')
+  and not has_table_privilege('service_role', 'public.shop_settings', 'delete'),
+  'the secret key may create a shop''s settings but not change or delete them'
+);
+select ok(
   not has_column_privilege('service_role', 'public.tenants', 'name', 'update')
   and not has_table_privilege('service_role', 'public.memberships', 'update'),
   'the secret key cannot rename a shop or change a membership'
@@ -67,6 +73,16 @@ select is(
   (select status from public.tenants where id = (select id from shop)),
   'active',
   'a new shop is active'
+);
+select is(
+  (select display_name from public.shop_settings where id = (select id from shop)),
+  'Шиномонтаж Схід',
+  'the shop''s settings are created with its name'
+);
+select is(
+  (select tenant_id from public.shop_settings where id = (select id from shop)),
+  (select id from shop),
+  'the settings row belongs to the new shop'
 );
 select is(
   (select display_name from public.profiles where id = 'bbbbbbbb-0000-4000-8000-000000000001'),

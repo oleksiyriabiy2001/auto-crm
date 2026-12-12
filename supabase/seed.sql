@@ -42,6 +42,10 @@ where id in (
 insert into public.tenants (id, name) values
   ('0190a5d0-0000-7000-8000-000000000001', 'Автосервіс Демо');
 
+-- The server creates a shop's settings with the shop (provision_shop).
+insert into public.shop_settings (id, tenant_id, display_name) values
+  ('0190a5d0-0000-7000-8000-000000000001', '0190a5d0-0000-7000-8000-000000000001', 'Автосервіс Демо');
+
 insert into public.profiles (id, display_name) values
   ('0190a5d0-0000-7000-8000-000000000101', 'Олена Власник'),
   ('0190a5d0-0000-7000-8000-000000000102', 'Андрій Адмін'),
