@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Capability } from '@auto-crm/core'
 import type { Component } from 'vue'
-import { ArrowDownUp, ChartColumn, ClipboardCheck, FolderTree, History, Package, ScanBarcode, TriangleAlert } from '@lucide/vue'
+import { ArrowDownUp, ChartColumn, ClipboardCheck, FolderTree, History, Package, ScanBarcode, Settings, TriangleAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -35,6 +35,7 @@ const items = computed(() => {
     { route: 'reports', label: t('layout.nav.reports'), icon: ChartColumn, capability: 'viewReports' },
     { route: 'import-export', label: t('layout.nav.importExport'), icon: ArrowDownUp, capability: 'importExport' },
     { route: 'audit', label: t('layout.nav.audit'), icon: History, capability: 'viewReports' },
+    { route: 'settings', label: t('layout.nav.settings'), icon: Settings, capability: 'manageSettings' },
     { route: 'attention', label: t('layout.nav.attention'), icon: TriangleAlert, badge: sync.status.rejectedCount },
   ]
   return all.filter((item) => item.capability === undefined || can(item.capability))

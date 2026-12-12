@@ -1,5 +1,5 @@
 import type { Id, Overlaid, OverlaidCatalog, Product, ProductBarcode, ProductFields, StockMovement } from '@auto-crm/core'
-import { BarcodeFieldsSchema, isLowStock, isNegativeStock, ProductFieldsSchema, sumStock } from '@auto-crm/core'
+import { BarcodeFieldsSchema, isLowStock, isNegativeStock, lowStockThreshold, ProductFieldsSchema, sumStock } from '@auto-crm/core'
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
@@ -17,6 +17,8 @@ export type BarcodeInput = z.input<typeof BarcodeFieldsSchema>
 export type ProductView = Overlaid<Product> & {
   barcodes: string[] // live codes, for search
   quantity: number
+  // The product's own threshold, else the shop's default (SET-1).
+  lowStockThreshold: number | null
   isLowStock: boolean
   isNegativeStock: boolean
 }
@@ -87,8 +89,9 @@ export class ProductService {
     const movements = [...stored.map((row) => ({ ...row, pending: false })), ...pending]
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     const barcodes = catalog.barcodes.filter((row) => row.productId === id && row.deletedAt === null)
+    const settings = await this.shop.settings(context, operations)
     return {
-      product: this.toView(product, sumStock(movements), barcodes.map((row) => row.barcode)),
+      product: this.toView(product, sumStock(movements), barcodes.map((row) => row.barcode), settings?.defaultMinStock ?? null),
       barcodes,
       movements,
     }
@@ -201,11 +204,13 @@ export class ProductService {
   private async load(): Promise<{ catalog: OverlaidCatalog, views: ProductView[] }> {
     const context = this.shop.context()
     const operations = await this.shop.unconfirmed(context)
-    const [catalog, quantities, pending] = await Promise.all([
+    const [catalog, quantities, pending, settings] = await Promise.all([
       this.shop.catalog(context, operations),
       context.repositories.movements.listQuantities(),
       this.shop.pendingMovements(context, operations),
+      this.shop.settings(context, operations),
     ])
+    const defaultMinStock = settings?.defaultMinStock ?? null
     const codes = new Map<Id, string[]>()
     for (const row of catalog.barcodes) {
       if (row.deletedAt === null) codes.set(row.productId, [...codes.get(row.productId) ?? [], row.barcode])
@@ -214,17 +219,19 @@ export class ProductService {
       .map((product) => this.toView(product, sumStock([
         { quantityDelta: quantities.get(product.id) ?? 0 },
         ...pending.filter((row) => row.productId === product.id),
-      ]), codes.get(product.id) ?? []))
+      ]), codes.get(product.id) ?? [], defaultMinStock))
       .sort(byName)
     return { catalog, views }
   }
 
-  private toView(product: Overlaid<Product>, quantity: number, barcodes: string[]): ProductView {
+  private toView(product: Overlaid<Product>, quantity: number, barcodes: string[], defaultMinStock: number | null): ProductView {
+    const threshold = lowStockThreshold(product.minStock, defaultMinStock)
     return {
       ...product,
       barcodes,
       quantity,
-      isLowStock: isLowStock(quantity, product.minStock),
+      lowStockThreshold: threshold,
+      isLowStock: isLowStock(quantity, threshold),
       isNegativeStock: isNegativeStock(quantity),
     }
   }

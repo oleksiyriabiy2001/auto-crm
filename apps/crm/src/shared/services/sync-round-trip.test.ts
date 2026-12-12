@@ -7,9 +7,10 @@ import { SyncEngine } from '@/sync/sync-engine'
 import { CategoryService } from './category.service'
 import { OutboxService } from './outbox.service'
 import { ProductService } from './product.service'
+import { SettingsService } from './settings.service'
 import { StockService } from './stock.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverMovement, serverProduct, TEST_USER, testId } from './test-shop'
+import { createTestShop, serverMovement, serverProduct, serverSettings, TEST_USER, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -121,6 +122,38 @@ describe('services through a sync', () => {
     for (const snapshot of during) expect(snapshot).toStrictEqual(before)
     expect(await screens()).toStrictEqual(before)
     expect(await pendingFlags()).toStrictEqual([false, false, false, false])
+  })
+
+  it('show the shop\'s settings edit the same before, during and after the sync', async () => {
+    // The server created the row with the shop; the device has pulled it.
+    gateway.addRow(serverSettings({ version: 1 }))
+    await engine.syncNow()
+    const settings = new SettingsService(shop.access)
+    await products.create({ ...fields, minStock: null, barcodes: [] })
+
+    await settings.update({ phone: '+380 44 000 00 00', defaultMinStock: 3 })
+    const visibleSettings = async () => {
+      const row = await settings.get()
+      return { phone: row?.phone, defaultMinStock: row?.defaultMinStock, low: (await products.list())[0]?.isLowStock }
+    }
+    const before = await visibleSettings()
+    expect(before).toStrictEqual({ phone: '+380 44 000 00 00', defaultMinStock: 3, low: true })
+    expect((await settings.get())?.pending).toBe(true)
+
+    gateway.pageSize = 1
+    const during: Awaited<ReturnType<typeof visibleSettings>>[] = []
+    const pull = gateway.pullChanges.bind(gateway)
+    gateway.pullChanges = async (request) => {
+      during.push(await visibleSettings())
+      return pull(request)
+    }
+
+    await engine.syncNow()
+
+    expect(await shop.outbox()).toStrictEqual([])
+    for (const snapshot of during) expect(snapshot).toStrictEqual(before)
+    expect(await visibleSettings()).toStrictEqual(before)
+    expect(await settings.get()).toMatchObject({ pending: false, version: 2 })
   })
 
   it('show another device\'s edit of a new product as soon as it is pulled', async () => {

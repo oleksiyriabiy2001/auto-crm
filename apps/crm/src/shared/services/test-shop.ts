@@ -1,4 +1,4 @@
-import type { AuditLogEntry, Category, Id, Operation, Product, ProductBarcode, Role, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, Category, Id, Operation, Product, ProductBarcode, Role, ShopSettings, StockMovement } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 
 import { LocalDatabase } from '@/data/local-database'
@@ -86,6 +86,20 @@ export const serverMovement = (id: Id, productId: Id, quantityDelta: number): St
   sourceId: null,
 })
 
+// The settings row the server creates with the shop.
+export const serverSettings = (fields: Partial<ShopSettings> = {}): ShopSettings => ({
+  ...synced(TEST_TENANT),
+  displayName: 'Автозапчастини',
+  legalName: null,
+  address: null,
+  phone: null,
+  email: null,
+  taxId: null,
+  iban: null,
+  defaultMinStock: null,
+  ...fields,
+})
+
 export interface TestShop {
   db: LocalDatabase
   context: ShopContext
@@ -100,6 +114,7 @@ export interface TestShop {
     barcodes?: ProductBarcode[]
     movements?: StockMovement[]
     auditLog?: AuditLogEntry[]
+    settings?: ShopSettings
   }) => Promise<void>
 }
 
@@ -144,13 +159,14 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       open = false
     },
     outbox: async () => (await context.repositories.outbox.listUnconfirmed(TEST_USER)).map((entry) => entry.operation),
-    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [] }) => {
+    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [], settings }) => {
       const { repositories } = context
       for (const row of categories) await repositories.categories.put(row)
       for (const row of products) await repositories.products.put(row)
       for (const row of barcodes) await repositories.barcodes.put(row)
       for (const row of movements) await repositories.movements.add(row)
       for (const row of auditLog) await repositories.auditLog.put(row)
+      if (settings) await repositories.shopSettings.put(settings)
     },
   }
 }

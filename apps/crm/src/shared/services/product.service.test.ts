@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ProductService } from './product.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverBarcode, serverCategory, serverMovement, serverProduct, TEST_NOW, testId } from './test-shop'
+import { createTestShop, serverBarcode, serverCategory, serverMovement, serverProduct, serverSettings, TEST_NOW, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -66,6 +66,21 @@ describe('ProductService reads', () => {
       ['Фільтр масляний', 5, true, false, false],
     ])
     expect((await service.listDeleted()).map((row) => row.id)).toStrictEqual([OLD])
+  })
+
+  it('uses the shop\'s default threshold for products without their own, unsynced edits included', async () => {
+    await shop.seed({ settings: serverSettings({ defaultMinStock: 1 }) })
+    const flags = async () => (await service.list()).map((row) => [row.name, row.lowStockThreshold, row.isLowStock])
+    // The plug has no threshold and no stock; the filter keeps its own 5.
+    expect(await flags()).toStrictEqual([['Свічка', 1, true], ['Фільтр масляний', 5, true]])
+    expect((await service.get(PLUG))?.product.isLowStock).toBe(true)
+
+    await shop.access.submit(() => ({
+      type: 'settings.update',
+      baseVersion: 2,
+      payload: { id: shop.context.tenantId, changes: { defaultMinStock: null } },
+    }))
+    expect(await flags()).toStrictEqual([['Свічка', null, false], ['Фільтр масляний', 5, true]])
   })
 
   it('gives each product its live barcodes, unsynced ones included', async () => {

@@ -26,6 +26,7 @@ const view = (name: string, fields: Partial<ProductView> = {}): ProductView => (
   pending: false,
   barcodes: [],
   quantity: 0,
+  lowStockThreshold: null,
   isLowStock: false,
   isNegativeStock: false,
   ...fields,

@@ -18,6 +18,8 @@ export interface ReportData {
   deletedProducts: ProductView[]
   categories: CategoryView[]
   movements: DailyMovement[]
+  // The shop's default low-stock threshold, for the low-stock report.
+  defaultMinStock: number | null
 }
 
 // SPEC "Analytics": reports are computed on the device (pure functions in
@@ -39,8 +41,17 @@ export class ReportService {
       context.repositories.movements.list(),
       this.shop.unconfirmed(context),
     ])
-    const pending = await this.shop.pendingMovements(context, operations)
-    return { products, deletedProducts, categories, movements: [...ledger, ...pending] }
+    const [pending, settings] = await Promise.all([
+      this.shop.pendingMovements(context, operations),
+      this.shop.settings(context, operations),
+    ])
+    return {
+      products,
+      deletedProducts,
+      categories,
+      movements: [...ledger, ...pending],
+      defaultMinStock: settings?.defaultMinStock ?? null,
+    }
   }
 }
 

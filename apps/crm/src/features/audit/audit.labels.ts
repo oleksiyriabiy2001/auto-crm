@@ -22,8 +22,8 @@ export const actionLabel = (action: AuditLogEntry['action']): string => {
   }
 }
 
-// A product field's name. A field this version does not know (added on the
-// server later) shows as the server named it.
+// A product or settings field's name. A field this version does not know
+// (added on the server later) shows as the server named it.
 export const fieldLabel = (field: string): string => {
   switch (field) {
     case 'name':
@@ -46,6 +46,22 @@ export const fieldLabel = (field: string): string => {
       return t('audit.fields.locationNote')
     case 'isActive':
       return t('audit.fields.isActive')
+    case 'displayName':
+      return t('audit.fields.displayName')
+    case 'legalName':
+      return t('audit.fields.legalName')
+    case 'address':
+      return t('audit.fields.address')
+    case 'phone':
+      return t('audit.fields.phone')
+    case 'email':
+      return t('audit.fields.email')
+    case 'taxId':
+      return t('audit.fields.taxId')
+    case 'iban':
+      return t('audit.fields.iban')
+    case 'defaultMinStock':
+      return t('audit.fields.defaultMinStock')
     default:
       return field
   }
@@ -74,6 +90,8 @@ const formatValue = (field: string, value: unknown, item: AuditLogItem, category
       return typeof value === 'number' ? formatMoney(value, item.currency) : plainText(value)
     case 'minStock':
       return typeof value === 'number' ? withUnit(value, item) : plainText(value)
+    case 'defaultMinStock':
+      return typeof value === 'number' ? formatQuantity(value) : plainText(value)
     case 'unit': {
       const unit = ProductUnitSchema.safeParse(value)
       return unit.success ? unitLabel(unit.data) : plainText(value)

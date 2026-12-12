@@ -25,6 +25,13 @@ const stock = computed(() => {
   return { colour: '', warning: null }
 })
 
+// The product's own threshold, else the shop's default, said as such.
+const minStock = computed(() => {
+  if (product.minStock !== null) return quantity(product.minStock)
+  if (product.lowStockThreshold !== null) return t('products.detail.defaultMinStock', { quantity: quantity(product.lowStockThreshold) })
+  return '—'
+})
+
 interface DetailRow { label: string, value: string, multiline?: boolean, code?: boolean }
 
 const details = computed(() => {
@@ -33,7 +40,7 @@ const details = computed(() => {
     { label: t('products.fields.category'), value: categoryLabel ?? '—' },
     { label: t('products.fields.salePrice'), value: money(product.salePriceMinor) },
     ...(showCost ? [{ label: t('products.fields.costPrice'), value: money(product.costPriceMinor) }] : []),
-    { label: t('products.fields.minStock'), value: product.minStock === null ? '—' : quantity(product.minStock) },
+    { label: t('products.fields.minStock'), value: minStock.value },
     { label: t('products.fields.locationNote'), value: product.locationNote ?? '—' },
   ]
   return product.description ? [...rows, { label: t('products.fields.description'), value: product.description, multiline: true }] : rows

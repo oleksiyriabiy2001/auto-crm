@@ -8,8 +8,8 @@ import { actionLabel } from '../audit.labels'
 import { formatDateTime } from '@/shared/utils/format'
 import type { AuditLogItem } from '@/shared/services/audit-log.service'
 
-// One audit log entry: what happened to which product, who did it and when,
-// and each changed field as before → after.
+// One audit log entry: what happened to which product (or to the shop's
+// settings), who did it and when, and each changed field as before → after.
 const { item, rows } = defineProps<{
   item: AuditLogItem
   rows: readonly ChangeRow[]
@@ -17,7 +17,8 @@ const { item, rows } = defineProps<{
 
 const { t } = useI18n()
 
-const action = computed(() => actionLabel(item.entry.action))
+const isSettings = computed(() => item.entry.entity === 'shop_settings')
+const action = computed(() => (isSettings.value ? t('audit.settingsUpdate') : actionLabel(item.entry.action)))
 const at = computed(() => formatDateTime(item.entry.at))
 const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
 </script>
@@ -27,7 +28,17 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span class="font-medium">{{ action }}</span>
       <RouterLink
-        v-if="item.productName !== null"
+        v-if="isSettings"
+        :to="{ name: 'settings' }"
+        class="
+          min-w-0 wrap-anywhere text-ink
+          hover:text-accent hover:underline
+        "
+      >
+        {{ t('audit.shopSettings') }}
+      </RouterLink>
+      <RouterLink
+        v-else-if="item.productName !== null"
         :to="{ name: 'product', params: { id: item.productId } }"
         class="
           min-w-0 wrap-anywhere text-ink

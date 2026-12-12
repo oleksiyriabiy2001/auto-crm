@@ -19,6 +19,7 @@ import { downloadCsv, toCsv } from '@/shared/utils/csv'
 import { formatDateTime, formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { reportService } from '@/shared/services/report.service'
+import { settingsService } from '@/shared/services/settings.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 
 // SPEC "Analytics", daily sales (admins; the route checks the role): what the
@@ -28,6 +29,7 @@ import { useSessionStore } from '@/shared/stores/session.store'
 const { t } = useI18n()
 const session = useSessionStore()
 const data = useLiveQuery(() => reportService.load())
+const settings = useLiveQuery(() => settingsService.get())
 
 const today = dayInZone(new Date().toISOString(), SHOP_TIME_ZONE)
 const filter = reactive<{ day: string, categoryId: Id | null }>({ day: today, categoryId: null })
@@ -79,7 +81,18 @@ const noSalesText = computed(() => (filter.categoryId === null
   ? t('reports.daily.noSales')
   : t('reports.daily.noSalesInCategory', { category: categoryName.value })))
 
-const shopName = computed(() => session.shop?.tenant.name ?? '')
+const shopName = computed(() => settings.data.value?.displayName ?? session.shop?.tenant.name ?? '')
+// The shop's details under its name on paper (SET-1), the ones that are set.
+const shopDetails = computed(() => {
+  const row = settings.data.value
+  if (!row) return ''
+  // ЄДРПОУ has 8 digits, ІПН 10.
+  let taxId: string | null = null
+  if (row.taxId !== null) {
+    taxId = row.taxId.length === 8 ? t('reports.daily.edrpou', { code: row.taxId }) : t('reports.daily.ipn', { code: row.taxId })
+  }
+  return [row.legalName, taxId, row.address, row.phone].filter((part) => part !== null).join(' · ')
+})
 const categoryName = computed(() => categoryOptions.value.find((option) => option.id === filter.categoryId)?.label ?? t('reports.filters.allCategories'))
 // Set as printing starts, from the button or the browser's own Print.
 const printedAt = ref(formatDateTime(new Date().toISOString()))
@@ -118,14 +131,22 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       {{ t('reports.daily.back') }}
     </AppButton>
 
-    <p
+    <div
       class="
-        hidden font-bold
+        hidden
         print:block
       "
     >
-      {{ shopName }}
-    </p>
+      <p class="font-bold">
+        {{ shopName }}
+      </p>
+      <p
+        v-if="shopDetails"
+        class="text-sm"
+      >
+        {{ shopDetails }}
+      </p>
+    </div>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold tracking-tight">
         {{ t('reports.daily.title') }}

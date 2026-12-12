@@ -5,7 +5,7 @@ import { ProductService } from './product.service'
 import { ReportService } from './report.service'
 import { StockService } from './stock.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverMovement, serverProduct, testId } from './test-shop'
+import { createTestShop, serverMovement, serverProduct, serverSettings, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -39,6 +39,13 @@ describe('ReportService', () => {
     const data = await reports().load()
     expect(data.products.map((product) => product.id)).toStrictEqual([FILTER])
     expect(data.deletedProducts.map((product) => product.name)).toStrictEqual(['Старий ремінь'])
+  })
+
+  it('passes on the shop\'s default low-stock threshold, none before the first pull', async () => {
+    shop = createTestShop('admin')
+    expect((await reports().load()).defaultMinStock).toBeNull()
+    await shop.seed({ settings: serverSettings({ defaultMinStock: 3 }) })
+    expect((await reports().load()).defaultMinStock).toBe(3)
   })
 
   it('is for roles that may see reports only', async () => {

@@ -6,7 +6,9 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppNav from '@/shared/components/AppNav.vue'
 import LogoMark from '@/shared/components/LogoMark.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
+import { useLiveQuery } from '@/shared/composables/useLiveQuery'
 import { useMediaQuery } from '@/shared/composables/useMediaQuery'
+import { settingsService } from '@/shared/services/settings.service'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useShellStore } from '@/shared/stores/shell.store'
 
@@ -25,7 +27,10 @@ const wide = useMediaQuery('(min-width: 48rem)')
 // Only a wide screen has the icon rail; the phone menu always shows labels.
 const rail = computed(() => wide.value && shell.collapsed)
 const collapseLabel = computed(() => (shell.collapsed ? t('layout.expand') : t('layout.collapse')))
-const shopName = computed(() => session.shop?.tenant.name ?? t('app.title'))
+const settings = useLiveQuery(() => settingsService.get())
+// The name the shop gave itself (SET-1); until the first sync brings it, the
+// name the shop was created with.
+const shopName = computed(() => settings.data.value?.displayName ?? session.shop?.tenant.name ?? t('app.title'))
 </script>
 
 <template>

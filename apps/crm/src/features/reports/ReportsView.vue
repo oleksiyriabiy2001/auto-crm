@@ -56,10 +56,12 @@ const withUnit = (product: ProductView, quantity: number): string => `${formatQu
 
 const overview = computed(() => stockOverview(products.value))
 const periods = computed(() => (rangeError.value ? [] : movementsByPeriod(movements.value, range.value, filter.bucket, SHOP_TIME_ZONE)))
-const low = computed(() => lowStock(products.value, null).map((product) => ({
+const low = computed(() => lowStock(products.value, data.data.value?.defaultMinStock ?? null).map((product) => ({
   id: product.id,
   name: product.name,
-  value: product.minStock === null ? withUnit(product, product.quantity) : t('reports.low.ofMin', { quantity: withUnit(product, product.quantity), min: formatQuantity(product.minStock) }),
+  value: product.lowStockThreshold === null
+    ? withUnit(product, product.quantity)
+    : t('reports.low.ofMin', { quantity: withUnit(product, product.quantity), min: formatQuantity(product.lowStockThreshold) }),
   tone: product.quantity < 0 ? 'negative' as const : 'low' as const,
 })))
 const movers = computed(() => (rangeError.value ? [] : topMovers(products.value, movements.value, range.value, SHOP_TIME_ZONE, TOP_MOVERS))
