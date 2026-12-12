@@ -7,7 +7,7 @@ import { Menu } from '@lucide/vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppSidebar from '@/shared/components/AppSidebar.vue'
 import LogoMark from '@/shared/components/LogoMark.vue'
-import NoticeBar from '@/shared/components/NoticeBar.vue'
+import NoticeToast from '@/shared/components/NoticeToast.vue'
 import SyncAnnouncer from '@/shared/components/SyncAnnouncer.vue'
 import SyncStatusIndicator from '@/shared/components/SyncStatusIndicator.vue'
 import UnknownBarcodePanel from '@/shared/components/UnknownBarcodePanel.vue'
@@ -165,14 +165,6 @@ const signOut = async () => {
         </div>
       </div>
 
-      <NoticeBar
-        class="
-          sticky top-14 z-10
-          md:top-0
-          print:hidden
-        "
-      />
-
       <main
         class="
           mx-auto w-full max-w-7xl px-4 py-5 outline-none
@@ -190,5 +182,7 @@ const signOut = async () => {
       :code="unknownCode"
       @close="dismiss"
     />
+
+    <NoticeToast />
   </div>
 </template>

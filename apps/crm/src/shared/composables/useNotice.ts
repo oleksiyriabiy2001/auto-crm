@@ -1,9 +1,10 @@
-// The app-wide notice line (NoticeBar, in the signed-in layout): a short
-// coloured message that fades, announced to screen readers without moving
-// focus. Scans use it with a tone (SCN-6), so the user knows the result
-// without looking closely. Elsewhere it is only for results the user cannot
-// see where they are (a product restored from the deleted list, a category
-// deleted); errors stay inline next to what failed.
+// The app-wide toast (NoticeToast, in the signed-in layout): a short coloured
+// message that fades, announced to screen readers without moving focus. Scans
+// use it with a tone (SCN-6), so the user knows the result without looking
+// closely. Elsewhere it is only for results the user cannot see where they
+// are (a product restored from the deleted list, a category deleted) and for
+// saves that leave the page as it was (the settings); errors stay inline next
+// to what failed.
 
 export type NoticeKind = 'success' | 'warning' | 'error'
 

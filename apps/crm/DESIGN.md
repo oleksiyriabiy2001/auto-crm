@@ -202,7 +202,8 @@ components:
     backgroundColor: "{colors.success}"
     textColor: "{colors.surface}"
     typography: "{typography.label}"
-    padding: "8px 32px"
+    rounded: "{rounded.lg}"
+    padding: "12px 16px"
   notice-warning:
     backgroundColor: "{colors.warning}"
     textColor: "{colors.surface}"
@@ -264,7 +265,7 @@ A cool, low-chroma blue-grey family with one saturated blue, a graphite shell, a
 
 ### Neutral
 - **Blue-Grey Ground** (ground): the page behind everything, and the PWA manifest's background colour.
-- **Panel White** (surface): panels, tables, fields, cards, the dialog. Also the text colour on blue and on notice lines.
+- **Panel White** (surface): panels, tables, fields, cards, the dialog. Also the text colour on blue and on toasts.
 - **Cool Mist** (surface-muted): table header band, row hover, secondary button hover, disabled fields.
 - **Panel Line** (line): the 1px outline round panels and segmented controls.
 - **Soft Rule** (line-soft): dividers between table rows; secondary button press.
@@ -280,8 +281,8 @@ A cool, low-chroma blue-grey family with one saturated blue, a graphite shell, a
 - **Rail Ink** (rail-ink), **Rail White** (rail-ink-strong), **Rail Muted** (rail-muted): nav labels; the logo, wordmark, current page and unsynced counts; the shop name, last-sync time and the offline dot.
 
 ### States
-- **Done Green** (success), with **Green Wash** (success-tint): synced dot, positive movement quantities, success notices, the password-reset confirmation.
-- **Low-Stock Amber** (warning), with **Amber Wash** (warning-tint): low stock, the dashed "not yet synced" badge, sync errors, warning notices.
+- **Done Green** (success), with **Green Wash** (success-tint): synced dot, positive movement quantities, success toasts, the password-reset confirmation.
+- **Low-Stock Amber** (warning), with **Amber Wash** (warning-tint): low stock, the dashed "not yet synced" badge, sync errors, warning toasts.
 - **Negative Red** (danger), its pressed shade (danger-hover) and **Red Wash** (danger-tint): negative stock, negative movement quantities, field errors, error alerts, the attention badge in the nav, destructive buttons and links, sign-in-required banners.
 - **Backdrop** (backdrop): deep ink at 45% behind the confirm dialog.
 - **Chart Series** (series-1 blue, series-2 orange): the two series of the movements chart. Series 2 falls below 3:1 on white, so every chart ships a table view.
@@ -305,8 +306,8 @@ A cool, low-chroma blue-grey family with one saturated blue, a graphite shell, a
 - **Title** (700, 20px, tight tracking): the sign-in card heading and the scanned product's name on the scan card.
 - **Section** (600, 16px): headings inside panels (history, barcodes, summary).
 - **Body** (400, 16px, 1.5): forms, dialog messages, default text.
-- **Body dense** (400, 14px): table rows, alerts, notices, the sidebar's sync block.
-- **Label** (500, 14px): field labels above every control, small buttons, notice lines.
+- **Body dense** (400, 14px): table rows, alerts, toasts, the sidebar's sync block.
+- **Label** (500, 14px): field labels above every control, small buttons, toasts.
 - **Table head** (600, 12px, plate blue): the product table's sortable column headers. Secondary tables use 14px medium in muted ink instead.
 - **Plate** (600, 12px, 0.08em tracking, line-height 1) and **Plate large** (600, 20px): product codes; see Components.
 - **Wordmark** (700, 18px, tight tracking, rail white): "Auto CRM" beside the logo mark.
@@ -321,7 +322,7 @@ A cool, low-chroma blue-grey family with one saturated blue, a graphite shell, a
 A two-part shell: the graphite sidebar and the work area.
 
 - **Sidebar:** 240px wide on screens 768px and up, sticky at full height. It collapses to a 64px icon rail; the choice is remembered per device. Below 768px it becomes a 288px slide-in menu opened from a 56px graphite top bar.
-- **Work area:** content capped at 1280px and centred, with 16px side and 20px top padding on phones, 32px and 28px from 768px. Single-task pages narrow further (448 to 896px). The notice line and any sync banner sit at the very top of the work area, full width, sticky (under the phone's top bar).
+- **Work area:** content capped at 1280px and centred, with 16px side and 20px top padding on phones, 32px and 28px from 768px. Single-task pages narrow further (448 to 896px). Any sync banner sits at the very top of the work area, full width. Notices float as a toast at the bottom: right on desk, centred on phones.
 - **Density:** the desk is dense on purpose. Table cells are 16px left and right and 8px top and bottom; panels pad 16px; empty states and the dialog pad 24px. Gaps between controls are 8 or 12px. The spacing scale is Tailwind's 4px step.
 - **Phone:** the product table becomes a list of cards (12px padding). The scan screen uses large targets: mode buttons at least 44px tall in a two-column grid that becomes four columns from 640px, and the large button size.
 
@@ -391,8 +392,8 @@ On the graphite shell: a coloured dot (green synced, blue syncing, rail muted of
 ### Error alert
 Red wash, red 14px text, 6px corners, 8px by 12px, a 16px alert icon; announced as an alert. Errors always appear next to what failed.
 
-### Notice line
-One app-wide line at the top of the work area, full width with no corners: success green, warning amber or error red, white 14px medium text (each pair at 6:1 or better) with a 16px icon, 8px by 32px padding on desk. It is announced as a status and never takes focus.
+### Toast
+One app-wide toast floating at the bottom of the screen, 24px from the right and bottom edge on desk and 16px from each side on phones, at most 448px wide: success green, warning amber or error red, 8px corners with the floating-layer shadow, white 14px medium text (each pair at 6:1 or better) with a 16px icon, 12px by 16px padding. It fades in (150ms, none with reduced motion), shows for 2.5 seconds, and a new one replaces it. It is announced as a status and never takes focus.
 
 ### Confirm dialog
 A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, the floating-layer shadow over the deep-ink backdrop. The message, then Cancel (secondary) and the action (primary, or danger when destructive), right-aligned. Cancel has focus first; Esc cancels.
@@ -400,7 +401,7 @@ A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, th
 ### Named Rules
 **The Plate Signature Rule.** Every product code renders as a plate tag through the shared component, and the plate frame is used for nothing else. Large plates appear only on the scan screen.
 
-**The Notice Line Rule.** The notice line reports only results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode). Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.
+**The Toast Rule.** The toast reports only results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode) and saves that leave the page as it was (the settings). Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.
 
 **The Confirm Rule.** No browser dialogs. Actions that need confirming go through the one shared confirm dialog; a small choice inside a form may be confirmed inline on the page.
 
@@ -422,5 +423,5 @@ A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, th
 - **Don't** put shadows on panels, tables or cards; shadows belong to the dialog, the sign-in card and tooltips.
 - **Don't** use uppercase labels, eyebrows or letter-spaced headings; letter spacing belongs to plate codes.
 - **Don't** use text glyphs (arrows, ticks) as icons.
-- **Don't** use `window.confirm` or `alert`, and don't report errors in the notice line.
+- **Don't** use `window.confirm` or `alert`, and don't report errors in the toast.
 - **Don't** spread the desk layout out: airy padding and oversized rows are ruled out.
