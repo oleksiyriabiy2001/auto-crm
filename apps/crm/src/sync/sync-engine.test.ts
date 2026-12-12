@@ -459,6 +459,7 @@ describe('cash registers and shifts', () => {
       id,
       shiftId: SHIFT,
       paymentMethod: 'cash',
+      discountMinor: 0,
       currency: 'UAH',
       occurredAt: '2026-11-22T10:00:00.000Z',
       lines: [{ id: newId(), productId: PRODUCT, quantityDelta: -1, unitPriceMinor: 25_000, unitCostMinor: null }],

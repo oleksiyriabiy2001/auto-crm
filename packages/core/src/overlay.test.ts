@@ -257,6 +257,7 @@ describe('pendingMovements', () => {
       id: uuid(20),
       shiftId: uuid(30),
       paymentMethod: 'card',
+      discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,
       lines: [
@@ -365,6 +366,7 @@ describe('replayShifts', () => {
       id: uuid(50),
       shiftId: SHIFT,
       paymentMethod: 'cash',
+      discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,
       lines: [{ id: uuid(51), productId: uuid(1), quantityDelta: -1, unitPriceMinor: 25_000, unitCostMinor: null }],
@@ -378,6 +380,7 @@ describe('replayShifts', () => {
       version: 1,
       shiftId: SHIFT,
       paymentMethod: 'cash',
+      discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,
       createdBy: context.userId,

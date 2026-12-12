@@ -50,7 +50,7 @@ export class ReceiptService {
       })
       return {
         type: 'receipt.create',
-        payload: { id, shiftId, paymentMethod, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
+        payload: { id, shiftId, paymentMethod, discountMinor: 0, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
       }
     })
     return id

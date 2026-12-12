@@ -134,13 +134,14 @@ const closeShift = (id: string, closingCashMinor: number, closedAt: string): Ope
 })
 
 // One line per product, each selling one unit at 290,00.
-const createReceipt = (id: string, shift: string, productIds: string[], paymentMethod: PaymentMethod, occurredAt: string): Operation => ({
+const createReceipt = (id: string, shift: string, productIds: string[], paymentMethod: PaymentMethod, occurredAt: string, discountMinor = 0): Operation => ({
   ...envelope(),
   type: 'receipt.create',
   payload: {
     id,
     shiftId: shift,
     paymentMethod,
+    discountMinor,
     currency: 'UAH',
     occurredAt,
     lines: productIds.map((productId) => ({ id: newId(), productId, quantityDelta: -1, unitPriceMinor: 29_000, unitCostMinor: 18_000 })),

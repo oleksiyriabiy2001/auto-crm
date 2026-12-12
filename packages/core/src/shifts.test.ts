@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Receipt, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { isLateSale, shiftId, shiftReport, shiftState } from './shifts'
+import { isLateSale, receiptSubtotal, shiftId, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -30,7 +30,7 @@ const shift = (fields: Partial<Shift> = {}): Shift => ({
   ...fields,
 })
 
-const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: string, occurredAt = '2026-12-12T10:00:00.000Z', shiftOf = shift()): Receipt => ({
+const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: string, occurredAt = '2026-12-12T10:00:00.000Z', shiftOf = shift(), discountMinor = 0): Receipt => ({
   id: id(n),
   tenantId: id(900),
   createdAt: occurredAt,
@@ -39,6 +39,7 @@ const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: 
   version: 1,
   shiftId: shiftOf.id,
   paymentMethod,
+  discountMinor,
   currency: 'UAH',
   occurredAt,
   createdBy,
@@ -124,11 +125,12 @@ describe('shiftReport', () => {
       state: 'closed',
       receiptCount: 4,
       revenueMinor: 159_000,
+      discountMinor: 0,
       unpricedLines: 1,
       byPaymentMethod: { cash: 101_000, card: 58_000, transfer: 0 },
       bySeller: [
-        { sellerId: OLENA, receiptCount: 2, revenueMinor: 83_000 },
-        { sellerId: ANDRIY, receiptCount: 2, revenueMinor: 76_000 },
+        { sellerId: OLENA, receiptCount: 2, revenueMinor: 83_000, discountMinor: 0 },
+        { sellerId: ANDRIY, receiptCount: 2, revenueMinor: 76_000, discountMinor: 0 },
       ],
       products: [
         { productId: FILTER, quantity: 4, revenueMinor: 87_000 },
@@ -139,6 +141,39 @@ describe('shiftReport', () => {
       countedCashMinor: 79_000,
       differenceMinor: -43_000,
       lateReceiptIds: [id(14)],
+    })
+  })
+
+  it('takes each receipt\'s discount off revenue, payments and expected cash, and adds it up per seller', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 100_000 })
+    const receipts = [
+      receipt(11, 'cash', OLENA, '2026-12-12T09:00:00.000Z', closed, 4_000),
+      receipt(12, 'card', ANDRIY, '2026-12-12T11:00:00.000Z', closed, 3_000),
+      // After the close: its discount counts, its cash is not expected.
+      receipt(13, 'cash', OLENA, '2026-12-12T18:30:00.000Z', closed, 1_000),
+    ]
+    const lines = [
+      line(id(11), OIL, 1.5, 36_000), // 540,00
+      line(id(12), FILTER, 2, 29_000), // 580,00
+      line(id(13), FILTER, 1, 29_000), // 290,00
+    ]
+
+    expect(shiftReport(closed, receipts, lines, '2026-12-12', KYIV)).toMatchObject({
+      revenueMinor: 133_000,
+      discountMinor: 8_000,
+      byPaymentMethod: { cash: 78_000, card: 55_000, transfer: 0 },
+      bySeller: [
+        { sellerId: OLENA, receiptCount: 2, revenueMinor: 78_000, discountMinor: 5_000 },
+        { sellerId: ANDRIY, receiptCount: 1, revenueMinor: 55_000, discountMinor: 3_000 },
+      ],
+      // Products stay at the prices sold at.
+      products: [
+        { productId: FILTER, quantity: 3, revenueMinor: 87_000 },
+        { productId: OIL, quantity: 1.5, revenueMinor: 54_000 },
+      ],
+      // 500,00 opening + 540,00 − 40,00 in cash before the close.
+      expectedCashMinor: 100_000,
+      differenceMinor: 0,
     })
   })
 
@@ -155,5 +190,16 @@ describe('shiftReport', () => {
       revenueMinor: 68,
       products: [{ productId: OIL, quantity: 0.666, revenueMinor: 68 }],
     })
+  })
+})
+
+describe('receiptSubtotal', () => {
+  it('adds up the priced lines, each rounded, and nothing for a line without a price', () => {
+    expect(receiptSubtotal([
+      { quantityDelta: -2, unitPriceMinor: 29_000 },
+      { quantityDelta: -0.333, unitPriceMinor: 101 }, // 33.633: 34
+      { quantityDelta: -1, unitPriceMinor: null },
+    ])).toBe(58_034)
+    expect(receiptSubtotal([])).toBe(0)
   })
 })

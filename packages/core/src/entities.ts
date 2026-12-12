@@ -191,11 +191,14 @@ export const ShiftSchema = z.object({
 export type Shift = z.infer<typeof ShiftSchema>
 
 // A sale to one customer: its lines are `sale` movements whose source is the
-// receipt. Never edited or deleted. The seller is `createdBy`.
+// receipt. Never edited or deleted. The seller is `createdBy`. The discount is
+// a fixed amount off the whole receipt, at most its priced subtotal
+// (receiptSubtotal); the lines keep the prices they sold at.
 export const ReceiptSchema = z.object({
   ...syncedRow,
   shiftId: IdSchema,
   paymentMethod: PaymentMethodSchema,
+  discountMinor: MoneyMinorSchema,
   currency: CurrencySchema,
   occurredAt: UtcTimestampSchema,
   createdBy: IdSchema,

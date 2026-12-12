@@ -197,8 +197,8 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
         break
       }
       case 'receipt.create': {
-        const { id, shiftId, paymentMethod, currency, occurredAt } = operation.payload
-        receipts.create({ ...newRow(id, operation, context), shiftId, paymentMethod, currency, occurredAt, createdBy: context.userId })
+        const { id, shiftId, paymentMethod, discountMinor, currency, occurredAt } = operation.payload
+        receipts.create({ ...newRow(id, operation, context), shiftId, paymentMethod, discountMinor, currency, occurredAt, createdBy: context.userId })
         break
       }
       case 'category.create':

@@ -251,18 +251,27 @@ interface Group<P> {
   costMinor: number | null
 }
 
+// A receipt's discount, by when it was given.
+export interface DayDiscount {
+  occurredAt: UtcTimestamp
+  discountMinor: number
+}
+
 // What the shop sold on one calendar day, at the prices it sold at (copied on
 // each sale, so a later price change doesn't rewrite the day). A product sold
 // at two prices gives two lines. Each sale is rounded to whole kopiykas, as it
 // was charged. A sale with no price has no revenue and one with no cost no
 // margin; the totals count those lines rather than guess. Parts consumed in
 // repairs are listed apart, at cost. Movements of products not given (another
-// category) are skipped.
+// category) are skipped. Receipts' discounts that day come off the revenue
+// and margin totals; the lines stay at the prices sold at, since a discount
+// is off a whole receipt, not a product.
 export const dailySales = <P extends { id: Id, name: string }>(
   products: readonly P[],
   movements: readonly DailyMovement[],
   day: string,
   timeZone: string,
+  discounts: readonly DayDiscount[] = [],
 ) => {
   const byId = new Map(products.map((product) => [product.id, product]))
   const sales = new Map<string, Group<P>>()
@@ -301,13 +310,15 @@ export const dailySales = <P extends { id: Id, name: string }>(
   // margin is always revenue minus cost of the same sales.
   const complete = saleLines.filter((line) => line.marginMinor !== null)
   const total = (values: (number | null)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  const discountMinor = total(discounts.filter((discount) => dayInZone(discount.occurredAt, timeZone) === day).map((discount) => discount.discountMinor))
   return {
     sales: saleLines,
     consumed: consumeLines,
     totals: {
-      revenueMinor: total(saleLines.map((line) => line.revenueMinor)),
+      revenueMinor: total(saleLines.map((line) => line.revenueMinor)) - discountMinor,
+      discountMinor,
       costMinor: total(complete.map((line) => line.costMinor)),
-      marginMinor: total(complete.map((line) => line.marginMinor)),
+      marginMinor: total(complete.map((line) => line.marginMinor)) - discountMinor,
       unpricedLines: saleLines.filter((line) => line.revenueMinor === null).length,
       uncostedLines: saleLines.filter((line) => line.costMinor === null).length,
       consumedCostMinor: total(consumeLines.map((line) => line.costMinor)),

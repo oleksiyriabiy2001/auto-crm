@@ -29,6 +29,7 @@ const createReceipt = (fields: object = {}) => ({
     id: receiptId,
     shiftId: shiftId(registerId, '2026-12-12'),
     paymentMethod: 'cash',
+    discountMinor: 0,
     currency: 'UAH',
     occurredAt: '2026-12-12T10:00:00Z',
     lines: [receiptLine()],
@@ -162,6 +163,15 @@ describe('OperationSchema', () => {
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 1 })] })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 0 })] })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ paymentMethod: 'credit' })).success).toBe(false)
+  })
+
+  it('caps a receipt\'s discount at what its priced lines come to', () => {
+    // One line at 290,00, one without a price.
+    const lines = [receiptLine(), receiptLine({ id: receiptId.replace(/8$/, 'a'), unitPriceMinor: null })]
+    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_000 })).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_001 })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ discountMinor: -1 })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ discountMinor: undefined })).success).toBe(false)
   })
 
   it('needs a distinct id for the receipt and each line', () => {

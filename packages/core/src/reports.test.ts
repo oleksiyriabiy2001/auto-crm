@@ -209,7 +209,17 @@ describe('dailySales', () => {
       { product: products[1], unitPriceMinor: 19_500, quantity: 1, revenueMinor: 19_500, costMinor: 15_000, marginMinor: 4_500 },
       { product: products[0], unitPriceMinor: 29_000, quantity: 3.5, revenueMinor: 101_500, costMinor: 73_500, marginMinor: 28_000 },
     ])
-    expect(result.totals).toStrictEqual({ revenueMinor: 121_000, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
+    expect(result.totals).toStrictEqual({ revenueMinor: 121_000, discountMinor: 0, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
+  })
+
+  it('takes the day\'s receipt discounts off revenue and margin, the lines staying at their prices', () => {
+    const result = dailySales(products, [sold(1, 2, 29_000, 21_000)], DAY, KYIV, [
+      { occurredAt: '2026-12-05T09:00:00.000Z', discountMinor: 3_000 },
+      { occurredAt: '2026-12-05T21:30:00.000Z', discountMinor: 500 }, // 23:30 in Kyiv: same day
+      { occurredAt: '2026-12-05T22:30:00.000Z', discountMinor: 9_999 }, // past midnight in Kyiv: next day
+    ])
+    expect(result.sales).toMatchObject([{ unitPriceMinor: 29_000, revenueMinor: 58_000 }])
+    expect(result.totals).toMatchObject({ revenueMinor: 54_500, discountMinor: 3_500, costMinor: 42_000, marginMinor: 12_500 })
   })
 
   it('splits a product sold at two prices into two rows, so the totals stay exact', () => {
@@ -232,7 +242,7 @@ describe('dailySales', () => {
       ['Ремінь', 50_000, 40_000, 10_000],
       ['Фільтр', null, 21_000, null],
     ])
-    expect(result.totals).toStrictEqual({ revenueMinor: 89_000, costMinor: 40_000, marginMinor: 10_000, unpricedLines: 1, uncostedLines: 1, consumedCostMinor: 0 })
+    expect(result.totals).toStrictEqual({ revenueMinor: 89_000, discountMinor: 0, costMinor: 40_000, marginMinor: 10_000, unpricedLines: 1, uncostedLines: 1, consumedCostMinor: 0 })
   })
 
   it('lists parts consumed in repairs separately, at cost, and ignores every other movement type', () => {

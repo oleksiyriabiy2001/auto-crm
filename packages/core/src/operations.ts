@@ -9,7 +9,7 @@ import {
   ShopSettingsFieldsSchema,
 } from './entities'
 import { CurrencySchema, DaySchema, IdSchema, MoneyMinorSchema, QuantitySchema, UtcTimestampSchema } from './primitives'
-import { shiftId } from './shifts'
+import { receiptSubtotal, shiftId } from './shifts'
 import type { Capability } from './roles'
 import type { MovementType } from './stock'
 import { validateMovement } from './stock'
@@ -222,6 +222,7 @@ const ReceiptCreateSchema = z.object({
       id: IdSchema,
       shiftId: IdSchema,
       paymentMethod: PaymentMethodSchema,
+      discountMinor: MoneyMinorSchema,
       currency: CurrencySchema,
       occurredAt: UtcTimestampSchema,
       lines: z.array(ReceiptLineSchema).min(1),
@@ -229,6 +230,10 @@ const ReceiptCreateSchema = z.object({
     .refine(({ id, lines }) => new Set([id, ...lines.map((line) => line.id)]).size === lines.length + 1, {
       message: 'Every line needs its own id',
       path: ['lines'],
+    })
+    .refine(({ discountMinor, lines }) => discountMinor <= receiptSubtotal(lines), {
+      message: 'A discount cannot be more than the receipt\'s priced lines',
+      path: ['discountMinor'],
     }),
 })
 

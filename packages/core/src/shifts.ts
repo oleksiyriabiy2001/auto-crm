@@ -46,17 +46,27 @@ export const isLateSale = (
 export type ReceiptLine = Pick<StockMovement, 'productId' | 'quantityDelta' | 'unitPriceMinor' | 'sourceType' | 'sourceId'>
 
 // Rounded per line, like the daily report, so the two agree.
-const lineRevenue = (line: ReceiptLine): number => Math.round(-line.quantityDelta * (line.unitPriceMinor ?? 0))
+const lineRevenue = (line: Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>): number =>
+  Math.round(-line.quantityDelta * (line.unitPriceMinor ?? 0))
 
+// What a receipt's lines come to at the prices they sold at, before its
+// discount. Lines without a price add nothing, so a discount can never be
+// more than what was priced.
+export const receiptSubtotal = (lines: readonly Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>[]): number =>
+  lines.reduce((sum, line) => sum + lineRevenue(line), 0)
+
+// Money figures are after receipts' discounts, except products', which are
+// at the prices sold at: a discount is off a whole receipt, not a product.
 export interface ShiftReport {
   state: ShiftState
   receiptCount: number
   revenueMinor: number
+  discountMinor: number
   // Lines without a price are counted here, not guessed.
   unpricedLines: number
   byPaymentMethod: Record<PaymentMethod, number>
   // Most revenue first.
-  bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number }[]
+  bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number }[]
   // Most sold first.
   products: { productId: Id, quantity: number, revenueMinor: number }[]
   // The opening cash plus cash sales made before the close. A late sale's
@@ -86,24 +96,31 @@ export const shiftReport = (
   }
 
   const byPaymentMethod: Record<PaymentMethod, number> = { cash: 0, card: 0, transfer: 0 }
-  const sellers = new Map<Id, { sellerId: Id, receiptCount: number, revenueMinor: number }>()
+  const sellers = new Map<Id, { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number }>()
   const products = new Map<Id, { productId: Id, quantity: number, revenueMinor: number }>()
   const lateReceiptIds: Id[] = []
   let revenueMinor = 0
+  let discountMinor = 0
   let unpricedLines = 0
   let cashBeforeCloseMinor = 0
 
   for (const receipt of own) {
     const receiptLines = linesOf.get(receipt.id) ?? []
-    const total = receiptLines.reduce((sum, line) => sum + lineRevenue(line), 0)
+    const total = receiptSubtotal(receiptLines) - receipt.discountMinor
     const late = isLateSale(receipt.occurredAt, shift, timeZone)
     if (late) lateReceiptIds.push(receipt.id)
     else if (receipt.paymentMethod === 'cash') cashBeforeCloseMinor += total
 
     revenueMinor += total
+    discountMinor += receipt.discountMinor
     byPaymentMethod[receipt.paymentMethod] += total
-    const seller = sellers.get(receipt.createdBy) ?? { sellerId: receipt.createdBy, receiptCount: 0, revenueMinor: 0 }
-    sellers.set(receipt.createdBy, { ...seller, receiptCount: seller.receiptCount + 1, revenueMinor: seller.revenueMinor + total })
+    const seller = sellers.get(receipt.createdBy) ?? { sellerId: receipt.createdBy, receiptCount: 0, revenueMinor: 0, discountMinor: 0 }
+    sellers.set(receipt.createdBy, {
+      ...seller,
+      receiptCount: seller.receiptCount + 1,
+      revenueMinor: seller.revenueMinor + total,
+      discountMinor: seller.discountMinor + receipt.discountMinor,
+    })
 
     for (const line of receiptLines) {
       if (line.unitPriceMinor === null) unpricedLines += 1
@@ -119,6 +136,7 @@ export const shiftReport = (
     state: shiftState(shift, today),
     receiptCount: own.length,
     revenueMinor,
+    discountMinor,
     unpricedLines,
     byPaymentMethod,
     bySeller: [...sellers.values()].sort((a, b) => b.revenueMinor - a.revenueMinor),
