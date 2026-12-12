@@ -10,6 +10,7 @@ describe('dailyCsvRows', () => {
     const rows = dailyCsvRows({
       sales: [{ product: oil, unitPriceMinor: 168_000, quantity: 2, revenueMinor: 336_000, costMinor: 250_000, marginMinor: 86_000 }],
       consumed: [{ product: bulk, quantity: 1.5, costMinor: 30_150 }],
+      totals: { discountMinor: 0 },
     }, '2026-12-06')
     expect(rows).toStrictEqual([
       DAILY_CSV_HEADERS,
@@ -25,10 +26,20 @@ describe('dailyCsvRows', () => {
         { product: oil, unitPriceMinor: 100_000, quantity: 1, revenueMinor: 100_000, costMinor: 125_000, marginMinor: -25_000 },
       ],
       consumed: [],
+      totals: { discountMinor: 0 },
     }, '2026-12-06')
     expect(rows.slice(1).map((row) => row.slice(6))).toStrictEqual([
       ['', '', '1250,00', ''],
       ['1000,00', '1000,00', '1250,00', '-250,00'],
     ])
+  })
+
+  it('adds the day\'s discounts as one negative row, so the file sums to the net figures', () => {
+    const rows = dailyCsvRows({
+      sales: [{ product: oil, unitPriceMinor: 168_000, quantity: 2, revenueMinor: 336_000, costMinor: 250_000, marginMinor: 86_000 }],
+      consumed: [],
+      totals: { discountMinor: 6_000 },
+    }, '2026-12-06')
+    expect(rows.at(-1)).toStrictEqual(['06.12.2026', 'Знижки', '', '', '', '', '', '-60,00', '', '-60,00'])
   })
 })

@@ -377,7 +377,8 @@
         "revenue": "Виручка",
         "cost": "Собівартість проданого",
         "margin": "Маржа",
-        "consumed": "Використано в ремонтах"
+        "consumed": "Використано в ремонтах",
+        "discounts": "Знижки"
       },
       "columns": {
         "sku": "Артикул",
@@ -388,7 +389,9 @@
         "margin": "Маржа"
       },
       "ipn": "ІПН {code}",
-      "edrpou": "ЄДРПОУ {code}"
+      "edrpou": "ЄДРПОУ {code}",
+      "discountsNotByCategory": "Знижки дають на весь чек, тому у звіті за категорією їх не віднято.",
+      "discountsRow": "Знижки на чеки"
     },
     "loading": "Рахуємо звіти…",
     "none": "Немає таких товарів",
@@ -467,7 +470,10 @@
       "noSales": "Продажів не було",
       "unknownSeller": "Невідомий продавець",
       "unknownProduct": "Товар не знайдено",
-      "deletedRegister": "Видалена каса"
+      "deletedRegister": "Видалена каса",
+      "discounts": "Знижки: {amount}.",
+      "sellerDiscount": "знижки: {amount}",
+      "productsBeforeDiscounts": "За цінами продажу, до знижок на чеки."
     }
   },
   "importExport": {
@@ -695,5 +701,10 @@
       "closed": "Зміну на касі «{register}» закрито.",
       "goToShift": "До зміни"
     }
+  },
+  "receipt": {
+    "discount": "Знижка, грн",
+    "discountInvalid": "Вкажіть суму, наприклад 50 або 50,50",
+    "toPay": "До сплати:"
   }
 }

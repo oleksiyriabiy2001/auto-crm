@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Id, PaymentMethod } from '@auto-crm/core'
-import { PaymentMethodSchema } from '@auto-crm/core'
+import { PaymentMethodSchema, receiptSubtotal } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import type { ListMode, ScanLine } from '../scan-list'
@@ -9,10 +9,12 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
+import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
 import SegmentedControl from '@/shared/components/SegmentedControl.vue'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
 import { paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
+import { MoneyTextSchema } from '@/shared/utils/number-text'
 import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
 import { stockService } from '@/shared/services/stock.service'
@@ -38,6 +40,9 @@ const showInvalid = ref(false)
 const busy = ref(false)
 const saleContext = useSaleContext()
 const paymentMethod = ref<PaymentMethod>('cash')
+// A discount off the whole receipt, as typed.
+const discount = ref('')
+const discountInvalid = ref(false)
 
 // With shifts on, the open shift a sale goes into; null when it is off or
 // the device's register has no open shift.
@@ -45,6 +50,11 @@ const asReceipt = computed(() => mode === 'sale' && Boolean(saleContext.value))
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
 const blocked = computed(() => asReceipt.value && openShiftId.value === null)
 const paymentOptions = computed(() => PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })))
+// The list at the products' current prices, which the receipt will copy.
+const subtotal = computed(() => receiptSubtotal(toMovements(lines, mode).movements.map((movement) => ({
+  quantityDelta: -movement.quantity,
+  unitPriceMinor: products.get(movement.productId)?.salePriceMinor ?? null,
+}))))
 
 const invalid = computed(() => new Set(toMovements(lines, mode).invalid))
 const rows = computed(() => lines.map((line) => {
@@ -78,14 +88,19 @@ const record = async () => {
     listEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
     return
   }
+  const discountMinor = MoneyTextSchema.safeParse(discount.value)
+  discountInvalid.value = asReceipt.value && !discountMinor.success
+  if (discountInvalid.value) return
   busy.value = true
   try {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
         paymentMethod: paymentMethod.value,
+        discountMinor: discountMinor.data ?? 0,
         lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
       })
+      discount.value = ''
     } else {
       await stockService.recordMovements(movements)
     }
@@ -156,16 +171,23 @@ const record = async () => {
       />
       <div
         v-else-if="asReceipt"
-        class="flex flex-wrap items-center gap-3"
+        class="space-y-3"
       >
-        <span
-          class="text-sm font-medium"
-          aria-hidden="true"
-        >{{ t('scan.paymentMethod') }}</span>
-        <SegmentedControl
-          v-model="paymentMethod"
-          :options="paymentOptions"
-          :label="t('scan.paymentMethod')"
+        <div class="flex flex-wrap items-center gap-3">
+          <span
+            class="text-sm font-medium"
+            aria-hidden="true"
+          >{{ t('scan.paymentMethod') }}</span>
+          <SegmentedControl
+            v-model="paymentMethod"
+            :options="paymentOptions"
+            :label="t('scan.paymentMethod')"
+          />
+        </div>
+        <ReceiptDiscount
+          v-model="discount"
+          :subtotal-minor="subtotal"
+          :invalid="discountInvalid"
         />
       </div>
       <AppButton

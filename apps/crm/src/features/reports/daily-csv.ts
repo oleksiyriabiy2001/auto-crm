@@ -21,8 +21,14 @@ interface CsvProduct {
   unit: Parameters<typeof unitLabel>[0]
 }
 
+// Receipts' discounts that day are one row of their own, negative in the total
+// and margin columns, so the file still sums to the day's net figures.
 export const dailyCsvRows = (
-  report: { sales: readonly DailySalesLine<CsvProduct>[], consumed: readonly DailyConsumeLine<CsvProduct>[] },
+  report: {
+    sales: readonly DailySalesLine<CsvProduct>[]
+    consumed: readonly DailyConsumeLine<CsvProduct>[]
+    totals: { discountMinor: number }
+  },
   day: string,
 ): string[][] => {
   const date = formatDay(day)
@@ -32,5 +38,8 @@ export const dailyCsvRows = (
     DAILY_CSV_HEADERS,
     ...report.sales.map((sale) => line('Продаж', sale.product, sale.quantity, [sale.unitPriceMinor, sale.revenueMinor, sale.costMinor, sale.marginMinor])),
     ...report.consumed.map((used) => line('Використано в ремонті', used.product, used.quantity, [null, null, used.costMinor, null])),
+    ...(report.totals.discountMinor > 0
+      ? [[date, 'Знижки', '', '', '', '', '', toMoneyText(-report.totals.discountMinor), '', toMoneyText(-report.totals.discountMinor)]]
+      : []),
   ]
 }

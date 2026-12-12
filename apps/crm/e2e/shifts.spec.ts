@@ -37,12 +37,14 @@ const openShift = async (page: Page, cash: string): Promise<void> => {
   await expect(page.getByText(/Зміну відкрито о/)).toBeVisible()
 }
 
-const sell = async (page: Page, payment: string): Promise<void> => {
+// One unit of the seeded product, at 290,00, less any discount.
+const sell = async (page: Page, payment: string, discount = ''): Promise<void> => {
   await page.getByRole('link', { name: 'Товари', exact: true }).click()
   await openProduct(page, PRODUCT)
   await page.getByLabel('Тип').selectOption({ label: 'Продаж' })
   await page.getByLabel('Кількість').fill('1')
   await page.getByLabel('Спосіб оплати').selectOption({ label: payment })
+  await page.getByLabel('Знижка, грн').fill(discount)
   await page.getByRole('button', { name: 'Записати', exact: true }).click()
   await expect(page.getByText('Записано: Продаж')).toBeVisible()
 }
@@ -82,7 +84,15 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await openShift(staff, '300')
   await sell(staff, 'Картка')
   await openShift(admin, '500')
-  await sell(admin, 'Готівка')
+  // A discount can't be more than the purchase; 50,00 off is fine.
+  await admin.getByRole('link', { name: 'Товари', exact: true }).click()
+  await openProduct(admin, PRODUCT)
+  await admin.getByLabel('Тип').selectOption({ label: 'Продаж' })
+  await admin.getByLabel('Кількість').fill('1')
+  await admin.getByLabel('Знижка, грн').fill('10000')
+  await admin.getByRole('button', { name: 'Записати', exact: true }).click()
+  await expect(admin.getByText('Знижка більша за суму покупки.')).toBeVisible()
+  await sell(admin, 'Готівка', '50')
 
   // The staff device reaches the server first, so its opening stays.
   await goOnline(staffContext, staff)
@@ -94,7 +104,8 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await staff.goto('/shift')
   await expect(staff.getByText(/Зміну відкрито о/)).toBeVisible()
   await expect(staff.getByText(/Має бути/)).toHaveCount(0)
-  await staff.getByLabel('Гроші в касі зараз, грн').fill('590')
+  // 300,00 opening + 290,00 − 50,00 sold for cash.
+  await staff.getByLabel('Гроші в касі зараз, грн').fill('540')
   await staff.getByRole('button', { name: 'Закрити зміну' }).click()
   await staff.getByRole('dialog').getByRole('button', { name: 'Закрити зміну' }).click()
   await expect(staff.getByText(/Зміну закрито о/)).toBeVisible()
@@ -117,11 +128,17 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await expect(card.getByText('Каса зійшлася.')).toBeVisible()
   await expect(card.getByText(/^Продажі після закриття зміни: 1/)).toBeVisible()
   await expect(card.getByRole('row').filter({ hasText: 'Андрій Адмін' })).toContainText('чеків: 2')
+  await expect(card.getByRole('row').filter({ hasText: 'Андрій Адмін' })).toContainText('знижки: 50,00')
+  await expect(card.getByText(/Знижки: 50,00/)).toBeVisible()
   await expect(card.getByRole('row').filter({ hasText: 'Сергій Механік' })).toContainText('чеків: 1')
   await expect(card.getByRole('row').filter({ hasText: 'Картка' })).toContainText('290,00')
-  await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('580,00')
+  await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('530,00')
   await expect(card.getByText('На початку зміни: 300,00 грн.')).toBeVisible()
   await card.screenshot({ path: 'test-results/shift-report.png' })
+
+  // The daily report takes the discount off too.
+  await admin.goto('/reports/daily')
+  await expect(admin.getByText('Знижки', { exact: true })).toBeVisible()
 
   // Back as the seed left it: the register gone, then shifts off. Changes are
   // sent in order, so once the settings are synced the deletion is too.

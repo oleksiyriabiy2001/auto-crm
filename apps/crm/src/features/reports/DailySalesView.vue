@@ -45,14 +45,19 @@ const report = computed(() => {
   const loaded = data.data.value
   if (!loaded || !hasDay.value) return null
   const products = productsInCategory([...loaded.products, ...loaded.deletedProducts], loaded.categories, filter.categoryId)
-  return dailySales(products, loaded.movements, filter.day, SHOP_TIME_ZONE)
+  // A discount is off a whole receipt, so it can't be split by category.
+  const discounts = filter.categoryId === null ? loaded.discounts : []
+  return dailySales(products, loaded.movements, filter.day, SHOP_TIME_ZONE, discounts)
 })
+const discountsLeftOut = computed(() => filter.categoryId !== null
+  && (data.data.value?.discounts ?? []).some((discount) => dayInZone(discount.occurredAt, SHOP_TIME_ZONE) === filter.day))
 
 const cells = computed(() => {
   const totals = report.value?.totals
   if (!totals) return []
   return [
     { label: t('reports.daily.summary.revenue'), value: reportMoney(totals.revenueMinor) },
+    ...(totals.discountMinor > 0 ? [{ label: t('reports.daily.summary.discounts'), value: reportMoney(totals.discountMinor) }] : []),
     { label: t('reports.daily.summary.cost'), value: reportMoney(totals.costMinor) },
     { label: t('reports.daily.summary.margin'), value: reportMoney(totals.marginMinor) },
     { label: t('reports.daily.summary.consumed'), value: reportMoney(totals.consumedCostMinor) },
@@ -66,6 +71,7 @@ const gaps = computed(() => {
   return [
     ...(totals.unpricedLines > 0 ? [t('reports.daily.unpriced', { count: totals.unpricedLines })] : []),
     ...(totals.uncostedLines > 0 ? [t('reports.daily.uncosted', { count: totals.uncostedLines })] : []),
+    ...(discountsLeftOut.value ? [t('reports.daily.discountsNotByCategory')] : []),
   ]
 })
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PaymentMethod } from '@auto-crm/core'
-import { movementCapability, MovementTypeSchema, PaymentMethodSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
+import { movementCapability, MovementTypeSchema, PaymentMethodSchema, receiptSubtotal, sumStock, toQuantityDelta } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import type { MovementForm as MovementFields } from '../products.schema'
@@ -10,10 +10,12 @@ import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
+import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
 import { movementTypeLabel, paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
+import { MoneyTextSchema } from '@/shared/utils/number-text'
 import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
 import { stockService } from '@/shared/services/stock.service'
@@ -41,6 +43,14 @@ const paymentMethod = ref<PaymentMethod>('cash')
 const asReceipt = computed(() => form.type === 'sale' && Boolean(saleContext.value))
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
 const blocked = computed(() => asReceipt.value && openShiftId.value === null)
+// A discount off the receipt, as typed, against the quantity at the product's
+// price.
+const discount = ref('')
+const discountInvalid = ref(false)
+const subtotal = computed(() => {
+  const parsed = MovementFormSchema.safeParse({ ...form, note: form.note || 'x' })
+  return parsed.success ? receiptSubtotal([{ quantityDelta: -parsed.data.quantity, unitPriceMinor: product.salePriceMinor }]) : 0
+})
 
 // Only an adjustment takes a sign and needs a note (STK-3).
 const isAdjustment = computed(() => form.type === 'adjustment')
@@ -76,14 +86,20 @@ const submit = async () => {
     return
   }
 
+  const discountMinor = MoneyTextSchema.safeParse(discount.value)
+  discountInvalid.value = asReceipt.value && !discountMinor.success
+  if (discountInvalid.value) return
+
   submitting.value = true
   try {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
         paymentMethod: paymentMethod.value,
+        discountMinor: discountMinor.data ?? 0,
         lines: [{ productId: product.id, quantity: parsed.data.quantity }],
       })
+      discount.value = ''
     } else {
       await stockService.recordMovement({ productId: product.id, ...parsed.data })
     }
@@ -192,6 +208,12 @@ const submit = async () => {
     <NoOpenShift
       v-if="blocked && saleContext"
       :context="saleContext"
+    />
+    <ReceiptDiscount
+      v-else-if="asReceipt"
+      v-model="discount"
+      :subtotal-minor="subtotal"
+      :invalid="discountInvalid"
     />
 
     <p

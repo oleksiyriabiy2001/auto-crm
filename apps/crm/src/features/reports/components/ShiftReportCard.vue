@@ -61,7 +61,12 @@ const difference = computed(() => {
 })
 
 const payments = computed(() => PaymentMethodSchema.options.map((method) => ({ method, label: paymentMethodLabel(method), amount: reportMoney(report.byPaymentMethod[method]) })))
-const sellers = computed(() => report.bySeller.map((row) => ({ ...row, name: sellerName(row.sellerId), amount: reportMoney(row.revenueMinor) })))
+const sellers = computed(() => report.bySeller.map((row) => ({
+  ...row,
+  name: sellerName(row.sellerId),
+  amount: reportMoney(row.revenueMinor),
+  discount: row.discountMinor > 0 ? t('reports.shifts.sellerDiscount', { amount: reportMoney(row.discountMinor) }) : null,
+})))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
 const canCount = computed(() => report.state === 'closedAtMidnight')
 
@@ -91,6 +96,9 @@ const submitCount = () => {
     <SummaryStrip :cells="cells" />
     <p class="text-sm text-ink-muted">
       {{ t('reports.shifts.openingCash', { amount: reportMoney(shift.openingCashMinor) }) }}
+      <template v-if="report.discountMinor > 0">
+        {{ t('reports.shifts.discounts', { amount: reportMoney(report.discountMinor) }) }}
+      </template>
       <span
         v-if="difference"
         class="ml-2 font-semibold"
@@ -175,6 +183,10 @@ const submitCount = () => {
             </td>
             <td class="py-1.5 pr-4 text-right whitespace-nowrap text-ink-muted">
               {{ t('reports.shifts.receiptCount', { count: row.receiptCount }) }}
+              <span
+                v-if="row.discount"
+                class="block"
+              >{{ row.discount }}</span>
             </td>
             <td class="py-1.5 text-right whitespace-nowrap">
               {{ row.amount }}
@@ -191,6 +203,10 @@ const submitCount = () => {
       <table class="w-full text-sm">
         <caption class="pb-1 text-left font-semibold">
           {{ t('reports.shifts.products') }}
+          <span
+            v-if="report.discountMinor > 0"
+            class="block text-xs font-normal text-ink-muted"
+          >{{ t('reports.shifts.productsBeforeDiscounts') }}</span>
         </caption>
         <tbody class="divide-y divide-line-soft">
           <tr

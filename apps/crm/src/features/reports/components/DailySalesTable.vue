@@ -16,7 +16,7 @@ import type { ProductView } from '@/shared/services/product.service'
 // amounts come into view. On paper it can't scroll, so it tightens to fit A4.
 const { lines, totals } = defineProps<{
   lines: readonly DailySalesLine<ProductView>[]
-  totals: { revenueMinor: number, costMinor: number, marginMinor: number }
+  totals: { revenueMinor: number, discountMinor: number, costMinor: number, marginMinor: number }
 }>()
 
 const { t } = useI18n()
@@ -146,6 +146,40 @@ const rows = computed(() => lines.map((line) => ({
           print:table-row-group
         "
       >
+        <!-- Discounts are off whole receipts, so they are a row of their own:
+             the lines, less this row, make the total. -->
+        <tr
+          v-if="totals.discountMinor > 0"
+          class="font-normal"
+        >
+          <th
+            scope="row"
+            colspan="4"
+            class="
+              hidden px-4 py-2.5 text-left font-normal
+              sm:table-cell
+            "
+          >
+            {{ t('reports.daily.discountsRow') }}
+          </th>
+          <th
+            scope="row"
+            colspan="3"
+            class="
+              px-4 py-2.5 text-left font-normal
+              sm:hidden
+            "
+          >
+            {{ t('reports.daily.discountsRow') }}
+          </th>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            {{ reportMoney(-totals.discountMinor) }}
+          </td>
+          <td />
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            {{ reportMoney(-totals.discountMinor) }}
+          </td>
+        </tr>
         <tr>
           <th
             scope="row"
