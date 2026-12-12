@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Capability } from '@auto-crm/core'
 import type { Component } from 'vue'
-import { ArrowDownUp, ChartColumn, ClipboardCheck, FolderTree, History, Package, ScanBarcode, Settings, TriangleAlert } from '@lucide/vue'
+import { ArrowDownUp, ChartColumn, ClipboardCheck, FolderTree, History, Package, ScanBarcode, Settings, TriangleAlert, Wallet } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import { useCan } from '@/shared/composables/useCan'
+import { useLiveQuery } from '@/shared/composables/useLiveQuery'
+import { settingsService } from '@/shared/services/settings.service'
 import { useSyncStore } from '@/shared/stores/sync.store'
 
 // The signed-in pages, in menu order, each shown only to roles that may open
@@ -25,11 +27,14 @@ interface NavItem {
 const { t } = useI18n()
 const can = useCan()
 const sync = useSyncStore()
+// The shift page only for shops with shifts on.
+const settings = useLiveQuery(() => settingsService.get())
 
 const items = computed(() => {
   const all: NavItem[] = [
     { route: 'products', label: t('layout.nav.products'), icon: Package },
     { route: 'scan', label: t('layout.nav.scan'), icon: ScanBarcode, capability: 'scan' },
+    ...(settings.data.value?.shiftsEnabled ? [{ route: 'shift', label: t('layout.nav.shift'), icon: Wallet, capability: 'workShifts' as const }] : []),
     { route: 'stocktake', label: t('layout.nav.stocktake'), icon: ClipboardCheck, capability: 'adjustStock' },
     { route: 'categories', label: t('layout.nav.categories'), icon: FolderTree, capability: 'manageCategories' },
     { route: 'reports', label: t('layout.nav.reports'), icon: ChartColumn, capability: 'viewReports' },

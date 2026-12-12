@@ -1,4 +1,4 @@
-import type { MovementType, ProductUnit } from '@auto-crm/core'
+import type { MovementType, PaymentMethod, ProductUnit } from '@auto-crm/core'
 
 import { i18n } from '@/i18n'
 import { ServiceError } from '@/shared/services/service-error'
@@ -21,6 +21,18 @@ export const unitLabel = (unit: ProductUnit): string => {
       return t('products.units.set')
     case 'm':
       return t('products.units.m')
+  }
+}
+
+// How a customer paid, e.g. "Картка".
+export const paymentMethodLabel = (method: PaymentMethod): string => {
+  switch (method) {
+    case 'cash':
+      return t('paymentMethods.cash')
+    case 'card':
+      return t('paymentMethods.card')
+    case 'transfer':
+      return t('paymentMethods.transfer')
   }
 }
 
@@ -60,6 +72,8 @@ export const serviceErrorMessage = (error: unknown): string => {
       return t('errors.service.skuInUse')
     case 'categoryCycle':
       return t('errors.service.categoryCycle')
+    case 'shiftNotOpen':
+      return t('errors.service.shiftNotOpen')
   }
 }
 

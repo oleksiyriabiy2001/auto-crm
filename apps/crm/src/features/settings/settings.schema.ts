@@ -21,6 +21,7 @@ export const SettingsFormSchema = z.object({
   phone: OptionalText,
   email: z.string().trim().transform(blankToNull).pipe(z.email().nullable()),
   defaultMinStock: QuantityTextSchema,
+  shiftsEnabled: z.boolean(),
 })
 
 export type SettingsForm = z.input<typeof SettingsFormSchema>

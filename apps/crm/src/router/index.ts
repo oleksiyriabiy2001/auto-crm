@@ -11,6 +11,7 @@ import { productsRoutes } from '@/features/products/products.routes'
 import { reportsRoutes } from '@/features/reports/reports.routes'
 import { scanRoutes } from '@/features/scan/scan.routes'
 import { settingsRoutes } from '@/features/settings/settings.routes'
+import { shiftRoutes } from '@/features/shift/shift.routes'
 import { stocktakeRoutes } from '@/features/stocktake/stocktake.routes'
 import { i18n } from '@/i18n'
 import AppLayout from '@/shared/components/AppLayout.vue'
@@ -41,6 +42,7 @@ const router = createRouter({
         { path: '', redirect: { name: 'products' } },
         ...productsRoutes,
         ...scanRoutes,
+        ...shiftRoutes,
         ...stocktakeRoutes,
         ...reportsRoutes,
         ...importExportRoutes,

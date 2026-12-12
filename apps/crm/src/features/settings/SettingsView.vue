@@ -3,6 +3,7 @@ import type { ShopSettingsFields } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import type { SettingsForm } from './settings.schema'
+import RegistersSection from './components/RegistersSection.vue'
 import { invalidFields, SettingsFormSchema } from './settings.schema'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
@@ -31,6 +32,7 @@ const form = reactive<SettingsForm>({
   phone: '',
   email: '',
   defaultMinStock: '',
+  shiftsEnabled: false,
 })
 // The fields that failed validation, replaced on every submit.
 const invalid = ref<Partial<Record<string, true>>>({})
@@ -40,7 +42,7 @@ const filled = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form-element')
 
 // The form showing stored values: what the service holds, or just saved.
-const fill = (values: Omit<ShopSettingsFields, 'shiftsEnabled'>) => {
+const fill = (values: ShopSettingsFields) => {
   Object.assign(form, {
     displayName: values.displayName,
     legalName: values.legalName ?? '',
@@ -50,6 +52,7 @@ const fill = (values: Omit<ShopSettingsFields, 'shiftsEnabled'>) => {
     phone: values.phone ?? '',
     email: values.email ?? '',
     defaultMinStock: toQuantityText(values.defaultMinStock),
+    shiftsEnabled: values.shiftsEnabled,
   } satisfies SettingsForm)
 }
 
@@ -230,6 +233,23 @@ const submit = async () => {
         </FormField>
       </fieldset>
 
+      <fieldset class="space-y-3">
+        <legend class="mb-1 font-semibold">
+          {{ t('settings.shifts.title') }}
+        </legend>
+        <p class="text-sm text-ink-muted">
+          {{ t('settings.shifts.hint') }}
+        </p>
+        <label class="flex items-center gap-2">
+          <input
+            v-model="form.shiftsEnabled"
+            type="checkbox"
+            class="size-4"
+          >
+          {{ t('settings.fields.shiftsEnabled') }}
+        </label>
+      </fieldset>
+
       <ErrorAlert v-if="error">
         {{ error }}
       </ErrorAlert>
@@ -241,5 +261,7 @@ const submit = async () => {
         {{ t('settings.save') }}
       </AppButton>
     </form>
+
+    <RegistersSection v-if="filled" />
   </section>
 </template>

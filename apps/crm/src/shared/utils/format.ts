@@ -12,6 +12,10 @@ const moneyFormats = new Map<Currency, Intl.NumberFormat>()
 
 export const formatDateTime = (utc: string): string => dateTimeFormat.format(new Date(utc))
 
+// A time of day in the shop's time zone, e.g. "09:05".
+const timeFormat = new Intl.DateTimeFormat(LOCALE, { timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit' })
+export const formatTime = (utc: string): string => timeFormat.format(new Date(utc))
+
 // Money is stored in minor units (kopiykas).
 export const formatMoney = (minor: number, currency: Currency): string => {
   let format = moneyFormats.get(currency)

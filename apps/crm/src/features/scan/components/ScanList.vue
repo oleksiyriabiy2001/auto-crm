@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Id } from '@auto-crm/core'
+import type { Id, PaymentMethod } from '@auto-crm/core'
+import { PaymentMethodSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import type { ListMode, ScanLine } from '../scan-list'
@@ -7,13 +8,18 @@ import { toMovements } from '../scan-list'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import NoOpenShift from '@/shared/components/NoOpenShift.vue'
+import SegmentedControl from '@/shared/components/SegmentedControl.vue'
+import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
-import { serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
+import { paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
+import { receiptService } from '@/shared/services/receipt.service'
 import { stockService } from '@/shared/services/stock.service'
 
 // A receive, sale or consume list: quantities can be corrected before the
-// whole list is recorded as movements, all or nothing.
+// whole list is recorded as movements, all or nothing. With shifts on, a sale
+// list is one customer's receipt, with how they paid, in the open shift.
 const { mode, lines, products } = defineProps<{
   mode: ListMode
   lines: readonly ScanLine[]
@@ -30,6 +36,15 @@ const listEl = useTemplateRef<HTMLElement>('list-element')
 const error = ref<string | null>(null)
 const showInvalid = ref(false)
 const busy = ref(false)
+const saleContext = useSaleContext()
+const paymentMethod = ref<PaymentMethod>('cash')
+
+// With shifts on, the open shift a sale goes into; null when it is off or
+// the device's register has no open shift.
+const asReceipt = computed(() => mode === 'sale' && Boolean(saleContext.value))
+const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
+const blocked = computed(() => asReceipt.value && openShiftId.value === null)
+const paymentOptions = computed(() => PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })))
 
 const invalid = computed(() => new Set(toMovements(lines, mode).invalid))
 const rows = computed(() => lines.map((line) => {
@@ -65,7 +80,15 @@ const record = async () => {
   }
   busy.value = true
   try {
-    await stockService.recordMovements(movements)
+    if (asReceipt.value && openShiftId.value !== null) {
+      await receiptService.create({
+        shiftId: openShiftId.value,
+        paymentMethod: paymentMethod.value,
+        lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
+      })
+    } else {
+      await stockService.recordMovements(movements)
+    }
     showInvalid.value = false
     emit('recorded', movements.length)
   } catch (e) {
@@ -127,12 +150,30 @@ const record = async () => {
       <ErrorAlert v-if="error">
         {{ error }}
       </ErrorAlert>
+      <NoOpenShift
+        v-if="blocked && saleContext"
+        :context="saleContext"
+      />
+      <div
+        v-else-if="asReceipt"
+        class="flex flex-wrap items-center gap-3"
+      >
+        <span
+          class="text-sm font-medium"
+          aria-hidden="true"
+        >{{ t('scan.paymentMethod') }}</span>
+        <SegmentedControl
+          v-model="paymentMethod"
+          :options="paymentOptions"
+          :label="t('scan.paymentMethod')"
+        />
+      </div>
       <AppButton
         class="
           w-full
           sm:w-auto
         "
-        :disabled="busy"
+        :disabled="busy || blocked"
         @click="record"
       >
         {{ confirmLabel }}

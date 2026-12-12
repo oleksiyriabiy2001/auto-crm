@@ -8,6 +8,7 @@ export type ServiceErrorCode
     | 'barcodeInUse' // a live barcode with this code already exists
     | 'skuInUse' // another product, deleted ones included, has this SKU
     | 'categoryCycle' // the move would put a category under its own descendant
+    | 'shiftNotOpen' // a sale needs an open shift at the register
 
 export class ServiceError extends Error {
   constructor(readonly code: ServiceErrorCode, options?: ErrorOptions) {

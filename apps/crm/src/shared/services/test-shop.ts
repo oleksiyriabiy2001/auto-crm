@@ -1,4 +1,5 @@
-import type { AuditLogEntry, Category, Id, Operation, Product, ProductBarcode, Role, ShopSettings, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, CashRegister, Category, Id, Operation, Product, ProductBarcode, Role, Shift, ShopSettings, StockMovement } from '@auto-crm/core'
+import { shiftId } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 
 import { LocalDatabase } from '@/data/local-database'
@@ -104,6 +105,27 @@ export const serverSettings = (fields: Partial<ShopSettings> = {}): ShopSettings
   ...fields,
 })
 
+export const serverRegister = (id: Id, fields: Partial<CashRegister> = {}): CashRegister => ({
+  ...synced(id),
+  name: 'Каса 1',
+  ...fields,
+})
+
+// A register's shift on TEST_NOW's day, open unless told otherwise.
+export const serverShift = (registerId: Id, fields: Partial<Shift> = {}): Shift => ({
+  ...synced(shiftId(registerId, '2026-11-22')),
+  registerId,
+  day: '2026-11-22',
+  openedAt: '2026-11-22T06:00:00.000Z',
+  openedBy: TEST_USER,
+  openingCashMinor: 50_000,
+  currency: 'UAH',
+  closedAt: null,
+  closedBy: null,
+  closingCashMinor: null,
+  ...fields,
+})
+
 export interface TestShop {
   db: LocalDatabase
   context: ShopContext
@@ -119,6 +141,8 @@ export interface TestShop {
     movements?: StockMovement[]
     auditLog?: AuditLogEntry[]
     settings?: ShopSettings
+    registers?: CashRegister[]
+    shifts?: Shift[]
   }) => Promise<void>
 }
 
@@ -166,7 +190,7 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       open = false
     },
     outbox: async () => (await context.repositories.outbox.listUnconfirmed(TEST_USER)).map((entry) => entry.operation),
-    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [], settings }) => {
+    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [], settings, registers = [], shifts = [] }) => {
       const { repositories } = context
       for (const row of categories) await repositories.categories.put(row)
       for (const row of products) await repositories.products.put(row)
@@ -174,6 +198,8 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       for (const row of movements) await repositories.movements.add(row)
       for (const row of auditLog) await repositories.auditLog.put(row)
       if (settings) await repositories.shopSettings.put(settings)
+      for (const row of registers) await repositories.cashRegisters.put(row)
+      for (const row of shifts) await repositories.shifts.put(row)
     },
   }
 }

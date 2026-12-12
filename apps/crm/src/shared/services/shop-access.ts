@@ -1,5 +1,5 @@
-import type { Id, Operation, Overlaid, OverlaidCatalog, ShopSettings, StockMovement } from '@auto-crm/core'
-import { can, OperationSchema, operationMovementIds, pendingMovements, replayCatalog, replaySettings, requiredCapability } from '@auto-crm/core'
+import type { Id, Operation, Overlaid, OverlaidCatalog, OverlaidShifts, ShopSettings, StockMovement } from '@auto-crm/core'
+import { can, OperationSchema, operationMovementIds, pendingMovements, replayCatalog, replaySettings, replayShifts, requiredCapability } from '@auto-crm/core'
 import { v7 } from 'uuid'
 import type { z } from 'zod'
 
@@ -69,6 +69,14 @@ export class ShopAccess {
   // until the first pull brings the row.
   async settings(context: ShopContext, operations: readonly Operation[]): Promise<Overlaid<ShopSettings> | undefined> {
     return replaySettings(await context.repositories.shopSettings.get(), operations)
+  }
+
+  // Registers, shifts and receipts with the user's unconfirmed operations on
+  // top.
+  async shiftRows(context: ShopContext, operations: readonly Operation[]): Promise<OverlaidShifts> {
+    const { cashRegisters, shifts, receipts } = context.repositories
+    const [registerRows, shiftRows, receiptRows] = await Promise.all([cashRegisters.list(), shifts.list(), receipts.list()])
+    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows }, operations, context)
   }
 
   // The user's movements the local ledger does not hold yet.

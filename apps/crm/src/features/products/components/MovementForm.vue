@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { movementCapability, MovementTypeSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
+import type { PaymentMethod } from '@auto-crm/core'
+import { movementCapability, MovementTypeSchema, PaymentMethodSchema, sumStock, toQuantityDelta } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import type { MovementForm as MovementFields } from '../products.schema'
@@ -8,15 +9,19 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
+import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
-import { movementTypeLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
+import { movementTypeLabel, paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import type { ProductView } from '@/shared/services/product.service'
+import { receiptService } from '@/shared/services/receipt.service'
 import { stockService } from '@/shared/services/stock.service'
 
 // STK-1: record a movement. STK-3: adjustments need a note and the admin
 // role, so staff only see receive, sale and consume. STK-2: a movement that
-// takes stock below zero is warned about but saved.
+// takes stock below zero is warned about but saved. With shifts on, a sale is
+// a one-line receipt in the device's open shift, with how the customer paid.
 const { product } = defineProps<{ product: ProductView }>()
 
 const { t } = useI18n()
@@ -30,6 +35,12 @@ const error = ref<string | null>(null)
 const saved = ref<string | null>(null)
 const submitting = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form-element')
+const saleContext = useSaleContext()
+const paymentMethod = ref<PaymentMethod>('cash')
+
+const asReceipt = computed(() => form.type === 'sale' && Boolean(saleContext.value))
+const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
+const blocked = computed(() => asReceipt.value && openShiftId.value === null)
 
 // Only an adjustment takes a sign and needs a note (STK-3).
 const isAdjustment = computed(() => form.type === 'adjustment')
@@ -67,7 +78,15 @@ const submit = async () => {
 
   submitting.value = true
   try {
-    await stockService.recordMovement({ productId: product.id, ...parsed.data })
+    if (asReceipt.value && openShiftId.value !== null) {
+      await receiptService.create({
+        shiftId: openShiftId.value,
+        paymentMethod: paymentMethod.value,
+        lines: [{ productId: product.id, quantity: parsed.data.quantity }],
+      })
+    } else {
+      await stockService.recordMovement({ productId: product.id, ...parsed.data })
+    }
     saved.value = t('products.movement.saved', { type: movementTypeLabel(parsed.data.type) })
     form.quantity = ''
     form.note = ''
@@ -127,7 +146,29 @@ const submit = async () => {
           {{ quantityError }}
         </span>
       </label>
-      <label class="block">
+      <!-- A receipt's lines have no note: how the customer paid takes its place. -->
+      <label
+        v-if="asReceipt"
+        class="block"
+      >
+        <span class="sr-only">{{ t('products.movement.paymentMethod') }}</span>
+        <AppSelect
+          v-model="paymentMethod"
+          class="w-full"
+        >
+          <option
+            v-for="method in PaymentMethodSchema.options"
+            :key="method"
+            :value="method"
+          >
+            {{ paymentMethodLabel(method) }}
+          </option>
+        </AppSelect>
+      </label>
+      <label
+        v-else
+        class="block"
+      >
         <span class="sr-only">{{ t('products.detail.columns.note') }}</span>
         <AppInput
           v-model="form.note"
@@ -142,11 +183,16 @@ const submit = async () => {
       </label>
       <AppButton
         type="submit"
-        :disabled="submitting"
+        :disabled="submitting || blocked"
       >
         {{ t('products.movement.submit') }}
       </AppButton>
     </div>
+
+    <NoOpenShift
+      v-if="blocked && saleContext"
+      :context="saleContext"
+    />
 
     <p
       v-if="negativeWarning"
