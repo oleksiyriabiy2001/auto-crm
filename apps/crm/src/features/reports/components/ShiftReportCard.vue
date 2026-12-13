@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Id, Overlaid, Shift, ShiftReport } from '@auto-crm/core'
+import type { Id, Overlaid, Receipt, Shift, ShiftReceipt, ShiftReport } from '@auto-crm/core'
 import { PaymentMethodSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -13,13 +13,14 @@ import { paymentMethodLabel } from '@/shared/utils/labels'
 // One register's shift: revenue, receipts, how customers paid, who sold what,
 // and the cash expected against the cash counted. A shift nobody closed ended
 // at midnight: its cash is the app's calculation, with nothing to compare.
-const { shift, registerName, report, productName, sellerName, lateTimes } = defineProps<{
+const { shift, registerName, report, productName, sellerName, history } = defineProps<{
   shift: Overlaid<Shift>
   registerName: string
   report: ShiftReport
   productName: (id: Id) => string
   sellerName: (id: Id) => string
-  lateTimes: readonly string[]
+  // The day's receipts, oldest first (shiftReceipts).
+  history: readonly ShiftReceipt<Overlaid<Receipt>>[]
 }>()
 
 const { t } = useI18n()
@@ -64,6 +65,19 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   discount: row.discountMinor > 0 ? t('reports.shifts.sellerDiscount', { amount: reportMoney(row.discountMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
+const lateTimes = computed(() => history.filter((row) => row.late).map((row) => formatTime(row.receipt.occurredAt)))
+// What was sold and when: one row per receipt.
+const receipts = computed(() => history.map((row) => ({
+  id: row.receipt.id,
+  time: formatTime(row.receipt.occurredAt),
+  seller: sellerName(row.receipt.createdBy),
+  items: row.lines.map((line) => t('reports.shifts.item', { name: productName(line.productId), quantity: formatQuantity(line.quantity) })).join(', '),
+  payment: paymentMethodLabel(row.receipt.paymentMethod),
+  discount: row.receipt.discountMinor > 0 ? reportMoney(row.receipt.discountMinor) : '—',
+  total: reportMoney(row.totalMinor),
+  late: row.late,
+  pending: row.receipt.pending,
+})))
 </script>
 
 <template>
@@ -203,5 +217,73 @@ const products = computed(() => report.products.map((row) => ({ ...row, name: pr
         </tbody>
       </table>
     </div>
+
+    <details
+      v-if="receipts.length > 0"
+      class="text-sm"
+    >
+      <summary class="cursor-pointer font-semibold">
+        {{ t('reports.shifts.history', { count: receipts.length }) }}
+      </summary>
+      <div class="mt-2 overflow-x-auto">
+        <table class="w-full">
+          <thead class="text-left text-ink-muted">
+            <tr>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.time') }}
+              </th>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.seller') }}
+              </th>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.items') }}
+              </th>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.payment') }}
+              </th>
+              <th class="py-1 pr-4 text-right font-medium">
+                {{ t('reports.shifts.columns.discount') }}
+              </th>
+              <th class="py-1 text-right font-medium">
+                {{ t('reports.shifts.columns.total') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line-soft">
+            <tr
+              v-for="row in receipts"
+              :key="row.id"
+            >
+              <td class="py-1.5 pr-4 align-top whitespace-nowrap">
+                {{ row.time }}
+                <span
+                  v-if="row.late"
+                  class="block text-xs text-warning"
+                >{{ t('reports.shifts.afterClose') }}</span>
+                <PendingBadge
+                  v-if="row.pending"
+                  class="mt-1 inline-block"
+                />
+              </td>
+              <td class="py-1.5 pr-4 align-top">
+                {{ row.seller }}
+              </td>
+              <td class="py-1.5 pr-4 align-top wrap-anywhere">
+                {{ row.items }}
+              </td>
+              <td class="py-1.5 pr-4 align-top whitespace-nowrap">
+                {{ row.payment }}
+              </td>
+              <td class="py-1.5 pr-4 text-right align-top whitespace-nowrap">
+                {{ row.discount }}
+              </td>
+              <td class="py-1.5 text-right align-top whitespace-nowrap">
+                {{ row.total }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
   </section>
 </template>

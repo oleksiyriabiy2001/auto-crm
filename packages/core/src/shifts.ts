@@ -147,3 +147,43 @@ export const shiftReport = (
     lateReceiptIds,
   }
 }
+
+// One receipt as the register's history lists it: its lines at the prices
+// sold at, what they come to, the discount, what was due, and whether it was
+// sold after the shift closed.
+export interface ShiftReceipt<R extends Receipt> {
+  receipt: R
+  lines: { productId: Id, quantity: number, unitPriceMinor: number | null }[]
+  subtotalMinor: number
+  totalMinor: number
+  late: boolean
+}
+
+// A shift's receipts, oldest first, for the register's history of the day.
+// Receipts and lines of other shifts may be passed in; they are left out.
+export const shiftReceipts = <R extends Receipt>(
+  shift: Shift,
+  receipts: readonly R[],
+  lines: readonly ReceiptLine[],
+  timeZone: string,
+): ShiftReceipt<R>[] => {
+  const linesOf = new Map<Id, ReceiptLine[]>()
+  for (const line of lines) {
+    if (line.sourceType !== 'receipt' || line.sourceId === null) continue
+    linesOf.set(line.sourceId, [...linesOf.get(line.sourceId) ?? [], line])
+  }
+  return receipts
+    .filter((receipt) => receipt.shiftId === shift.id)
+    .sort((a, b) => micros(a.occurredAt) - micros(b.occurredAt))
+    .map((receipt) => {
+      const own = linesOf.get(receipt.id) ?? []
+      const subtotalMinor = receiptSubtotal(own)
+      return {
+        receipt,
+        lines: own.map((line) => ({ productId: line.productId, quantity: -line.quantityDelta, unitPriceMinor: line.unitPriceMinor })),
+        subtotalMinor,
+        totalMinor: subtotalMinor - receipt.discountMinor,
+        late: isLateSale(receipt.occurredAt, shift, timeZone),
+      }
+    })
+}

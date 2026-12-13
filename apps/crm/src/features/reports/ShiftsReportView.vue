@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue'
-import { shiftReport } from '@auto-crm/core'
+import { shiftReceipts, shiftReport } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import ShiftReportCard from './components/ShiftReportCard.vue'
@@ -10,7 +10,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import { useLiveQuery } from '@/shared/composables/useLiveQuery'
-import { formatDay, formatTime, SHOP_TIME_ZONE } from '@/shared/utils/format'
+import { formatDay, SHOP_TIME_ZONE } from '@/shared/utils/format'
 import { serviceErrorMessage } from '@/shared/utils/labels'
 import { shiftService } from '@/shared/services/shift.service'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -38,10 +38,12 @@ const cards = computed(() => {
   const value = data.data.value
   if (!value) return []
   return value.shifts.map(({ shift, registerName }) => {
-    const report = shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE)
-    const late = new Set(report.lateReceiptIds)
-    const lateTimes = value.receipts.filter((receipt) => late.has(receipt.id)).map((receipt) => formatTime(receipt.occurredAt)).sort()
-    return { shift, registerName: registerName || t('reports.shifts.deletedRegister'), report, lateTimes }
+    return {
+      shift,
+      registerName: registerName || t('reports.shifts.deletedRegister'),
+      report: shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE),
+      history: shiftReceipts(shift, value.receipts, value.lines, SHOP_TIME_ZONE),
+    }
   })
 })
 
@@ -125,7 +127,7 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       :report="card.report"
       :product-name="productName"
       :seller-name="sellerName"
-      :late-times="card.lateTimes"
+      :history="card.history"
     />
   </section>
 </template>

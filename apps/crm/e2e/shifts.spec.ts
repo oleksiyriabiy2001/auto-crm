@@ -134,6 +134,13 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await expect(card.getByRole('row').filter({ hasText: 'Картка' })).toContainText('290,00')
   await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('530,00')
   await expect(card.getByText('На початку зміни: 300,00 грн.')).toBeVisible()
+  // The register's receipts of the day: what was sold, when and how.
+  await card.getByText('Чеки (3)').click()
+  const receipts = card.locator('details').getByRole('row').filter({ hasText: PRODUCT })
+  await expect(receipts).toHaveCount(3)
+  await expect(receipts.filter({ hasText: 'після закриття' })).toHaveCount(1)
+  await expect(receipts.filter({ hasText: 'Картка' })).toContainText('Сергій Механік')
+  await expect(receipts.filter({ hasText: '50,00' })).toContainText('Андрій Адмін')
   await card.screenshot({ path: 'test-results/shift-report.png' })
 
   // The daily report takes the discount off too.

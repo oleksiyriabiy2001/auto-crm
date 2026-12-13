@@ -472,7 +472,18 @@
       "discounts": "Знижки: {amount}.",
       "sellerDiscount": "знижки: {amount}",
       "productsBeforeDiscounts": "За цінами продажу, до знижок на чеки.",
-      "calculatedCash": "Розраховано"
+      "calculatedCash": "Розраховано",
+      "history": "Чеки ({count})",
+      "item": "{name} × {quantity}",
+      "afterClose": "після закриття",
+      "columns": {
+        "time": "Час",
+        "seller": "Продавець",
+        "items": "Товари",
+        "payment": "Оплата",
+        "discount": "Знижка",
+        "total": "Сума"
+      }
     }
   },
   "importExport": {

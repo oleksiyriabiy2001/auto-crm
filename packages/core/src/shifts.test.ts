@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Receipt, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { isLateSale, receiptSubtotal, shiftId, shiftReport, shiftState } from './shifts'
+import { isLateSale, receiptSubtotal, shiftId, shiftReceipts, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -201,5 +201,47 @@ describe('receiptSubtotal', () => {
       { quantityDelta: -1, unitPriceMinor: null },
     ])).toBe(58_034)
     expect(receiptSubtotal([])).toBe(0)
+  })
+})
+
+describe('shiftReceipts', () => {
+  const OIL = id(201)
+  const FILTER = id(202)
+
+  it('lists the shift\'s receipts oldest first, with their lines, totals and a late mark', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 0 })
+    const receipts = [
+      receipt(12, 'card', OLENA, '2026-12-12T18:30:00.000Z', closed),
+      receipt(11, 'cash', ANDRIY, '2026-12-12T09:00:00.000Z', closed, 4_000),
+      // Another register's shift: left out.
+      receipt(13, 'cash', OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+    ]
+    const lines = [
+      line(id(11), OIL, 1.5, 36_000), // 540,00
+      line(id(11), FILTER, 1, null),
+      line(id(12), FILTER, 2, 29_000), // 580,00
+      line(id(13), OIL, 1, 36_000),
+    ]
+
+    expect(shiftReceipts(closed, receipts, lines, KYIV)).toStrictEqual([
+      {
+        receipt: receipts[1],
+        lines: [{ productId: OIL, quantity: 1.5, unitPriceMinor: 36_000 }, { productId: FILTER, quantity: 1, unitPriceMinor: null }],
+        subtotalMinor: 54_000,
+        totalMinor: 50_000,
+        late: false,
+      },
+      {
+        receipt: receipts[0],
+        lines: [{ productId: FILTER, quantity: 2, unitPriceMinor: 29_000 }],
+        subtotalMinor: 58_000,
+        totalMinor: 58_000,
+        late: true,
+      },
+    ])
+  })
+
+  it('is empty for a shift with no receipts', () => {
+    expect(shiftReceipts(shift(), [], [], KYIV)).toStrictEqual([])
   })
 })
