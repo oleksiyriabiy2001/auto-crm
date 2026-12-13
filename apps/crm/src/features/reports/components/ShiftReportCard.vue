@@ -89,6 +89,16 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   refund: row.refundMinor > 0 ? t('reports.shifts.sellerRefund', { amount: reportMoney(row.refundMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
+// The cash beside the figures, one sentence each: what the drawer started
+// with, then only what happened (discounts, refunds, cash in and out).
+const cashFacts = computed(() => [
+  t('reports.shifts.openingCash', { amount: reportMoney(shift.openingCashMinor) }),
+  ...(report.discountMinor > 0 ? [t('reports.shifts.discounts', { amount: reportMoney(report.discountMinor) })] : []),
+  ...(report.refundMinor > 0 ? [t('reports.shifts.refunds', { amount: reportMoney(report.refundMinor) })] : []),
+  ...(report.cashInMinor > 0 ? [t('reports.shifts.cashIn', { amount: reportMoney(report.cashInMinor) })] : []),
+  ...(report.cashOutMinor > 0 ? [t('reports.shifts.cashOut', { amount: reportMoney(report.cashOutMinor) })] : []),
+].join(' '))
+
 // A cancelled receipt counts nowhere, so its time is not late either.
 const lateTimes = computed(() => history.filter((row) => row.late && !row.cancelled).map((row) => formatTime(row.receipt.occurredAt)))
 </script>
@@ -109,21 +119,12 @@ const lateTimes = computed(() => history.filter((row) => row.late && !row.cancel
       <PendingBadge v-if="shift.pending" />
     </div>
 
-    <SummaryStrip :cells="cells" />
-    <p class="text-sm text-ink-muted">
-      {{ t('reports.shifts.openingCash', { amount: reportMoney(shift.openingCashMinor) }) }}
-      <template v-if="report.discountMinor > 0">
-        {{ t('reports.shifts.discounts', { amount: reportMoney(report.discountMinor) }) }}
-      </template>
-      <template v-if="report.refundMinor > 0">
-        {{ t('reports.shifts.refunds', { amount: reportMoney(report.refundMinor) }) }}
-      </template>
-      <template v-if="report.cashInMinor > 0">
-        {{ t('reports.shifts.cashIn', { amount: reportMoney(report.cashInMinor) }) }}
-      </template>
-      <template v-if="report.cashOutMinor > 0">
-        {{ t('reports.shifts.cashOut', { amount: reportMoney(report.cashOutMinor) }) }}
-      </template>
+    <SummaryStrip
+      :cells="cells"
+      inset
+    />
+    <p class="text-sm text-pretty text-ink-muted">
+      {{ cashFacts }}
       <span
         v-if="difference"
         class="ml-2 font-semibold"

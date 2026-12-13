@@ -4,12 +4,17 @@
 // query, so the open sidebar counts). The rules are cell borders, which snap
 // to whole pixels; a 1px gap over a coloured background can round away at
 // some widths, in print especially. The grid reaches 1px past the strip so the
-// outer edges' borders are clipped and only the inner rules show.
-defineProps<{ cells: readonly { label: string, value: string }[] }>()
+// outer edges' borders are clipped and only the inner rules show. Inside a
+// card (`inset`) it keeps no outline of its own, only a rule above and below:
+// a card inside a card is noise.
+defineProps<{ cells: readonly { label: string, value: string }[], inset?: boolean }>()
 </script>
 
 <template>
-  <div class="@container overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+  <div
+    class="@container overflow-hidden"
+    :class="inset ? 'border-y border-line' : 'rounded-xl bg-surface ring-1 ring-line'"
+  >
     <dl
       class="
         -mr-px -mb-px grid grid-cols-2

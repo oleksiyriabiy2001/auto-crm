@@ -267,10 +267,10 @@ test('cash taken out counts in the shift; an admin corrects its cash, a receipt\
   await expect(card.getByText('Каса зійшлася.')).toBeVisible()
 
   // The opening cash was 400,00, not 500,00.
-  await card.getByRole('button', { name: 'Виправити касу' }).click()
+  await card.getByRole('button', { name: 'Виправити суми готівки' }).click()
   await card.getByLabel('На початку зміни, грн').fill('400')
   await card.getByRole('button', { name: 'Зберегти', exact: true }).click()
-  await expect(page.getByText('Касу зміни виправлено')).toBeVisible()
+  await expect(page.getByText('Суми готівки виправлено')).toBeVisible()
   await expect(card.getByText(/Суму на початку зміни виправлено: було 500,00/)).toBeVisible({ timeout: 15_000 })
   await expect(card.getByText('Надлишок 100,00 грн.')).toBeVisible()
 

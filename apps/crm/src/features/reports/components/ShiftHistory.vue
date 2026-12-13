@@ -180,126 +180,128 @@ const cancel = async (id: Id, total: string) => {
       {{ error }}
     </ErrorAlert>
     <div class="mt-2 overflow-x-auto">
-      <table class="w-full">
-        <thead class="text-left text-ink-muted">
-          <tr>
-            <th class="py-1 pr-4 font-medium">
-              {{ t('reports.shifts.columns.time') }}
-            </th>
-            <th class="py-1 pr-4 font-medium">
-              {{ t('reports.shifts.columns.seller') }}
-            </th>
-            <th class="py-1 pr-4 font-medium">
-              {{ t('reports.shifts.columns.items') }}
-            </th>
-            <th class="py-1 pr-4 font-medium">
-              {{ t('reports.shifts.columns.payment') }}
-            </th>
-            <th class="py-1 pr-4 text-right font-medium">
-              {{ t('reports.shifts.columns.discount') }}
-            </th>
-            <th class="py-1 text-right font-medium">
-              {{ t('reports.shifts.columns.total') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-line-soft">
-          <template
-            v-for="row in rows"
-            :key="row.id"
-          >
-            <tr :class="{ 'text-ink-subtle': row.cancelled }">
-              <td class="py-1.5 pr-4 align-top whitespace-nowrap">
-                {{ row.time }}
-                <span
-                  v-if="row.mark"
-                  class="block text-xs font-medium"
-                  :class="row.cancelled ? 'text-danger' : 'text-ink'"
-                >{{ row.mark }}</span>
-                <span
-                  v-if="row.late"
-                  class="block text-xs text-warning"
-                >{{ t('reports.shifts.afterClose') }}</span>
-                <PendingBadge
-                  v-if="row.pending"
-                  class="mt-1 inline-block"
-                />
-              </td>
-              <td class="py-1.5 pr-4 align-top">
-                {{ row.seller }}
-              </td>
-              <td class="py-1.5 pr-4 align-top wrap-anywhere">
-                {{ row.items }}
-                <span
-                  v-if="row.cancelled"
-                  class="block text-xs"
-                >{{ row.cancelled.by }}</span>
-              </td>
-              <td class="py-1.5 pr-4 align-top">
-                <span class="whitespace-nowrap">{{ row.payment }}</span>
-                <span
-                  v-if="row.paymentWas"
-                  class="block text-xs text-ink-muted"
-                >{{ row.paymentWas }}</span>
-                <span
-                  v-if="(row.slip || (canCorrect && row.receipt)) && editing !== row.id"
-                  class="
-                    mt-1 flex flex-wrap gap-x-3
-                    print:hidden
-                  "
+      <div class="min-w-3xl">
+        <table class="w-full">
+          <thead class="text-left text-ink-muted">
+            <tr>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.time') }}
+              </th>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.seller') }}
+              </th>
+              <th class="min-w-48 py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.items') }}
+              </th>
+              <th class="py-1 pr-4 font-medium">
+                {{ t('reports.shifts.columns.payment') }}
+              </th>
+              <th class="py-1 pr-4 text-right font-medium">
+                {{ t('reports.shifts.columns.discount') }}
+              </th>
+              <th class="py-1 text-right font-medium">
+                {{ t('reports.shifts.columns.total') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line-soft">
+            <template
+              v-for="row in rows"
+              :key="row.id"
+            >
+              <tr :class="{ 'text-ink-subtle': row.cancelled }">
+                <td class="py-1.5 pr-4 align-top whitespace-nowrap">
+                  {{ row.time }}
+                  <span
+                    v-if="row.mark"
+                    class="block text-xs font-medium"
+                    :class="row.cancelled ? 'text-danger' : 'text-ink'"
+                  >{{ row.mark }}</span>
+                  <span
+                    v-if="row.late"
+                    class="block text-xs text-warning"
+                  >{{ t('reports.shifts.afterClose') }}</span>
+                  <PendingBadge
+                    v-if="row.pending"
+                    class="mt-1 inline-block"
+                  />
+                </td>
+                <td class="py-1.5 pr-4 align-top">
+                  {{ row.seller }}
+                </td>
+                <td class="py-1.5 pr-4 align-top wrap-anywhere">
+                  {{ row.items }}
+                  <span
+                    v-if="row.cancelled"
+                    class="block text-xs"
+                  >{{ row.cancelled.by }}</span>
+                </td>
+                <td class="py-1.5 pr-4 align-top">
+                  <span class="whitespace-nowrap">{{ row.payment }}</span>
+                  <span
+                    v-if="row.paymentWas"
+                    class="block text-xs text-ink-muted"
+                  >{{ row.paymentWas }}</span>
+                  <span
+                    v-if="(row.slip || (canCorrect && row.receipt)) && editing !== row.id"
+                    class="
+                      mt-1 flex flex-wrap gap-x-3
+                      print:hidden
+                    "
+                  >
+                    <AppButton
+                      v-if="row.slip"
+                      variant="link"
+                      class="py-1 text-xs"
+                      @click="printReceipt(row.slip, row.id)"
+                    >
+                      {{ t('reports.shifts.receiptActions.print') }}
+                    </AppButton>
+                    <AppButton
+                      v-if="canCorrect && row.receipt"
+                      variant="link"
+                      class="py-1 text-xs"
+                      @click="editing = row.id"
+                    >
+                      {{ t('reports.shifts.receiptActions.changePayment') }}
+                    </AppButton>
+                    <AppButton
+                      v-if="canCorrect && row.receipt"
+                      variant="dangerLink"
+                      class="py-1 text-xs"
+                      @click="cancel(row.id, row.receipt.total)"
+                    >
+                      {{ t('reports.shifts.receiptActions.cancel') }}
+                    </AppButton>
+                  </span>
+                </td>
+                <td class="py-1.5 pr-4 text-right align-top whitespace-nowrap">
+                  {{ row.discount }}
+                </td>
+                <td
+                  class="py-1.5 text-right align-top whitespace-nowrap"
+                  :class="{ 'line-through': row.cancelled }"
                 >
-                  <AppButton
-                    v-if="row.slip"
-                    variant="link"
-                    class="text-xs"
-                    @click="printReceipt(row.slip, row.id)"
-                  >
-                    {{ t('reports.shifts.receiptActions.print') }}
-                  </AppButton>
-                  <AppButton
-                    v-if="canCorrect && row.receipt"
-                    variant="link"
-                    class="text-xs"
-                    @click="editing = row.id"
-                  >
-                    {{ t('reports.shifts.receiptActions.changePayment') }}
-                  </AppButton>
-                  <AppButton
-                    v-if="canCorrect && row.receipt"
-                    variant="dangerLink"
-                    class="text-xs"
-                    @click="cancel(row.id, row.receipt.total)"
-                  >
-                    {{ t('reports.shifts.receiptActions.cancel') }}
-                  </AppButton>
-                </span>
-              </td>
-              <td class="py-1.5 pr-4 text-right align-top whitespace-nowrap">
-                {{ row.discount }}
-              </td>
-              <td
-                class="py-1.5 text-right align-top whitespace-nowrap"
-                :class="{ 'line-through': row.cancelled }"
-              >
-                {{ row.total }}
-              </td>
-            </tr>
-            <tr v-if="row.receipt && editing === row.id">
-              <td
-                colspan="6"
-                class="pb-2"
-              >
-                <ReceiptPaymentForm
-                  :receipt-id="row.id"
-                  :due-minor="row.receipt.dueMinor"
-                  :payments="row.receipt.payments"
-                  @close="editing = null"
-                />
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
+                  {{ row.total }}
+                </td>
+              </tr>
+              <tr v-if="row.receipt && editing === row.id">
+                <td
+                  colspan="6"
+                  class="pb-2"
+                >
+                  <ReceiptPaymentForm
+                    :receipt-id="row.id"
+                    :due-minor="row.receipt.dueMinor"
+                    :payments="row.receipt.payments"
+                    @close="editing = null"
+                  />
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
     </div>
   </details>
 </template>
