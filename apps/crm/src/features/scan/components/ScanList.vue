@@ -10,6 +10,7 @@ import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
+import SplitPayment from '@/shared/components/SplitPayment.vue'
 import SegmentedControl from '@/shared/components/SegmentedControl.vue'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
@@ -39,7 +40,10 @@ const error = ref<string | null>(null)
 const showInvalid = ref(false)
 const busy = ref(false)
 const saleContext = useSaleContext()
-const paymentMethod = ref<PaymentMethod>('cash')
+// One way, or in parts: the card part typed, the rest in cash.
+const paymentChoice = ref<PaymentMethod | 'split'>('cash')
+const cardPart = ref('')
+const cardInvalid = ref(false)
 // A discount off the whole receipt, as typed.
 const discount = ref('')
 const discountInvalid = ref(false)
@@ -49,12 +53,21 @@ const discountInvalid = ref(false)
 const asReceipt = computed(() => mode === 'sale' && Boolean(saleContext.value))
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
 const blocked = computed(() => asReceipt.value && openShiftId.value === null)
-const paymentOptions = computed(() => PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })))
+const paymentOptions = computed(() => [
+  ...PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })),
+  { value: 'split' as const, label: t('receipt.split') },
+])
 // The list at the products' current prices, which the receipt will copy.
 const subtotal = computed(() => receiptSubtotal(toMovements(lines, mode).movements.map((movement) => ({
   quantityDelta: -movement.quantity,
   unitPriceMinor: products.get(movement.productId)?.salePriceMinor ?? null,
 }))))
+
+// What the customer pays: the list less the discount typed so far.
+const due = computed(() => {
+  const parsed = MoneyTextSchema.safeParse(discount.value)
+  return Math.max(subtotal.value - (parsed.success ? parsed.data ?? 0 : 0), 0)
+})
 
 const invalid = computed(() => new Set(toMovements(lines, mode).invalid))
 const rows = computed(() => lines.map((line) => {
@@ -90,17 +103,22 @@ const record = async () => {
   }
   const discountMinor = MoneyTextSchema.safeParse(discount.value)
   discountInvalid.value = asReceipt.value && !discountMinor.success
-  if (discountInvalid.value) return
+  const cardMinor = MoneyTextSchema.safeParse(cardPart.value)
+  cardInvalid.value = asReceipt.value && paymentChoice.value === 'split' && (!cardMinor.success || cardMinor.data === null)
+  if (discountInvalid.value || cardInvalid.value) return
   busy.value = true
   try {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
-        payment: { method: paymentMethod.value },
+        payment: paymentChoice.value === 'split'
+          ? { method: 'split', cardMinor: cardMinor.data ?? 0 }
+          : { method: paymentChoice.value },
         discountMinor: discountMinor.data ?? 0,
         lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
       })
       discount.value = ''
+      cardPart.value = ''
     } else {
       await stockService.recordMovements(movements)
     }
@@ -179,7 +197,7 @@ const record = async () => {
             aria-hidden="true"
           >{{ t('scan.paymentMethod') }}</span>
           <SegmentedControl
-            v-model="paymentMethod"
+            v-model="paymentChoice"
             :options="paymentOptions"
             :label="t('scan.paymentMethod')"
           />
@@ -188,6 +206,12 @@ const record = async () => {
           v-model="discount"
           :subtotal-minor="subtotal"
           :invalid="discountInvalid"
+        />
+        <SplitPayment
+          v-if="paymentChoice === 'split'"
+          v-model="cardPart"
+          :due-minor="due"
+          :invalid="cardInvalid"
         />
       </div>
       <AppButton

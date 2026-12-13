@@ -11,6 +11,7 @@ import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
+import SplitPayment from '@/shared/components/SplitPayment.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
@@ -38,7 +39,10 @@ const saved = ref<string | null>(null)
 const submitting = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form-element')
 const saleContext = useSaleContext()
-const paymentMethod = ref<PaymentMethod>('cash')
+// One way, or in parts: the card part typed, the rest in cash.
+const paymentChoice = ref<PaymentMethod | 'split'>('cash')
+const cardPart = ref('')
+const cardInvalid = ref(false)
 
 const asReceipt = computed(() => form.type === 'sale' && Boolean(saleContext.value))
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
@@ -50,6 +54,11 @@ const discountInvalid = ref(false)
 const subtotal = computed(() => {
   const parsed = MovementFormSchema.safeParse({ ...form, note: form.note || 'x' })
   return parsed.success ? receiptSubtotal([{ quantityDelta: -parsed.data.quantity, unitPriceMinor: product.salePriceMinor }]) : 0
+})
+// What the customer pays: the sale less the discount typed so far.
+const due = computed(() => {
+  const parsed = MoneyTextSchema.safeParse(discount.value)
+  return Math.max(subtotal.value - (parsed.success ? parsed.data ?? 0 : 0), 0)
 })
 
 // Only an adjustment takes a sign and needs a note (STK-3).
@@ -88,18 +97,23 @@ const submit = async () => {
 
   const discountMinor = MoneyTextSchema.safeParse(discount.value)
   discountInvalid.value = asReceipt.value && !discountMinor.success
-  if (discountInvalid.value) return
+  const cardMinor = MoneyTextSchema.safeParse(cardPart.value)
+  cardInvalid.value = asReceipt.value && paymentChoice.value === 'split' && (!cardMinor.success || cardMinor.data === null)
+  if (discountInvalid.value || cardInvalid.value) return
 
   submitting.value = true
   try {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
-        payment: { method: paymentMethod.value },
+        payment: paymentChoice.value === 'split'
+          ? { method: 'split', cardMinor: cardMinor.data ?? 0 }
+          : { method: paymentChoice.value },
         discountMinor: discountMinor.data ?? 0,
         lines: [{ productId: product.id, quantity: parsed.data.quantity }],
       })
       discount.value = ''
+      cardPart.value = ''
     } else {
       await stockService.recordMovement({ productId: product.id, ...parsed.data })
     }
@@ -169,7 +183,7 @@ const submit = async () => {
       >
         <span class="sr-only">{{ t('products.movement.paymentMethod') }}</span>
         <AppSelect
-          v-model="paymentMethod"
+          v-model="paymentChoice"
           class="w-full"
         >
           <option
@@ -178,6 +192,9 @@ const submit = async () => {
             :value="method"
           >
             {{ paymentMethodLabel(method) }}
+          </option>
+          <option value="split">
+            {{ t('receipt.split') }}
           </option>
         </AppSelect>
       </label>
@@ -214,6 +231,12 @@ const submit = async () => {
       v-model="discount"
       :subtotal-minor="subtotal"
       :invalid="discountInvalid"
+    />
+    <SplitPayment
+      v-if="asReceipt && !blocked && paymentChoice === 'split'"
+      v-model="cardPart"
+      :due-minor="due"
+      :invalid="cardInvalid"
     />
 
     <p

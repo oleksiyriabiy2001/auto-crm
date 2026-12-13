@@ -37,14 +37,16 @@ const openShift = async (page: Page, cash: string): Promise<void> => {
   await expect(page.getByText(/Зміну відкрито о/)).toBeVisible()
 }
 
-// One unit of the seeded product, at 290,00, less any discount.
-const sell = async (page: Page, payment: string, discount = ''): Promise<void> => {
+// One unit of the seeded product, at 290,00, less any discount; paid one way,
+// or 'Частинами' with the card part given.
+const sell = async (page: Page, payment: string, discount = '', card = ''): Promise<void> => {
   await page.getByRole('link', { name: 'Товари', exact: true }).click()
   await openProduct(page, PRODUCT)
   await page.getByLabel('Тип').selectOption({ label: 'Продаж' })
   await page.getByLabel('Кількість').fill('1')
   await page.getByLabel('Спосіб оплати').selectOption({ label: payment })
   await page.getByLabel('Знижка, грн').fill(discount)
+  if (card) await page.getByLabel('Карткою, грн').fill(card)
   await page.getByRole('button', { name: 'Записати', exact: true }).click()
   await expect(page.getByText('Записано: Продаж')).toBeVisible()
 }
@@ -83,6 +85,8 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await staffContext.setOffline(true)
   await openShift(staff, '300')
   await sell(staff, 'Картка')
+  // Part by card, the rest in cash: 100,00 + 190,00.
+  await sell(staff, 'Частинами', '', '100')
   await openShift(admin, '500')
   // A discount can't be more than the purchase; 50,00 off is fine.
   await admin.getByRole('link', { name: 'Товари', exact: true }).click()
@@ -104,8 +108,9 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await staff.goto('/shift')
   await expect(staff.getByText(/Зміну відкрито о/)).toBeVisible()
   await expect(staff.getByText(/Має бути/)).toHaveCount(0)
-  // 300,00 opening + 290,00 − 50,00 sold for cash.
-  await staff.getByLabel('Гроші в касі зараз, грн').fill('540')
+  // 300,00 opening + 290,00 − 50,00 sold for cash + 190,00, the cash part of
+  // the split sale.
+  await staff.getByLabel('Гроші в касі зараз, грн').fill('730')
   await staff.getByRole('button', { name: 'Закрити зміну' }).click()
   await staff.getByRole('dialog').getByRole('button', { name: 'Закрити зміну' }).click()
   await expect(staff.getByText(/Зміну закрито о/)).toBeVisible()
@@ -130,16 +135,19 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await expect(card.getByRole('row').filter({ hasText: 'Андрій Адмін' })).toContainText('чеків: 2')
   await expect(card.getByRole('row').filter({ hasText: 'Андрій Адмін' })).toContainText('знижки: 50,00')
   await expect(card.getByText(/Знижки: 50,00/)).toBeVisible()
-  await expect(card.getByRole('row').filter({ hasText: 'Сергій Механік' })).toContainText('чеків: 1')
-  await expect(card.getByRole('row').filter({ hasText: 'Картка' })).toContainText('290,00')
-  await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('530,00')
+  await expect(card.getByRole('row').filter({ hasText: 'Сергій Механік' })).toContainText('чеків: 2')
+  // Card: 290,00 + 100,00; cash: 240,00 + 190,00 + the late 290,00.
+  await expect(card.getByRole('row').filter({ hasText: 'Картка' })).toContainText('390,00')
+  await expect(card.getByRole('row').filter({ hasText: 'Готівка' })).toContainText('720,00')
   await expect(card.getByText('На початку зміни: 300,00 грн.')).toBeVisible()
   // The register's receipts of the day: what was sold, when and how.
-  await card.getByText('Чеки (3)').click()
+  await card.getByText('Чеки (4)').click()
   const receipts = card.locator('details').getByRole('row').filter({ hasText: PRODUCT })
-  await expect(receipts).toHaveCount(3)
+  await expect(receipts).toHaveCount(4)
   await expect(receipts.filter({ hasText: 'після закриття' })).toHaveCount(1)
-  await expect(receipts.filter({ hasText: 'Картка' })).toContainText('Сергій Механік')
+  // Exact case: the split receipt's "картка" must not match.
+  await expect(receipts.filter({ hasText: /Картка/ })).toContainText('Сергій Механік')
+  await expect(receipts.filter({ hasText: 'Частинами' })).toContainText('готівка 190,00 грн, картка 100,00 грн')
   await expect(receipts.filter({ hasText: '50,00' })).toContainText('Андрій Адмін')
   await card.screenshot({ path: 'test-results/shift-report.png' })
 
