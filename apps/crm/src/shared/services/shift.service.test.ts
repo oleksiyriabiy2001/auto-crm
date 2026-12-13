@@ -110,7 +110,7 @@ describe('ShiftService.day', () => {
       shifts: [serverShift(REGISTER), serverShift(REGISTER, { id: shiftId(REGISTER, '2026-11-21'), day: '2026-11-21' })],
       products: [serverProduct(testId(10), { name: 'Фільтр' })],
     })
-    await new ReceiptService(shop.access, service).create({ shiftId: SHIFT, paymentMethod: 'card', lines: [{ productId: testId(10), quantity: 2 }] })
+    await new ReceiptService(shop.access, service).create({ shiftId: SHIFT, payment: { method: 'card' }, lines: [{ productId: testId(10), quantity: 2 }] })
 
     const day = await service.day('2026-11-22')
     expect(day.today).toBe('2026-11-22')

@@ -62,7 +62,7 @@ describe('ReportService', () => {
 
     await new ReceiptService(shop.access, new ShiftService(shop.access)).create({
       shiftId: serverShift(testId(40)).id,
-      paymentMethod: 'cash',
+      payment: { method: 'cash' },
       discountMinor: 2_000,
       lines: [{ productId: FILTER, quantity: 1 }],
     })

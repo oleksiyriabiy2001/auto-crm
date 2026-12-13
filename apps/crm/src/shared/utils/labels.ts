@@ -76,6 +76,8 @@ export const serviceErrorMessage = (error: unknown): string => {
       return t('errors.service.shiftNotOpen')
     case 'discountTooLarge':
       return t('errors.service.discountTooLarge')
+    case 'cardTooLarge':
+      return t('errors.service.cardTooLarge')
   }
 }
 

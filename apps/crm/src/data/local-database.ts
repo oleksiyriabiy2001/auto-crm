@@ -94,5 +94,10 @@ export class LocalDatabase extends Dexie {
     this.version(6).stores({}).upgrade(async (tx) => {
       await tx.table('syncState').delete('cursor')
     })
+    // Receipts' payments: an amount per method replaced the one method, so
+    // stored receipts are pulled again in the new shape.
+    this.version(7).stores({}).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
+    })
   }
 }

@@ -10,6 +10,7 @@ export type ServiceErrorCode
     | 'categoryCycle' // the move would put a category under its own descendant
     | 'shiftNotOpen' // a sale needs an open shift at the register
     | 'discountTooLarge' // a receipt's discount is more than its priced lines
+    | 'cardTooLarge' // the card part of a split payment is more than what is due
 
 export class ServiceError extends Error {
   constructor(readonly code: ServiceErrorCode, options?: ErrorOptions) {

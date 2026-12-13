@@ -36,7 +36,7 @@ const open = async (shiftFields: Parameters<typeof serverShift>[1] = {}) => {
 describe('ReceiptService.create', () => {
   it('records the receipt with its lines at the products\' current prices, and takes the stock out', async () => {
     const service = await open()
-    await service.create({ shiftId: SHIFT, paymentMethod: 'card', lines: [{ productId: FILTER, quantity: 2 }, { productId: OIL, quantity: 1.5 }] })
+    await service.create({ shiftId: SHIFT, payment: { method: 'card' }, lines: [{ productId: FILTER, quantity: 2 }, { productId: OIL, quantity: 1.5 }] })
 
     const [operation] = await shop.outbox()
     expect(operation).toMatchObject({
@@ -63,39 +63,64 @@ describe('ReceiptService.create', () => {
     await shop.seed({ products: [serverProduct(testId(12), { name: 'Без ціни', salePriceMinor: null })] })
     // 2 × 290,00 + 1,5 × 360,00 = 1 120,00; the unpriced line adds nothing.
     const lines = [{ productId: FILTER, quantity: 2 }, { productId: OIL, quantity: 1.5 }, { productId: testId(12), quantity: 1 }]
-    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: 112_001, lines }))
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, discountMinor: 112_001, lines }))
       .rejects.toMatchObject({ code: 'discountTooLarge' })
     expect(await shop.outbox()).toStrictEqual([])
 
-    await service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: 112_000, lines })
+    await service.create({ shiftId: SHIFT, payment: { method: 'cash' }, discountMinor: 112_000, lines })
     expect(await shop.outbox()).toMatchObject([{ type: 'receipt.create', payload: { discountMinor: 112_000 } }])
   })
 
   it('records no discount unless one is given, and refuses a negative one', async () => {
     const service = await open()
-    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', discountMinor: -1, lines: [{ productId: FILTER, quantity: 1 }] }))
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, discountMinor: -1, lines: [{ productId: FILTER, quantity: 1 }] }))
       .rejects.toMatchObject({ code: 'invalid' })
-    await service.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }] })
+    await service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 1 }] })
     expect(await shop.outbox()).toMatchObject([{ payload: { discountMinor: 0 } }])
+  })
+
+  it('takes part by card and the rest in cash, or all of it one way', async () => {
+    const service = await open()
+    // 2 × 290,00 + 1,5 × 360,00 = 1 120,00 due.
+    const lines = [{ productId: FILTER, quantity: 2 }, { productId: OIL, quantity: 1.5 }]
+    await service.create({ shiftId: SHIFT, payment: { method: 'split', cardMinor: 60_000 }, lines })
+    await service.create({ shiftId: SHIFT, payment: { method: 'transfer' }, lines })
+    // 20,00 off: 1 100,00 due, all of it by card.
+    await service.create({ shiftId: SHIFT, payment: { method: 'split', cardMinor: 110_000 }, discountMinor: 2_000, lines })
+    expect((await shop.outbox()).map((operation) => operation.type === 'receipt.create' ? operation.payload.payments : null)).toStrictEqual([
+      { cashMinor: 52_000, cardMinor: 60_000, transferMinor: 0 },
+      { cashMinor: 0, cardMinor: 0, transferMinor: 112_000 },
+      { cashMinor: 0, cardMinor: 110_000, transferMinor: 0 },
+    ])
+  })
+
+  it('refuses a card part above what is due, or a negative one', async () => {
+    const service = await open()
+    const lines = [{ productId: FILTER, quantity: 1 }]
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'split', cardMinor: 29_001 }, lines }))
+      .rejects.toMatchObject({ code: 'cardTooLarge' })
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'split', cardMinor: -1 }, lines }))
+      .rejects.toMatchObject({ code: 'invalid' })
+    expect(await shop.outbox()).toStrictEqual([])
   })
 
   it('needs the shift open', async () => {
     const closed = await open({ closedAt: TEST_NOW, closedBy: testId(5), closingCashMinor: 0 })
-    await expect(closed.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }] }))
+    await expect(closed.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 1 }] }))
       .rejects.toMatchObject({ code: 'shiftNotOpen' })
     shop.db.close()
 
     const yesterday = await open({ id: shiftId(REGISTER, '2026-11-21'), day: '2026-11-21' })
-    await expect(yesterday.create({ shiftId: shiftId(REGISTER, '2026-11-21'), paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }] }))
+    await expect(yesterday.create({ shiftId: shiftId(REGISTER, '2026-11-21'), payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 1 }] }))
       .rejects.toMatchObject({ code: 'shiftNotOpen' })
     expect(await shop.outbox()).toStrictEqual([])
   })
 
   it('refuses an empty receipt, a quantity that is not positive, or an unknown product', async () => {
     const service = await open()
-    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [] })).rejects.toMatchObject({ code: 'invalid' })
-    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 0 }] })).rejects.toMatchObject({ code: 'invalid' })
-    await expect(service.create({ shiftId: SHIFT, paymentMethod: 'cash', lines: [{ productId: FILTER, quantity: 1 }, { productId: testId(99), quantity: 1 }] }))
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [] })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 0 }] })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 1 }, { productId: testId(99), quantity: 1 }] }))
       .rejects.toMatchObject({ code: 'notFound' })
     expect(await shop.outbox()).toStrictEqual([])
   })

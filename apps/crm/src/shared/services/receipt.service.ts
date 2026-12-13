@@ -1,4 +1,4 @@
-import type { Id } from '@auto-crm/core'
+import type { Id, Payments } from '@auto-crm/core'
 import { IdSchema, MoneyMinorSchema, PaymentMethodSchema, QuantitySchema, receiptDue, receiptSubtotal, shiftState } from '@auto-crm/core'
 import { z } from 'zod'
 
@@ -8,11 +8,18 @@ import { shiftService } from './shift.service'
 import type { ShopAccess } from './shop-access'
 import { shopAccess } from './shop-access'
 
-// What the seller typed: how much of each product was sold, and any discount
-// off the whole receipt.
+// How the customer paid: one way, or part by card and the rest in cash.
+const PaymentInputSchema = z.discriminatedUnion('method', [
+  z.object({ method: PaymentMethodSchema }),
+  z.object({ method: z.literal('split'), cardMinor: MoneyMinorSchema }),
+])
+export type PaymentInput = z.input<typeof PaymentInputSchema>
+
+// What the seller typed: how much of each product was sold, any discount off
+// the whole receipt, and how it was paid.
 const ReceiptInputSchema = z.object({
   shiftId: IdSchema,
-  paymentMethod: PaymentMethodSchema,
+  payment: PaymentInputSchema,
   discountMinor: MoneyMinorSchema.default(0),
   lines: z.array(z.object({ productId: IdSchema, quantity: QuantitySchema.positive() })).min(1),
 })
@@ -30,7 +37,7 @@ export class ReceiptService {
   // A sale needs the shift open on this device. Late sales from other devices
   // still reach the server; this is only for what is sold here and now.
   async create(input: ReceiptInput): Promise<Id> {
-    const { shiftId, paymentMethod, discountMinor, lines } = this.shop.parse(ReceiptInputSchema, input)
+    const { shiftId, payment, discountMinor, lines } = this.shop.parse(ReceiptInputSchema, input)
     const context = this.shop.context()
     const { shifts } = await this.shop.shiftRows(context, await this.shop.unconfirmed(context))
     const shift = shifts.find((row) => row.id === shiftId)
@@ -52,12 +59,18 @@ export class ReceiptService {
         }
       })
       if (discountMinor > receiptSubtotal(priced)) throw new ServiceError('discountTooLarge')
-      // All of what is due, paid the one way chosen.
       const due = receiptDue(priced, discountMinor)
-      const payments = {
-        cashMinor: paymentMethod === 'cash' ? due : 0,
-        cardMinor: paymentMethod === 'card' ? due : 0,
-        transferMinor: paymentMethod === 'transfer' ? due : 0,
+      // Part by card, the rest in cash; or all of it paid the one way chosen.
+      let payments: Payments
+      if (payment.method === 'split') {
+        if (payment.cardMinor > due) throw new ServiceError('cardTooLarge')
+        payments = { cashMinor: due - payment.cardMinor, cardMinor: payment.cardMinor, transferMinor: 0 }
+      } else {
+        payments = {
+          cashMinor: payment.method === 'cash' ? due : 0,
+          cardMinor: payment.method === 'card' ? due : 0,
+          transferMinor: payment.method === 'transfer' ? due : 0,
+        }
       }
       return {
         type: 'receipt.create',

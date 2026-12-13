@@ -95,7 +95,7 @@ const submit = async () => {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
-        paymentMethod: paymentMethod.value,
+        payment: { method: paymentMethod.value },
         discountMinor: discountMinor.data ?? 0,
         lines: [{ productId: product.id, quantity: parsed.data.quantity }],
       })

@@ -96,7 +96,7 @@ const record = async () => {
     if (asReceipt.value && openShiftId.value !== null) {
       await receiptService.create({
         shiftId: openShiftId.value,
-        paymentMethod: paymentMethod.value,
+        payment: { method: paymentMethod.value },
         discountMinor: discountMinor.data ?? 0,
         lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
       })
