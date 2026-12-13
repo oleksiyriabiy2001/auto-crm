@@ -15,6 +15,8 @@ import type {
   ProductRepository,
   Receipt,
   ReceiptRepository,
+  Refund,
+  RefundRepository,
   Shift,
   ShiftRepository,
   ShopSettings,
@@ -233,6 +235,18 @@ export class DexieReceiptRepository implements ReceiptRepository {
 
   async put(receipt: Receipt): Promise<void> {
     await this.db.receipts.put(receipt)
+  }
+}
+
+export class DexieRefundRepository implements RefundRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<Refund[]> {
+    return this.db.refunds.toArray()
+  }
+
+  async put(refund: Refund): Promise<void> {
+    await this.db.refunds.put(refund)
   }
 }
 

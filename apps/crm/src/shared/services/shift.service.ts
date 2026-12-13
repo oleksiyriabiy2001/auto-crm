@@ -1,4 +1,4 @@
-import type { CashRegister, Day, Id, Overlaid, Receipt, ReceiptLine, Shift, ShiftState } from '@auto-crm/core'
+import type { CashRegister, Day, Id, Overlaid, Receipt, ReceiptLine, Refund, Shift, ShiftState } from '@auto-crm/core'
 import { can, CashRegisterFieldsSchema, dayInZone, DaySchema, IdSchema, MoneyMinorSchema, shiftId, shiftState } from '@auto-crm/core'
 import { z } from 'zod'
 
@@ -16,12 +16,13 @@ export interface SaleContext {
 }
 
 // What the shift report of one day is computed from (shiftReport in core):
-// the day's shifts with their register's name, their receipts and the
-// receipts' lines, the user's unsynced ones included.
+// the day's shifts with their register's name, their receipts and refunds,
+// and the lines of both, the user's unsynced ones included.
 export interface ShiftDay {
   today: Day
   shifts: { shift: Overlaid<Shift>, registerName: string }[]
   receipts: Overlaid<Receipt>[]
+  refunds: Overlaid<Refund>[]
   lines: ReceiptLine[]
   productNames: ReadonlyMap<Id, string>
 }
@@ -128,12 +129,15 @@ export class ShiftService {
       .sort((a, b) => a.registerName.localeCompare(b.registerName, 'uk'))
     const shiftIds = new Set(shifts.map(({ shift }) => shift.id))
     const receipts = rows.receipts.filter((receipt) => shiftIds.has(receipt.shiftId))
-    const receiptIds = new Set(receipts.map((receipt) => receipt.id))
-    const lines = [...ledger, ...pending].filter((line) => line.sourceType === 'receipt' && line.sourceId !== null && receiptIds.has(line.sourceId))
+    const refunds = rows.refunds.filter((refund) => shiftIds.has(refund.shiftId))
+    const sourceIds = new Set([...receipts, ...refunds].map((row) => row.id))
+    const lines = [...ledger, ...pending].filter((line) => (line.sourceType === 'receipt' || line.sourceType === 'refund')
+      && line.sourceId !== null && sourceIds.has(line.sourceId))
     return {
       today: this.today(),
       shifts,
       receipts,
+      refunds,
       lines,
       productNames: new Map(catalog.products.map((product) => [product.id, product.name])),
     }

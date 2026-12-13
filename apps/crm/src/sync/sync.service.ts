@@ -11,6 +11,7 @@ import {
   DexieProductBarcodeRepository,
   DexieProductRepository,
   DexieReceiptRepository,
+  DexieRefundRepository,
   DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
@@ -101,6 +102,7 @@ export class SyncService {
         cashRegisters: new DexieCashRegisterRepository(db),
         shifts: new DexieShiftRepository(db),
         receipts: new DexieReceiptRepository(db),
+        refunds: new DexieRefundRepository(db),
       },
       transactions: new DexieTransactionRunner(db),
     }

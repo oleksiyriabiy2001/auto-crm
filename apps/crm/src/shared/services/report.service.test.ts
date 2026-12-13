@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CategoryService } from './category.service'
 import { ProductService } from './product.service'
 import { ReceiptService } from './receipt.service'
+import { RefundService } from './refund.service'
 import { ReportService } from './report.service'
 import { ShiftService } from './shift.service'
 import { StockService } from './stock.service'
@@ -67,6 +68,14 @@ describe('ReportService', () => {
       lines: [{ productId: FILTER, quantity: 1 }],
     })
     expect((await reports().load()).discounts).toStrictEqual([{ occurredAt: '2026-11-22T10:00:00.000Z', discountMinor: 2_000 }])
+
+    await new RefundService(shop.access, new ShiftService(shop.access)).create({
+      shiftId: serverShift(testId(40)).id,
+      method: 'card',
+      amountMinor: 1_500,
+      lines: [{ productId: FILTER, quantity: 1 }],
+    })
+    expect((await reports().load()).refunds).toStrictEqual([{ occurredAt: '2026-11-22T10:00:00.000Z', refundMinor: 1_500 }])
   })
 
   it('is for roles that may see reports only', async () => {

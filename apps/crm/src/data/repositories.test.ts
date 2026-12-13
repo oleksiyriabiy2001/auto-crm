@@ -11,6 +11,7 @@ import {
   DexieProductBarcodeRepository,
   DexieProductRepository,
   DexieReceiptRepository,
+  DexieRefundRepository,
   DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
@@ -486,6 +487,33 @@ describe('LocalDatabase', () => {
     expect(await state.getCursor()).toBeNull()
     expect(await state.getAuditCursor()).toBe('9')
     expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
+    upgraded.close()
+  })
+
+  it('adds the refunds table when upgrading to version 8, pulling the shop again from the start', async () => {
+    const factory = new IDBFactory()
+    // The database as version 7 left it.
+    const old = new Dexie(`auto-crm-${TENANT}`, { indexedDB: factory, IDBKeyRange })
+    old.version(1).stores({
+      categories: 'id', products: 'id', productBarcodes: 'id, barcode, productId', stockMovements: 'id, productId',
+      stockLevels: 'productId', outbox: '++seq, &operationId, [userId+status]', syncState: 'key',
+    })
+    old.version(2).stores({ auditLog: 'id, at' })
+    old.version(3).stores({})
+    old.version(4).stores({ shopSettings: 'id' })
+    old.version(5).stores({ cashRegisters: 'id', shifts: 'id', receipts: 'id' })
+    old.version(6).stores({})
+    old.version(7).stores({})
+    await old.table('syncState').bulkPut([{ key: 'auditCursor', value: '9' }, { key: 'cursor', value: '12' }])
+    await old.table('stockMovements').put(movement(3))
+    old.close()
+
+    const upgraded = new LocalDatabase(TENANT, { indexedDB: factory, IDBKeyRange })
+    const state = new DexieSyncStateRepository(upgraded)
+    expect(await state.getCursor()).toBeNull()
+    expect(await state.getAuditCursor()).toBe('9')
+    expect(await new DexieStockMovementRepository(upgraded).list()).toHaveLength(1)
+    expect(await new DexieRefundRepository(upgraded).list()).toStrictEqual([])
     upgraded.close()
   })
 

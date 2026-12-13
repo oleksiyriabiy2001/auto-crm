@@ -2,6 +2,7 @@ import { shiftId } from '@auto-crm/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ReceiptService } from './receipt.service'
+import { RefundService } from './refund.service'
 import { ShiftService } from './shift.service'
 import type { TestShop } from './test-shop'
 import { createTestShop, serverProduct, serverRegister, serverSettings, serverShift, TEST_NOW, TEST_USER, testId } from './test-shop'
@@ -118,6 +119,11 @@ describe('ShiftService.day', () => {
     expect(day.receipts).toMatchObject([{ shiftId: SHIFT, payments: { cashMinor: 0, cardMinor: 50_000, transferMinor: 0 }, pending: true }])
     expect(day.lines).toMatchObject([{ productId: testId(10), quantityDelta: -2, sourceType: 'receipt', sourceId: day.receipts[0]?.id }])
     expect(day.productNames.get(testId(10))).toBe('Фільтр')
+
+    await new RefundService(shop.access, service).create({ shiftId: SHIFT, method: 'cash', lines: [{ productId: testId(10), quantity: 1 }] })
+    const withRefund = await service.day('2026-11-22')
+    expect(withRefund.refunds).toMatchObject([{ shiftId: SHIFT, payments: { cashMinor: 25_000 }, pending: true }])
+    expect(withRefund.lines.filter((line) => line.sourceType === 'refund')).toMatchObject([{ productId: testId(10), quantityDelta: 1 }])
   })
 
   it('is for admins only', async () => {

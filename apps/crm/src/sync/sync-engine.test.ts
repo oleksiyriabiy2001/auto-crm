@@ -12,6 +12,7 @@ import {
   DexieProductBarcodeRepository,
   DexieProductRepository,
   DexieReceiptRepository,
+  DexieRefundRepository,
   DexieShiftRepository,
   DexieShopSettingsRepository,
   DexieStockMovementRepository,
@@ -160,6 +161,7 @@ beforeEach(() => {
     cashRegisters: new DexieCashRegisterRepository(db),
     shifts: new DexieShiftRepository(db),
     receipts: new DexieReceiptRepository(db),
+    refunds: new DexieRefundRepository(db),
   }
   engine = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
     batchSize: 2,
@@ -482,6 +484,7 @@ describe('cash registers and shifts', () => {
       cashRegisters: new DexieCashRegisterRepository(otherDb),
       shifts: new DexieShiftRepository(otherDb),
       receipts: new DexieReceiptRepository(otherDb),
+      refunds: new DexieRefundRepository(otherDb),
     }
     const otherEngine = new SyncEngine(gateway, otherRepositories, new DexieTransactionRunner(otherDb), FAKE_USER, {
       setTimer: timers.set,
@@ -507,6 +510,28 @@ describe('cash registers and shifts', () => {
     expect(await repositories.receipts.list()).toMatchObject([{ id: sold.payload.id, shiftId: SHIFT, discountMinor: 5_000 }])
     expect(await repositories.movements.listByProduct(PRODUCT)).toMatchObject([{ type: 'sale', sourceType: 'receipt', sourceId: sold.payload.id }])
     expect(await repositories.movements.getQuantity(PRODUCT)).toBe(-1)
+  })
+
+  it('stores a refund a pull brings, its line a return in the ledger', async () => {
+    const refund: Operation = {
+      ...envelope(),
+      type: 'refund.create',
+      payload: {
+        id: newId(),
+        shiftId: SHIFT,
+        payments: { cashMinor: 20_000, cardMinor: 0, transferMinor: 0 },
+        currency: 'UAH',
+        occurredAt: '2026-11-22T11:00:00.000Z',
+        lines: [{ id: newId(), productId: PRODUCT, quantityDelta: 2, unitPriceMinor: 25_000, unitCostMinor: null }],
+      },
+    }
+    await gateway.pushOperations({ operations: [openShift(0), refund] })
+
+    await engine.syncNow()
+
+    expect(await repositories.refunds.list()).toMatchObject([{ id: refund.payload.id, payments: { cashMinor: 20_000 } }])
+    expect(await repositories.movements.listByProduct(PRODUCT)).toMatchObject([{ type: 'return', sourceType: 'refund' }])
+    expect(await repositories.movements.getQuantity(PRODUCT)).toBe(2)
   })
 
   it('two devices that open the shift offline end up in one shift, the first opening\'s cash kept', async () => {

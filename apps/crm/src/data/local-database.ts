@@ -8,6 +8,7 @@ import type {
   Product,
   ProductBarcode,
   Receipt,
+  Refund,
   Shift,
   ShopSettings,
   StockMovement,
@@ -49,6 +50,7 @@ export class LocalDatabase extends Dexie {
   cashRegisters!: EntityTable<CashRegister, 'id'>
   shifts!: EntityTable<Shift, 'id'>
   receipts!: EntityTable<Receipt, 'id'>
+  refunds!: EntityTable<Refund, 'id'>
 
   // `options` lets tests pass an in-memory IndexedDB.
   constructor(tenantId: Id, options?: DexieOptions) {
@@ -97,6 +99,13 @@ export class LocalDatabase extends Dexie {
     // Receipts' payments: an amount per method replaced the one method, so
     // stored receipts are pulled again in the new shape.
     this.version(7).stores({}).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
+    })
+    // Refunds for returned goods: pulled from the start again, as for any
+    // new synced table.
+    this.version(8).stores({
+      refunds: 'id',
+    }).upgrade(async (tx) => {
       await tx.table('syncState').delete('cursor')
     })
   }

@@ -1,5 +1,5 @@
-import type { DailyMovement, DayDiscount } from '@auto-crm/core'
-import { can } from '@auto-crm/core'
+import type { DailyMovement, DayDiscount, DayRefund } from '@auto-crm/core'
+import { can, paymentsTotal } from '@auto-crm/core'
 
 import type { CategoryService, CategoryView } from './category.service'
 import { categoryService } from './category.service'
@@ -23,6 +23,8 @@ export interface ReportData {
   // Receipts' discounts, the user's unsynced ones included, for the daily
   // report (none without shifts).
   discounts: DayDiscount[]
+  // Refunds' amounts, likewise: what was given back for returned goods.
+  refunds: DayRefund[]
 }
 
 // SPEC "Analytics": reports are computed on the device (pure functions in
@@ -58,6 +60,7 @@ export class ReportService {
       discounts: shiftRows.receipts
         .filter((receipt) => receipt.discountMinor > 0)
         .map(({ occurredAt, discountMinor }) => ({ occurredAt, discountMinor })),
+      refunds: shiftRows.refunds.map(({ occurredAt, payments }) => ({ occurredAt, refundMinor: paymentsTotal(payments) })),
     }
   }
 }
