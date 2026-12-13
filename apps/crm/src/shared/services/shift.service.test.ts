@@ -78,12 +78,12 @@ describe('ShiftService shifts', () => {
     await expect(service.closeShift(SHIFT, 1)).rejects.toMatchObject({ code: 'notFound' })
   })
 
-  it('lets a shift that ended at midnight be counted the next day', async () => {
+  it('leaves a shift that ended at midnight closed: its cash is calculated, not counted', async () => {
     const yesterday = serverShift(REGISTER, { id: shiftId(REGISTER, '2026-11-21'), day: '2026-11-21' })
     const service = await open('admin', { shifts: [yesterday] })
     expect(await service.saleContext(REGISTER)).toMatchObject({ shift: null, state: 'notOpened' })
-    await service.closeShift(yesterday.id, 64_000)
-    expect(await shop.outbox()).toMatchObject([{ type: 'shift.close', payload: { id: yesterday.id, closingCashMinor: 64_000 } }])
+    await expect(service.closeShift(yesterday.id, 64_000)).rejects.toMatchObject({ code: 'notFound' })
+    expect(await shop.outbox()).toStrictEqual([])
   })
 
   it('refuses a shift on a register that is gone, or a negative count', async () => {

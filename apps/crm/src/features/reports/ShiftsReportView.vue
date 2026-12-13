@@ -45,16 +45,6 @@ const cards = computed(() => {
   })
 })
 
-const countError = ref<string | null>(null)
-const count = async (shiftId: Id, amount: number) => {
-  countError.value = null
-  try {
-    await shiftService.closeShift(shiftId, amount)
-  } catch (e) {
-    countError.value = serviceErrorMessage(e)
-  }
-}
-
 const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.error.value) : null))
 </script>
 
@@ -121,9 +111,6 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
     <ErrorAlert v-if="loadError">
       {{ loadError }}
     </ErrorAlert>
-    <ErrorAlert v-if="countError">
-      {{ countError }}
-    </ErrorAlert>
     <p
       v-if="data.data.value && cards.length === 0"
       class="rounded-lg bg-surface p-6 text-center text-ink-subtle ring-1 ring-line"
@@ -139,7 +126,6 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       :product-name="productName"
       :seller-name="sellerName"
       :late-times="card.lateTimes"
-      @count="(amount) => count(card.shift.id, amount)"
     />
   </section>
 </template>

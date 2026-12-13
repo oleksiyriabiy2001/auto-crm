@@ -94,14 +94,14 @@ export class ShiftService {
     return id
   }
 
-  // Records the counted cash. Also for a shift that ended at midnight
-  // uncounted, so an admin can enter the count the next day.
+  // Records the counted cash of today's open shift. One nobody closed ended at
+  // midnight, its cash calculated, so there is nothing to close afterwards.
   async closeShift(id: Id, closingCashMinor: number): Promise<void> {
     const input = this.shop.parse(z.object({ id: IdSchema, cash: MoneyMinorSchema }), { id, cash: closingCashMinor })
     const context = this.shop.context()
     const { shifts } = await this.shop.shiftRows(context, await this.shop.unconfirmed(context))
     const shift = shifts.find((row) => row.id === input.id)
-    if (shift?.closedAt !== null) throw new ServiceError('notFound')
+    if (!shift || shiftState(shift, this.today()) !== 'open') throw new ServiceError('notFound')
     await this.shop.submit(() => ({
       type: 'shift.close',
       payload: { id: input.id, closingCashMinor: input.cash, closedAt: this.shop.now().toISOString() },

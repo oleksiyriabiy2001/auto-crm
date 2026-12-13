@@ -450,7 +450,7 @@
       "none": "Цього дня змін не було.",
       "openSince": "відкрита з {time}",
       "openedClosed": "{opened} – {closed}",
-      "endedAtMidnight": "відкрита о {opened}, не закрита: закінчилася опівночі",
+      "endedAtMidnight": "відкрита о {opened}, закрита автоматично опівночі",
       "revenue": "Виторг",
       "receipts": "Чеків",
       "expectedCash": "Має бути в касі",
@@ -461,8 +461,6 @@
       "over": "Надлишок {amount}.",
       "late": "Продажі після закриття зміни: {count} ({times}). Вони у виторгу, але не в сумі, що має бути в касі.",
       "unpriced": "Рядків без ціни: {count}. Вони не додані до виторгу.",
-      "enterCount": "Перераховано в касі, грн",
-      "saveCount": "Записати суму",
       "payments": "Оплати",
       "sellers": "Продавці",
       "products": "Товари",
@@ -473,7 +471,8 @@
       "deletedRegister": "Видалена каса",
       "discounts": "Знижки: {amount}.",
       "sellerDiscount": "знижки: {amount}",
-      "productsBeforeDiscounts": "За цінами продажу, до знижок на чеки."
+      "productsBeforeDiscounts": "За цінами продажу, до знижок на чеки.",
+      "calculatedCash": "Розраховано"
     }
   },
   "importExport": {

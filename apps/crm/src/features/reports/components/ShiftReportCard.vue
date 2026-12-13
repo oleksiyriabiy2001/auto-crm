@@ -6,17 +6,13 @@ import { RouterLink } from 'vue-router'
 
 import { reportMoney } from '../report-money'
 import SummaryStrip from './SummaryStrip.vue'
-import AppButton from '@/shared/components/AppButton.vue'
-import AppInput from '@/shared/components/AppInput.vue'
-import FormField from '@/shared/components/FormField.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { formatQuantity, formatTime } from '@/shared/utils/format'
 import { paymentMethodLabel } from '@/shared/utils/labels'
-import { MoneyTextSchema } from '@/shared/utils/number-text'
 
 // One register's shift: revenue, receipts, how customers paid, who sold what,
-// and the cash expected against the cash counted. A shift that ended at
-// midnight uncounted can be counted here.
+// and the cash expected against the cash counted. A shift nobody closed ended
+// at midnight: its cash is the app's calculation, with nothing to compare.
 const { shift, registerName, report, productName, sellerName, lateTimes } = defineProps<{
   shift: Overlaid<Shift>
   registerName: string
@@ -25,12 +21,9 @@ const { shift, registerName, report, productName, sellerName, lateTimes } = defi
   sellerName: (id: Id) => string
   lateTimes: readonly string[]
 }>()
-const emit = defineEmits<{ count: [closingCashMinor: number] }>()
 
 const { t } = useI18n()
 const headingId = useId()
-const counted = ref('')
-const countInvalid = ref(false)
 
 const status = computed(() => {
   switch (report.state) {
@@ -47,7 +40,10 @@ const cells = computed(() => [
   { label: t('reports.shifts.revenue'), value: reportMoney(report.revenueMinor) },
   { label: t('reports.shifts.receipts'), value: String(report.receiptCount) },
   { label: t('reports.shifts.expectedCash'), value: reportMoney(report.expectedCashMinor) },
-  { label: t('reports.shifts.countedCash'), value: reportMoney(report.countedCashMinor) },
+  // Nobody counted a shift closed at midnight: the app's figure stands in.
+  report.state === 'closedAtMidnight'
+    ? { label: t('reports.shifts.calculatedCash'), value: reportMoney(report.expectedCashMinor) }
+    : { label: t('reports.shifts.countedCash'), value: reportMoney(report.countedCashMinor) },
 ])
 
 // Negative is a shortage.
@@ -68,13 +64,6 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   discount: row.discountMinor > 0 ? t('reports.shifts.sellerDiscount', { amount: reportMoney(row.discountMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
-const canCount = computed(() => report.state === 'closedAtMidnight')
-
-const submitCount = () => {
-  const parsed = MoneyTextSchema.safeParse(counted.value)
-  countInvalid.value = !parsed.success || parsed.data === null
-  if (parsed.success && parsed.data !== null) emit('count', parsed.data)
-}
 </script>
 
 <template>
@@ -118,31 +107,6 @@ const submitCount = () => {
     >
       {{ t('reports.shifts.unpriced', { count: report.unpricedLines }) }}
     </p>
-
-    <form
-      v-if="canCount"
-      class="flex flex-wrap items-end gap-3"
-      novalidate
-      @submit.prevent="submitCount"
-    >
-      <FormField
-        :label="t('reports.shifts.enterCount')"
-        :error="countInvalid ? t('shift.cashInvalid') : null"
-      >
-        <AppInput
-          v-model="counted"
-          inputmode="decimal"
-          class="w-40"
-          :invalid="countInvalid"
-        />
-      </FormField>
-      <AppButton
-        type="submit"
-        variant="secondary"
-      >
-        {{ t('reports.shifts.saveCount') }}
-      </AppButton>
-    </form>
 
     <div
       class="

@@ -4,14 +4,14 @@ import { defineStore } from 'pinia'
 
 import { useSessionStore } from './session.store'
 
-// The cash register this device sells at, remembered on the device for each
-// shop. Any device can be at any register; the choice is made on the shift
-// screen.
-const keyFor = (tenantId: Id): string => `auto-crm:register:${tenantId}`
+// The cash register the signed-in seller sells at, remembered on the device
+// for each seller of each shop: every seller has their own register, and
+// sellers may share a computer. The choice is made on the shift screen.
+const keyFor = (tenantId: Id, userId: Id): string => `auto-crm:register:${tenantId}:${userId}`
 
-const read = (tenantId: Id): Id | null => {
+const read = (tenantId: Id, userId: Id): Id | null => {
   try {
-    const saved = IdSchema.safeParse(localStorage.getItem(keyFor(tenantId)))
+    const saved = IdSchema.safeParse(localStorage.getItem(keyFor(tenantId, userId)))
     return saved.success ? saved.data : null
   } catch {
     return null
@@ -21,17 +21,18 @@ const read = (tenantId: Id): Id | null => {
 export const useRegisterStore = defineStore('register', () => {
   const session = useSessionStore()
   const tenantId = computed(() => session.shop?.tenant.id ?? null)
+  const userId = computed(() => session.session?.userId ?? null)
   const registerId = ref<Id | null>(null)
 
-  watch(tenantId, (id) => {
-    registerId.value = id === null ? null : read(id)
+  watch([tenantId, userId], ([tenant, user]) => {
+    registerId.value = tenant === null || user === null ? null : read(tenant, user)
   }, { immediate: true })
 
   const choose = (id: Id): void => {
     registerId.value = id
-    if (tenantId.value === null) return
+    if (tenantId.value === null || userId.value === null) return
     try {
-      localStorage.setItem(keyFor(tenantId.value), id)
+      localStorage.setItem(keyFor(tenantId.value, userId.value), id)
     } catch {
       // Storage unavailable (private mode): the choice lasts until reload.
     }
