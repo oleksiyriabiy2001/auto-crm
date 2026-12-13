@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AuditLogEntry, CashEntry, PaymentMethod, Payments, Receipt, Refund, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { cancelMovementId, isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftCashEntries, shiftCorrections, shiftId, shiftReceipts, shiftRefunds, shiftReport, shiftState } from './shifts'
+import { cancelMovementId, isLateSale, paymentMethodsUsed, receiptDue, receiptSlip, receiptSubtotal, refundSlip, shiftCashEntries, shiftCorrections, shiftId, shiftReceipts, shiftRefunds, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -482,5 +482,56 @@ describe('shiftCorrections', () => {
     expect(corrections.payments.get(id(11))).toStrictEqual({ was: paid('cash', 29_000), by: 'Олена', at: '2026-12-13T11:00:00.000Z' })
     expect(corrections.cancelled.get(id(12))).toStrictEqual({ by: 'Олена', at: '2026-12-13T12:00:00.000Z' })
     expect(corrections.payments.size + corrections.cancelled.size).toBe(2)
+  })
+})
+
+describe('receiptSlip and refundSlip', () => {
+  const OIL = id(201)
+  const FILTER = id(202)
+
+  it('lists a receipt\'s sales at their prices, with the discount, what was due and how it was paid', () => {
+    const payments = { cashMinor: 30_000, cardMinor: 20_000, transferMinor: 0 }
+    const sold = receipt(11, payments, OLENA, '2026-12-12T09:00:00.000Z', shift(), 4_000)
+    const oil = line(id(11), OIL, 1.5, 36_000)
+    const lines = [
+      oil,
+      line(id(11), FILTER, 1, null),
+      // Another receipt's line, and this one's cancel: left out.
+      line(id(12), OIL, 9, 36_000),
+      { ...oil, id: cancelMovementId(oil.id), type: 'cancel' as const, quantityDelta: 1.5 },
+    ]
+
+    expect(receiptSlip(sold, lines)).toStrictEqual({
+      kind: 'receipt',
+      occurredAt: '2026-12-12T09:00:00.000Z',
+      sellerId: OLENA,
+      lines: [
+        { productId: OIL, quantity: 1.5, unitPriceMinor: 36_000, totalMinor: 54_000 },
+        { productId: FILTER, quantity: 1, unitPriceMinor: null, totalMinor: null },
+      ],
+      subtotalMinor: 54_000,
+      discountMinor: 4_000,
+      dueMinor: 50_000,
+      payments,
+    })
+  })
+
+  it('lists a refund\'s goods at their prices, and the money given back as agreed', () => {
+    const given = refund(51, paid('cash', 25_000), ANDRIY, '2026-12-12T12:00:00.000Z')
+    const lines = [
+      { id: id(61), type: 'return' as const, productId: FILTER, quantityDelta: 1, unitPriceMinor: 29_000, sourceType: 'refund', sourceId: id(51) },
+      { id: id(62), type: 'sale' as const, productId: FILTER, quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt', sourceId: id(51) },
+    ]
+
+    expect(refundSlip(given, lines)).toStrictEqual({
+      kind: 'refund',
+      occurredAt: '2026-12-12T12:00:00.000Z',
+      sellerId: ANDRIY,
+      lines: [{ productId: FILTER, quantity: 1, unitPriceMinor: 29_000, totalMinor: 29_000 }],
+      subtotalMinor: 29_000,
+      discountMinor: 0,
+      dueMinor: 25_000,
+      payments: paid('cash', 25_000),
+    })
   })
 })

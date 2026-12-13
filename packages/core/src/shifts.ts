@@ -339,3 +339,68 @@ export const shiftCorrections = (entries: readonly AuditLogEntry[]): ShiftCorrec
   }
   return corrections
 }
+
+// A slip handed to the customer (SHF-7): not fiscal. Its lines at the prices
+// they went at, what they come to, and the money: what was paid for a
+// receipt, what was given back for a refund.
+export interface SlipLine {
+  productId: Id
+  quantity: number
+  unitPriceMinor: number | null
+  // Null for a line without a price.
+  totalMinor: number | null
+}
+
+export interface Slip {
+  kind: 'receipt' | 'refund'
+  occurredAt: UtcTimestamp
+  sellerId: Id
+  lines: SlipLine[]
+  // The priced lines, before the discount.
+  subtotalMinor: number
+  discountMinor: number
+  // What the customer paid, or was given back.
+  dueMinor: number
+  payments: Payments
+}
+
+const slipLine = (productId: Id, quantity: number, unitPriceMinor: number | null): SlipLine => ({
+  productId,
+  quantity,
+  unitPriceMinor,
+  totalMinor: unitPriceMinor === null ? null : Math.round(quantity * unitPriceMinor),
+})
+
+// A receipt's slip, from its sales; other lines may be passed in.
+export const receiptSlip = (receipt: Receipt, lines: readonly ReceiptLine[]): Slip => {
+  const own = lines.filter((line) => line.type === 'sale' && line.sourceType === 'receipt' && line.sourceId === receipt.id)
+  return {
+    kind: 'receipt',
+    occurredAt: receipt.occurredAt,
+    sellerId: receipt.createdBy,
+    lines: own.map((line) => slipLine(line.productId, -line.quantityDelta, line.unitPriceMinor)),
+    subtotalMinor: receiptSubtotal(own),
+    discountMinor: receipt.discountMinor,
+    dueMinor: receiptDue(own, receipt.discountMinor),
+    payments: receipt.payments,
+  }
+}
+
+// A refund's slip, from the goods brought back; other lines may be passed in.
+// The money given back is the refund's own amount, which the seller may have
+// changed from the goods' prices.
+export const refundSlip = (refund: Refund, lines: readonly ReceiptLine[]): Slip => {
+  const own = lines
+    .filter((line) => line.type === 'return' && line.sourceType === 'refund' && line.sourceId === refund.id)
+    .map((line) => slipLine(line.productId, line.quantityDelta, line.unitPriceMinor))
+  return {
+    kind: 'refund',
+    occurredAt: refund.occurredAt,
+    sellerId: refund.createdBy,
+    lines: own,
+    subtotalMinor: own.reduce((sum, line) => sum + (line.totalMinor ?? 0), 0),
+    discountMinor: 0,
+    dueMinor: paymentsTotal(refund.payments),
+    payments: refund.payments,
+  }
+}
