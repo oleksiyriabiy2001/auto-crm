@@ -439,6 +439,20 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(receipts.find((row) => row.id === receipt)?.discountMinor).toBe(5_000)
       })
 
+      it('a receipt paid in parts reaches other users, and its parts must add up to what is due', async () => {
+        const split = (receipt: string, cashMinor: number, cardMinor: number): Operation => {
+          const operation = createReceipt(receipt, shift, [product], 'cash', `${DAY}T11:10:00.000Z`)
+          if (operation.type === 'receipt.create') operation.payload.payments = { cashMinor, cardMinor, transferMinor: 0 }
+          return operation
+        }
+        const receipt = newId()
+        expect(await outcome(shopA.staff.gateway, split(receipt, 10_000, 19_000))).toBe('accepted')
+        expect(await outcome(shopA.staff.gateway, split(newId(), 10_000, 10_000))).toBe('invalidPayload')
+
+        const receipts = (await pullAll(shopA.admin.gateway)).flatMap((page) => page.changes.receipts)
+        expect(receipts.find((row) => row.id === receipt)?.payments).toStrictEqual({ cashMinor: 10_000, cardMinor: 19_000, transferMinor: 0 })
+      })
+
       it('keeps the first close, and still accepts a sale made after it', async () => {
         expect(await outcome(shopA.staff.gateway, closeShift(shift, 70_000, `${DAY}T18:00:00.000Z`))).toBe('accepted')
         expect(await outcome(shopA.admin.gateway, closeShift(shift, 1, `${DAY}T19:00:00.000Z`))).toBe('accepted')

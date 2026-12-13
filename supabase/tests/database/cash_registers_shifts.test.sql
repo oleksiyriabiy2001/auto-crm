@@ -4,7 +4,7 @@
 -- shift is still accepted; each shop sees only its own.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(47);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures: shop A with an admin and a staff member and two products; shop B
@@ -59,6 +59,11 @@ returns jsonb language sql as $$
     'id', p_id, 'shiftId', p_shift, 'paymentMethod', p_method, 'currency', 'UAH',
     'occurredAt', p_at, 'lines', p_lines
   ))
+$$;
+
+-- A receipt paid with an amount per method (split payments).
+create function tests.paid(p_id uuid, p_shift uuid, p_lines jsonb, p_payments jsonb) returns jsonb language sql as $$
+  select jsonb_set(tests.receipt(p_id, p_shift, p_lines) #- '{payload,paymentMethod}', '{payload,payments}', p_payments)
 $$;
 
 -- A receipt with a discount, for part B.
@@ -145,9 +150,9 @@ select is(tests.outcome(tests.receipt('aaaaaaaa-0000-4000-8000-0000000000c1', te
     tests.line('aaaaaaaa-0000-4000-8000-0000000000d2', 'aaaaaaaa-0000-4000-8000-0000000000f2', -1.5, 36000)))),
   'accepted', 'staff record a receipt with two lines');
 select is(
-  (select row(shift_id, payment_method, created_by)::text from public.receipts where id = 'aaaaaaaa-0000-4000-8000-0000000000c1'),
-  row(tests.id('S1'), 'cash', 'aaaaaaaa-0000-4000-8000-00000000a002'::uuid)::text,
-  'the receipt keeps its shift, payment method and seller'
+  (select row(shift_id, cash_minor, card_minor, transfer_minor, created_by)::text from public.receipts where id = 'aaaaaaaa-0000-4000-8000-0000000000c1'),
+  row(tests.id('S1'), 112000::bigint, 0::bigint, 0::bigint, 'aaaaaaaa-0000-4000-8000-00000000a002'::uuid)::text,
+  'the receipt keeps its shift, payment and seller; one sent with a single method pays all of it that way'
 );
 select is(
   (select array_agg(row(type, quantity_delta, unit_price_minor, source_type, created_by)::text order by quantity_delta)
@@ -189,6 +194,38 @@ select is(tests.outcome(tests.receipt('aaaaaaaa-0000-4000-8000-0000000000c6', te
 select is(tests.outcome(tests.receipt('aaaaaaaa-0000-4000-8000-0000000000c7', tests.id('S1 next day'),
     jsonb_build_array(tests.line('aaaaaaaa-0000-4000-8000-0000000000d9', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1)))),
   'notFound', 'a receipt needs a shift that was opened');
+
+-- ---------------------------------------------------------------------------
+-- Split payments: an amount per method, adding up to what is due. Each
+-- receipt below sells one unit at 290,00.
+
+select is(tests.outcome(tests.paid('aaaaaaaa-0000-4000-8000-0000000000cd', tests.id('S1'),
+    jsonb_build_array(tests.line('aaaaaaaa-0000-4000-8000-0000000000e5', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1)),
+    '{"cashMinor": 10000, "cardMinor": 19000, "transferMinor": 0}')),
+  'accepted', 'a receipt paid part in cash, part by card is accepted');
+select is(
+  (select row(cash_minor, card_minor, transfer_minor)::text from public.receipts where id = 'aaaaaaaa-0000-4000-8000-0000000000cd'),
+  row(10000::bigint, 19000::bigint, 0::bigint)::text,
+  'its parts are stored'
+);
+select is(tests.outcome(tests.paid('aaaaaaaa-0000-4000-8000-0000000000ce', tests.id('S1'),
+    jsonb_build_array(tests.line('aaaaaaaa-0000-4000-8000-0000000000e6', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1)),
+    '{"cashMinor": 10000, "cardMinor": 10000, "transferMinor": 0}')),
+  'invalidPayload', 'parts that do not add up to what is due are refused');
+select is(tests.outcome(tests.paid('aaaaaaaa-0000-4000-8000-0000000000ce', tests.id('S1'),
+    jsonb_build_array(tests.line('aaaaaaaa-0000-4000-8000-0000000000e6', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1)),
+    '{"cashMinor": 30000, "cardMinor": -1000, "transferMinor": 0}')),
+  'invalidPayload', 'a negative part is refused, even when the sum is right');
+select is(tests.outcome(tests.paid('aaaaaaaa-0000-4000-8000-0000000000ce', tests.id('S1'),
+    jsonb_build_array(tests.line('aaaaaaaa-0000-4000-8000-0000000000e6', 'aaaaaaaa-0000-4000-8000-0000000000f1', -1)),
+    '{"cashMinor": 29000}')),
+  'invalidPayload', 'a part left out is refused');
+select is(
+  (select r -> 'payments' from jsonb_array_elements(public.pull(null) -> 'changes' -> 'receipts') r
+   where r ->> 'id' = 'aaaaaaaa-0000-4000-8000-0000000000cd'),
+  '{"cashMinor": 10000, "cardMinor": 19000, "transferMinor": 0}'::jsonb,
+  'pull sends a receipt''s payments'
+);
 
 -- ---------------------------------------------------------------------------
 -- Discounts: off the whole receipt, at most what its priced lines come to.
@@ -249,7 +286,7 @@ select is(tests.outcome(tests.op('shift.close', jsonb_build_object(
 select is(tests.outcome(tests.op('register.delete', '{"id": "aaaaaaaa-0000-4000-8000-0000000000e1"}', 2)),
   'accepted', 'an admin deletes a register');
 select is((select count(*)::integer from public.receipts where shift_id = tests.id('S1')),
-  3, 'its shifts and receipts stay');
+  4, 'its shifts and receipts stay');
 select is(tests.outcome(tests.open_shift('S1 next day', 'aaaaaaaa-0000-4000-8000-0000000000e1', '2026-12-13', 0)),
   'notFound', 'a deleted register opens no shift');
 
@@ -275,7 +312,7 @@ select is(
       'closedAt', '2026-12-12T18:00:00.000000Z', 'closedBy', 'aaaaaaaa-0000-4000-8000-00000000a002',
       'closingCashMinor', 70000, 'deletedAt', null, 'version', 2
     ),
-    'receipts', 3
+    'receipts', 4
   ),
   'pull sends the switch, registers, shifts and receipts in the contract''s shape'
 );
