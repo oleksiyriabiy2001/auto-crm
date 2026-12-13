@@ -72,8 +72,9 @@ const handleCode = async (text: string) => {
   try {
     const product = await productService.findByBarcode(code.data)
     if (!product) {
+      // The panel shows the code in place: the tone only.
       unknownCode.value = code.data
-      notice.notify('warning', t('scan.unknown', { code: code.data }), { sound: true })
+      notice.sound('warning')
       return
     }
     unknownCode.value = null

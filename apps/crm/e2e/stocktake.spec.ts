@@ -54,3 +54,20 @@ test('cancelling a count asks again on the page, then forgets it', async ({ page
   await page.getByRole('button', { name: 'Так, видалити' }).click()
   await expect(page.getByRole('button', { name: 'Почати інвентаризацію' })).toBeVisible()
 })
+
+// The panel shows the unknown code in place, so the scan only plays the tone:
+// no toast says it a second time.
+test('an unknown barcode during a count opens the panel, with no toast', async ({ page }) => {
+  await page.getByRole('button', { name: 'Почати інвентаризацію' }).click()
+  const code = `29${String(Date.now()).slice(-11)}`
+  await scan(page, code)
+  await expect(page.getByRole('dialog', { name: /Невідомий штрихкод/ })).toBeVisible()
+  // The toast would come with the panel, in the same update; counted once,
+  // since a retrying assertion would just wait for it to fade.
+  expect(await page.getByRole('status').filter({ hasText: 'Невідомий штрихкод:' }).count()).toBe(0)
+
+  await page.getByRole('dialog', { name: /Невідомий штрихкод/ }).press('Escape')
+  await page.getByRole('button', { name: 'Скасувати підрахунок' }).click()
+  await page.getByRole('button', { name: 'Так, видалити' }).click()
+  await expect(page.getByRole('button', { name: 'Почати інвентаризацію' })).toBeVisible()
+})
