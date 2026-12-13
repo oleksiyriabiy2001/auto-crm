@@ -10,6 +10,7 @@ import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
 import { useConfirm } from '@/shared/composables/useConfirm'
 import { useNotice } from '@/shared/composables/useNotice'
+import { useReceiptPrint } from '@/shared/composables/useReceiptPrint'
 import { formatDateTime, formatQuantity, formatTime } from '@/shared/utils/format'
 import { paymentMethodLabel, serviceErrorMessage } from '@/shared/utils/labels'
 import { receiptService } from '@/shared/services/receipt.service'
@@ -31,6 +32,7 @@ const { history, refunds, cashEntries, corrections, productName, sellerName, can
 const { t } = useI18n()
 const confirm = useConfirm()
 const notice = useNotice()
+const printReceipt = useReceiptPrint()
 
 // The receipt whose payment form is open.
 const editing = ref<Id | null>(null)
@@ -74,6 +76,8 @@ interface Row {
   receipt: { payments: Payments, dueMinor: number, total: string } | null
   cancelled: { by: string } | null
   paymentWas: string | null
+  // A receipt or refund whose slip can be printed again.
+  slip: 'receipt' | 'refund' | null
 }
 
 const rows = computed<Row[]>(() => [
@@ -99,6 +103,7 @@ const rows = computed<Row[]>(() => [
       paymentWas: corrected
         ? `${t('reports.shifts.correctedPayment', { was: paymentText(corrected.was) })} · ${corrected.by ?? t('reports.shifts.unknownSeller')}, ${formatDateTime(corrected.at)}`
         : null,
+      slip: row.cancelled ? null : 'receipt',
     }
   }),
   ...refunds.map((row): Row => ({
@@ -116,6 +121,7 @@ const rows = computed<Row[]>(() => [
     receipt: null,
     cancelled: null,
     paymentWas: null,
+    slip: 'refund',
   })),
   ...cashEntries.map((entry): Row => ({
     id: entry.id,
@@ -132,6 +138,7 @@ const rows = computed<Row[]>(() => [
     receipt: null,
     cancelled: null,
     paymentWas: null,
+    slip: null,
   })),
 ].sort((a, b) => a.at - b.at))
 
@@ -235,13 +242,22 @@ const cancel = async (id: Id, total: string) => {
                   class="block text-xs text-ink-muted"
                 >{{ row.paymentWas }}</span>
                 <span
-                  v-if="canCorrect && row.receipt && editing !== row.id"
+                  v-if="(row.slip || (canCorrect && row.receipt)) && editing !== row.id"
                   class="
                     mt-1 flex flex-wrap gap-x-3
                     print:hidden
                   "
                 >
                   <AppButton
+                    v-if="row.slip"
+                    variant="link"
+                    class="text-xs"
+                    @click="printReceipt(row.slip, row.id)"
+                  >
+                    {{ t('reports.shifts.receiptActions.print') }}
+                  </AppButton>
+                  <AppButton
+                    v-if="canCorrect && row.receipt"
                     variant="link"
                     class="text-xs"
                     @click="editing = row.id"
@@ -249,6 +265,7 @@ const cancel = async (id: Id, total: string) => {
                     {{ t('reports.shifts.receiptActions.changePayment') }}
                   </AppButton>
                   <AppButton
+                    v-if="canCorrect && row.receipt"
                     variant="dangerLink"
                     class="text-xs"
                     @click="cancel(row.id, row.receipt.total)"

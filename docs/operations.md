@@ -234,6 +234,15 @@ Sentry emails you when a new issue appears. Check once that the rule exists: Ale
 
 The Sentry CLI is installed on your Mac (`~/.local/bin/sentry`, signed in). `sentry issue list auto-crm/auto-crm` lists issues from the terminal.
 
+## Setting up a shop's receipt printer
+
+The app prints a customer's slip (SHF-7, not a fiscal receipt) through the browser, on an 80 mm receipt printer. On the computer at the counter:
+
+1. Install the printer in the operating system with 80 mm paper, and make it the default printer.
+2. In Chrome or Edge, print a slip once (from a shift report's receipt history, «Друкувати»), choose the receipt printer, set margins to none and turn headers and footers off. The browser remembers these.
+3. On the app's Shift page, tick «Друкувати чек після кожного продажу». It is kept on that computer only, so phones and other computers never open print dialogs.
+4. Optional: to print without the dialog, start Chrome with `--kiosk-printing` (a shortcut with the flag added to its target). It then prints straight to the default printer.
+
 ## Before the first real shop
 
 Production does not exist yet. Before a shop starts using the app:

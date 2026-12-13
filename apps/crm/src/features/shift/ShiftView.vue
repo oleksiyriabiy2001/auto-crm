@@ -20,7 +20,8 @@ import { shiftService } from '@/shared/services/shift.service'
 import { useRegisterStore } from '@/shared/stores/register.store'
 
 // The device's register and its shift today: open it with the cash in the
-// drawer, record cash put in or taken out, close it with the cash counted. The seller never sees what the count
+// drawer, record cash put in or taken out, close it with the cash counted.
+// This computer may print a slip after each sale and return (SHF-7). The seller never sees what the count
 // should be; only admins see that, in the shift report.
 const { t } = useI18n()
 const can = useCan()
@@ -188,6 +189,20 @@ const submit = async () => {
           v-if="state === 'open' && shift"
           :shift-id="shift.id"
         />
+        <div class="space-y-1">
+          <label class="flex items-center gap-2">
+            <input
+              :checked="register.printReceipts"
+              type="checkbox"
+              class="size-4"
+              @change="register.setPrintReceipts(($event.target as HTMLInputElement).checked)"
+            >
+            {{ t('shift.printReceipts') }}
+          </label>
+          <p class="text-sm text-ink-muted">
+            {{ t('shift.printHint') }}
+          </p>
+        </div>
       </template>
     </template>
   </section>

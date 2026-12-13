@@ -13,6 +13,17 @@
   checked at 4.5:1 or better, field borders at 3:1.
 */
 
+/* Printing a receipt slip (useReceiptPrint marks <html> while it prints): the
+   slip shows on paper and the page hides; the daily report's A4 printing is
+   untouched. */
+@custom-variant receipt-print {
+  @media print {
+    &:where(html.printing-receipt *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
 

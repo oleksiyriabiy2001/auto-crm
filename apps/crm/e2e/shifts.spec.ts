@@ -305,3 +305,64 @@ test('cash taken out counts in the shift; an admin corrects its cash, a receipt\
   await expect(page.getByText('Налаштування збережено')).toBeVisible()
   await pageSynced(page)
 })
+
+test('a computer that prints receipts prints a slip after each sale, and only that', async ({ page }) => {
+  test.setTimeout(60_000)
+  const register = `Каса ${unique()}`
+  // The print dialog can't be driven: count the calls instead.
+  await page.addInitScript(() => {
+    const counted = window as Window & { prints?: number }
+    counted.prints = 0
+    window.print = () => {
+      counted.prints = (counted.prints ?? 0) + 1
+    }
+  })
+  const prints = () => page.evaluate(() => (window as Window & { prints?: number }).prints ?? 0)
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  const shopName = await page.getByLabel('Назва магазину').inputValue()
+  await page.getByLabel('Увімкнути каси та зміни').check()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Нова каса' }).fill(register)
+  await page.getByRole('button', { name: 'Додати касу' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeVisible()
+  await chooseRegister(page, register)
+  await openShift(page, '500')
+  await page.getByLabel('Друкувати чек після кожного продажу').check()
+
+  await sell(page, 'Картка', '40')
+  await expect.poll(prints).toBe(1)
+  await page.emulateMedia({ media: 'print' })
+  const slip = page.getByText('Не є фіскальним чеком').locator('..')
+  await expect(slip).toBeVisible()
+  await expect(slip).toContainText(shopName)
+  await expect(slip).toContainText(`Каса: ${register}`)
+  await expect(slip).toContainText(PRODUCT)
+  await expect(slip).toContainText(/До сплати\s*250,00/)
+  await expect(slip).toContainText('Картка')
+  // The page itself stays off the paper.
+  await expect(page.getByRole('main')).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
+
+  // Turned off on this computer: a sale prints nothing. Through the menu, as
+  // a reload would reset the count.
+  await page.getByRole('link', { name: 'Зміна', exact: true }).click()
+  await page.getByLabel('Друкувати чек після кожного продажу').uncheck()
+  await sell(page, 'Готівка')
+  expect(await prints()).toBe(1)
+
+  // Back as the seed left it: the register gone, then shifts off.
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  await page.getByRole('listitem').filter({ hasText: register }).getByRole('button', { name: 'Видалити' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeHidden()
+  await page.getByLabel('Увімкнути каси та зміни').uncheck()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await pageSynced(page)
+})

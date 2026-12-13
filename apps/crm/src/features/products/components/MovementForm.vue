@@ -15,6 +15,7 @@ import RefundAmount from '@/shared/components/RefundAmount.vue'
 import SplitPayment from '@/shared/components/SplitPayment.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useNotice } from '@/shared/composables/useNotice'
+import { useReceiptPrint } from '@/shared/composables/useReceiptPrint'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
 import { movementTypeLabel, paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
@@ -23,6 +24,7 @@ import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
 import { refundService } from '@/shared/services/refund.service'
 import { stockService } from '@/shared/services/stock.service'
+import { useRegisterStore } from '@/shared/stores/register.store'
 
 // STK-1: record a movement. STK-3: adjustments need a note and the admin
 // role, so staff only see receive, sale and consume. STK-2: a movement that
@@ -33,6 +35,8 @@ const { product } = defineProps<{ product: ProductView }>()
 const { t } = useI18n()
 const can = useCan()
 const notice = useNotice()
+const register = useRegisterStore()
+const printReceipt = useReceiptPrint()
 
 // A cancel comes only from cancelling a receipt in the shift report.
 const types = computed(() => MovementTypeSchema.options.filter((type) => type !== 'cancel' && can(movementCapability(type))))
@@ -114,8 +118,11 @@ const submit = async () => {
 
   submitting.value = true
   try {
+    // A receipt's or refund's slip, printed once it is recorded when this
+    // device prints them (SHF-7).
+    let slip: Parameters<typeof printReceipt> | null = null
     if (asReceipt.value && openShiftId.value !== null) {
-      await receiptService.create({
+      const id = await receiptService.create({
         shiftId: openShiftId.value,
         payment: paymentChoice.value === 'split'
           ? { method: 'split', cardMinor: cardMinor.data ?? 0 }
@@ -123,20 +130,23 @@ const submit = async () => {
         discountMinor: discountMinor.data ?? 0,
         lines: [{ productId: product.id, quantity: parsed.data.quantity }],
       })
+      slip = ['receipt', id]
       discount.value = ''
       cardPart.value = ''
     } else if (asRefund.value && openShiftId.value !== null) {
-      await refundService.create({
+      const id = await refundService.create({
         shiftId: openShiftId.value,
         method: refundMethod.value,
         ...(refundMinor.success && refundMinor.data !== null ? { amountMinor: refundMinor.data } : {}),
         lines: [{ productId: product.id, quantity: parsed.data.quantity }],
       })
+      slip = ['refund', id]
       refundAmount.value = ''
     } else {
       await stockService.recordMovement({ productId: product.id, ...parsed.data })
     }
     notice.notify('success', t('products.movement.saved', { type: movementTypeLabel(parsed.data.type) }))
+    if (slip && register.printReceipts) void printReceipt(...slip)
     form.quantity = ''
     form.note = ''
   } catch (e) {

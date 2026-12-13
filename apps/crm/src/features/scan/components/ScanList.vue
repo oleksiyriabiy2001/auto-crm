@@ -13,6 +13,7 @@ import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
 import RefundAmount from '@/shared/components/RefundAmount.vue'
 import SplitPayment from '@/shared/components/SplitPayment.vue'
 import SegmentedControl from '@/shared/components/SegmentedControl.vue'
+import { useReceiptPrint } from '@/shared/composables/useReceiptPrint'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
 import { paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
@@ -21,6 +22,7 @@ import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
 import { refundService } from '@/shared/services/refund.service'
 import { stockService } from '@/shared/services/stock.service'
+import { useRegisterStore } from '@/shared/stores/register.store'
 
 // A receive, sale or consume list: quantities can be corrected before the
 // whole list is recorded as movements, all or nothing. With shifts on, a sale
@@ -42,6 +44,8 @@ const error = ref<string | null>(null)
 const showInvalid = ref(false)
 const busy = ref(false)
 const saleContext = useSaleContext()
+const register = useRegisterStore()
+const printReceipt = useReceiptPrint()
 // One way, or in parts: the card part typed, the rest in cash.
 const paymentChoice = ref<PaymentMethod | 'split'>('cash')
 const cardPart = ref('')
@@ -121,8 +125,11 @@ const record = async () => {
   if (discountInvalid.value || cardInvalid.value || refundInvalid.value) return
   busy.value = true
   try {
+    // A receipt's or refund's slip, printed once it is recorded when this
+    // device prints them (SHF-7).
+    let slip: Parameters<typeof printReceipt> | null = null
     if (asReceipt.value && openShiftId.value !== null) {
-      await receiptService.create({
+      const id = await receiptService.create({
         shiftId: openShiftId.value,
         payment: paymentChoice.value === 'split'
           ? { method: 'split', cardMinor: cardMinor.data ?? 0 }
@@ -130,22 +137,25 @@ const record = async () => {
         discountMinor: discountMinor.data ?? 0,
         lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
       })
+      slip = ['receipt', id]
       discount.value = ''
       cardPart.value = ''
     } else if (asRefund.value && openShiftId.value !== null) {
-      await refundService.create({
+      const id = await refundService.create({
         shiftId: openShiftId.value,
         method: refundMethod.value,
         // Empty: the goods at their prices.
         ...(refundMinor.success && refundMinor.data !== null ? { amountMinor: refundMinor.data } : {}),
         lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
       })
+      slip = ['refund', id]
       refundAmount.value = ''
     } else {
       await stockService.recordMovements(movements)
     }
     showInvalid.value = false
     emit('recorded', movements.length)
+    if (slip && register.printReceipts) void printReceipt(...slip)
   } catch (e) {
     error.value = serviceErrorMessage(e)
   } finally {
