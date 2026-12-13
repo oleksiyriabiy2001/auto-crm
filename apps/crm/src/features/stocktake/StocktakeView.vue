@@ -41,7 +41,6 @@ const confirmingCancel = ref(false)
 const showInvalid = ref(false)
 const reviewingPrices = ref(false)
 const error = ref<string | null>(null)
-const applied = ref<string | null>(null)
 const busy = ref(false)
 
 const linesEl = useTemplateRef<HTMLElement>('lines-element')
@@ -62,7 +61,6 @@ const invalid = computed(() => new Set(showInvalid.value ? plan.value?.invalid ?
 const adjustmentCount = computed(() => plan.value?.adjustments.length ?? 0)
 
 const start = () => {
-  applied.value = null
   error.value = null
   draft.start(new Date())
 }
@@ -124,7 +122,7 @@ const finishCount = (message: string) => {
   draft.finish()
   showInvalid.value = false
   uncountedAsZero.value = false
-  applied.value = message
+  notice.notify('success', message)
 }
 
 const cancel = () => {
@@ -140,14 +138,6 @@ const cancel = () => {
     <h1 class="text-2xl font-bold tracking-tight">
       {{ t('stocktake.title') }}
     </h1>
-
-    <p
-      v-if="applied"
-      class="text-sm text-success"
-      role="status"
-    >
-      {{ applied }}
-    </p>
 
     <template v-if="!counting">
       <p class="text-ink-muted">

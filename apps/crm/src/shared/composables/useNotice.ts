@@ -1,10 +1,10 @@
 // The app-wide toast (NoticeToast, in the signed-in layout): a short coloured
 // message that fades, announced to screen readers without moving focus. Scans
 // use it with a tone (SCN-6), so the user knows the result without looking
-// closely. Elsewhere it is only for results the user cannot see where they
-// are (a product restored from the deleted list, a category deleted) and for
-// saves that leave the page as it was (the settings); errors stay inline next
-// to what failed.
+// closely. Elsewhere it confirms what was just done (a movement or a list
+// recorded, a count applied, a price or the settings saved) and reports
+// results the user cannot see where they are (a product restored from the
+// deleted list, a category deleted); errors stay inline next to what failed.
 
 export type NoticeKind = 'success' | 'warning' | 'error'
 

@@ -37,7 +37,6 @@ const productsById = computed(() => new Map((products.data.value ?? []).map((pro
 const lookedUpId = ref<Id | null>(null)
 const lookedUp = computed(() => (lookedUpId.value === null ? null : productsById.value.get(lookedUpId.value) ?? null))
 const unknownCode = ref<string | null>(null)
-const recorded = ref<string | null>(null)
 const soundOn = ref(isScanSoundOn())
 
 const typedLabel = computed(() => (listMode.value === null ? t('scan.typedFind') : t('scan.typedAdd')))
@@ -58,7 +57,6 @@ const modeLabel = (mode: ScanMode): string => {
 const handleCode = async (text: string) => {
   const code = BarcodeTextSchema.safeParse(text)
   if (!code.success) return
-  recorded.value = null
   try {
     const product = await productService.findByBarcode(code.data)
     if (!product) {
@@ -100,7 +98,7 @@ const remove = (productId: Id) => {
 
 const onRecorded = (count: number) => {
   if (listMode.value) draft.clear(listMode.value)
-  recorded.value = t('scan.saved', { count })
+  notice.notify('success', t('scan.saved', { count }))
 }
 </script>
 
@@ -134,14 +132,6 @@ const onRecorded = (count: number) => {
       >
       {{ t('scan.sound') }}
     </label>
-
-    <p
-      v-if="recorded"
-      class="text-sm text-success"
-      role="status"
-    >
-      {{ recorded }}
-    </p>
 
     <template v-if="listMode === null">
       <ScanLookupCard

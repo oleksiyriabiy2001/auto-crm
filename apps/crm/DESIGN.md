@@ -401,7 +401,7 @@ A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, th
 ### Named Rules
 **The Plate Signature Rule.** Every product code renders as a plate tag through the shared component, and the plate frame is used for nothing else. Large plates appear only on the scan screen.
 
-**The Toast Rule.** The toast reports only results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode) and saves that leave the page as it was (the settings). Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.
+**The Toast Rule.** The toast confirms what was just done (a movement or a scan list recorded, a stocktake applied, a price or the settings saved) and reports results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode). Confirmations are never written inline. Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.
 
 **The Confirm Rule.** No browser dialogs. Actions that need confirming go through the one shared confirm dialog; a small choice inside a form may be confirmed inline on the page.
 

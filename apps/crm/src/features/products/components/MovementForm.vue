@@ -13,6 +13,7 @@ import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
 import SplitPayment from '@/shared/components/SplitPayment.vue'
 import { useCan } from '@/shared/composables/useCan'
+import { useNotice } from '@/shared/composables/useNotice'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
 import { formatQuantity } from '@/shared/utils/format'
 import { movementTypeLabel, paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
@@ -29,13 +30,13 @@ const { product } = defineProps<{ product: ProductView }>()
 
 const { t } = useI18n()
 const can = useCan()
+const notice = useNotice()
 
 const types = computed(() => MovementTypeSchema.options.filter((type) => can(movementCapability(type))))
 const form = reactive<MovementFields>({ type: 'receive', quantity: '', note: '' })
 // The fields that failed validation, replaced on every submit.
 const invalid = ref<Partial<Record<string, true>>>({})
 const error = ref<string | null>(null)
-const saved = ref<string | null>(null)
 const submitting = ref(false)
 const formEl = useTemplateRef<HTMLFormElement>('form-element')
 const saleContext = useSaleContext()
@@ -85,7 +86,6 @@ const negativeWarning = computed(() => {
 
 const submit = async () => {
   error.value = null
-  saved.value = null
   const parsed = MovementFormSchema.safeParse(form)
   invalid.value = parsed.success ? {} : invalidFields(parsed.error)
   if (!parsed.success) {
@@ -117,7 +117,7 @@ const submit = async () => {
     } else {
       await stockService.recordMovement({ productId: product.id, ...parsed.data })
     }
-    saved.value = t('products.movement.saved', { type: movementTypeLabel(parsed.data.type) })
+    notice.notify('success', t('products.movement.saved', { type: movementTypeLabel(parsed.data.type) }))
     form.quantity = ''
     form.note = ''
   } catch (e) {
@@ -248,12 +248,5 @@ const submit = async () => {
     <ErrorAlert v-if="error">
       {{ error }}
     </ErrorAlert>
-    <p
-      v-else-if="saved"
-      class="text-sm text-success"
-      role="status"
-    >
-      {{ saved }}
-    </p>
   </form>
 </template>

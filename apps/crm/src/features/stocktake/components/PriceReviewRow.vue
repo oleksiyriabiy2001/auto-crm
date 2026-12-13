@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
+import { useNotice } from '@/shared/composables/useNotice'
 import { formatDay, formatMoney, formatQuantity, SHOP_TIME_ZONE } from '@/shared/utils/format'
 import { serviceErrorMessage, unitLabel } from '@/shared/utils/labels'
 import { MoneyTextSchema, toMoneyText } from '@/shared/utils/number-text'
@@ -19,12 +20,12 @@ const { product, lastSaleAt } = defineProps<{
 }>()
 
 const { t } = useI18n()
+const notice = useNotice()
 
 const priceText = ref(toMoneyText(product.salePriceMinor))
 const invalid = ref(false)
 const error = ref<string | null>(null)
 const saving = ref(false)
-const saved = ref(false)
 
 const stock = computed(() => `${formatQuantity(product.quantity)} ${unitLabel(product.unit)}`)
 const cost = computed(() => (product.costPriceMinor === null ? t('stocktake.prices.noCost') : formatMoney(product.costPriceMinor, product.currency)))
@@ -32,7 +33,6 @@ const lastSale = computed(() => (lastSaleAt === null ? t('stocktake.prices.never
 
 const edit = (text: string) => {
   priceText.value = text
-  saved.value = false
 }
 
 const save = async () => {
@@ -43,7 +43,7 @@ const save = async () => {
   saving.value = true
   try {
     await productService.update(product.id, { salePriceMinor: price.data })
-    saved.value = true
+    notice.notify('success', t('stocktake.prices.saved', { name: product.name }))
   } catch (e) {
     error.value = serviceErrorMessage(e)
   } finally {
@@ -85,13 +85,6 @@ const save = async () => {
       >
         {{ t('stocktake.prices.save') }}
       </AppButton>
-      <span
-        v-if="saved"
-        class="text-sm text-success"
-        role="status"
-      >
-        {{ t('stocktake.prices.saved') }}
-      </span>
     </form>
     <p
       v-if="invalid"

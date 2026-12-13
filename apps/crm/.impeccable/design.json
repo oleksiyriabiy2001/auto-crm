@@ -608,7 +608,7 @@
       },
       {
         "name": "The Toast Rule",
-        "body": "The toast reports only results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode) and saves that leave the page as it was (the settings). Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.",
+        "body": "The toast confirms what was just done (a movement or a scan list recorded, a stocktake applied, a price or the settings saved) and reports results the user cannot see where they are (a scan, a restore from the deleted list, a category delete, a removed barcode). Confirmations are never written inline. Errors stay inline next to what failed. A scan whose result already shows in place plays only the tone.",
         "section": "components"
       },
       {
