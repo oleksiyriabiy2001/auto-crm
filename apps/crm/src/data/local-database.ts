@@ -1,5 +1,6 @@
 import type {
   AuditLogEntry,
+  CashEntry,
   CashRegister,
   Category,
   Cursor,
@@ -51,6 +52,7 @@ export class LocalDatabase extends Dexie {
   shifts!: EntityTable<Shift, 'id'>
   receipts!: EntityTable<Receipt, 'id'>
   refunds!: EntityTable<Refund, 'id'>
+  cashEntries!: EntityTable<CashEntry, 'id'>
 
   // `options` lets tests pass an in-memory IndexedDB.
   constructor(tenantId: Id, options?: DexieOptions) {
@@ -105,6 +107,13 @@ export class LocalDatabase extends Dexie {
     // new synced table.
     this.version(8).stores({
       refunds: 'id',
+    }).upgrade(async (tx) => {
+      await tx.table('syncState').delete('cursor')
+    })
+    // Cash put into a drawer or taken out, and receipts' cancellations:
+    // pulled from the start again, as for any new synced table or column.
+    this.version(9).stores({
+      cashEntries: 'id',
     }).upgrade(async (tx) => {
       await tx.table('syncState').delete('cursor')
     })

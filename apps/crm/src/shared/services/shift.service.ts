@@ -1,5 +1,5 @@
-import type { CashRegister, Day, Id, Overlaid, Receipt, ReceiptLine, Refund, Shift, ShiftState } from '@auto-crm/core'
-import { can, CashRegisterFieldsSchema, dayInZone, DaySchema, IdSchema, MoneyMinorSchema, shiftId, shiftState } from '@auto-crm/core'
+import type { AuditLogEntry, CashEntry, CashRegister, Day, Id, Overlaid, Receipt, ReceiptLine, Refund, Shift, ShiftState } from '@auto-crm/core'
+import { can, CashEntryKindSchema, CashRegisterFieldsSchema, dayInZone, DaySchema, IdSchema, MoneyMinorSchema, shiftId, shiftState, TextSchema } from '@auto-crm/core'
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
@@ -16,16 +16,35 @@ export interface SaleContext {
 }
 
 // What the shift report of one day is computed from (shiftReport in core):
-// the day's shifts with their register's name, their receipts and refunds,
-// and the lines of both, the user's unsynced ones included.
+// the day's shifts with their register's name, their receipts, refunds and
+// cash entries, the lines of receipts and refunds, the user's unsynced ones
+// included, and the audit log's corrections of those shifts and receipts
+// (shiftCorrections).
 export interface ShiftDay {
   today: Day
   shifts: { shift: Overlaid<Shift>, registerName: string }[]
   receipts: Overlaid<Receipt>[]
   refunds: Overlaid<Refund>[]
+  cashEntries: Overlaid<CashEntry>[]
   lines: ReceiptLine[]
+  corrections: AuditLogEntry[]
   productNames: ReadonlyMap<Id, string>
 }
+
+// An admin's correction of a shift's cash: either figure, or both.
+const ShiftCorrectionSchema = z.object({
+  openingCashMinor: MoneyMinorSchema.optional(),
+  closingCashMinor: MoneyMinorSchema.optional(),
+})
+export type ShiftCorrection = z.input<typeof ShiftCorrectionSchema>
+
+// Cash put into the drawer or taken out, and why.
+const CashEntryInputSchema = z.object({
+  kind: CashEntryKindSchema,
+  amountMinor: MoneyMinorSchema.positive(),
+  note: TextSchema,
+})
+export type CashEntryInput = z.input<typeof CashEntryInputSchema>
 
 const byName = (a: CashRegister, b: CashRegister): number => a.name.localeCompare(b.name, 'uk')
 
@@ -109,17 +128,56 @@ export class ShiftService {
     }))
   }
 
+  // An admin corrects a shift's opening cash, or its counted cash once
+  // someone counted it (SHF-6). A figure left as it was is not sent.
+  async correct(id: Id, correction: ShiftCorrection): Promise<void> {
+    const shiftIdInput = this.shop.parse(IdSchema, id)
+    const { openingCashMinor, closingCashMinor } = this.shop.parse(ShiftCorrectionSchema, correction)
+    const context = this.shop.context()
+    if (!can(context.role, 'correctShifts')) throw new ServiceError('forbidden')
+    const { shifts } = await this.shop.shiftRows(context, await this.shop.unconfirmed(context))
+    const shift = shifts.find((row) => row.id === shiftIdInput)
+    if (!shift || (closingCashMinor !== undefined && shift.closingCashMinor === null)) throw new ServiceError('notFound')
+    const opening = openingCashMinor !== undefined && openingCashMinor !== shift.openingCashMinor ? openingCashMinor : undefined
+    const closing = closingCashMinor !== undefined && closingCashMinor !== shift.closingCashMinor ? closingCashMinor : undefined
+    if (opening === undefined && closing === undefined) return
+    await this.shop.submit(() => ({
+      type: 'shift.correct',
+      payload: {
+        id: shift.id,
+        ...(opening === undefined ? {} : { openingCashMinor: opening }),
+        ...(closing === undefined ? {} : { closingCashMinor: closing }),
+      },
+    }))
+  }
+
+  // Anyone at the register records cash put into its drawer or taken out,
+  // while its shift is open here.
+  async recordCash(id: Id, entry: CashEntryInput): Promise<void> {
+    const shiftIdInput = this.shop.parse(IdSchema, id)
+    const { kind, amountMinor, note } = this.shop.parse(CashEntryInputSchema, entry)
+    const context = this.shop.context()
+    const { shifts } = await this.shop.shiftRows(context, await this.shop.unconfirmed(context))
+    const shift = shifts.find((row) => row.id === shiftIdInput)
+    if (!shift || shiftState(shift, this.today()) !== 'open') throw new ServiceError('shiftNotOpen')
+    await this.shop.submit(() => ({
+      type: 'cashEntry.create',
+      payload: { id: this.shop.newId(), shiftId: shift.id, kind, amountMinor, note, currency: 'UAH', occurredAt: this.shop.now().toISOString() },
+    }))
+  }
+
   // Admins only, like the cash figures it leads to.
   async day(day: Day): Promise<ShiftDay> {
     const wanted = this.shop.parse(DaySchema, day)
     const context = this.shop.context()
     if (!can(context.role, 'viewReports')) throw new ServiceError('forbidden')
     const operations = await this.shop.unconfirmed(context)
-    const [rows, catalog, ledger, pending] = await Promise.all([
+    const [rows, catalog, ledger, pending, audit] = await Promise.all([
       this.shop.shiftRows(context, operations),
       this.shop.catalog(context, operations),
       context.repositories.movements.list(),
       this.shop.pendingMovements(context, operations),
+      context.repositories.auditLog.list(),
     ])
     // Deleted registers keep their shifts, and their names.
     const registerNames = new Map(rows.registers.map((row) => [row.id, row.name]))
@@ -133,12 +191,15 @@ export class ShiftService {
     const sourceIds = new Set([...receipts, ...refunds].map((row) => row.id))
     const lines = [...ledger, ...pending].filter((line) => (line.sourceType === 'receipt' || line.sourceType === 'refund')
       && line.sourceId !== null && sourceIds.has(line.sourceId))
+    const corrected = new Set([...shiftIds, ...receipts.map((receipt) => receipt.id)])
     return {
       today: this.today(),
       shifts,
       receipts,
       refunds,
+      cashEntries: rows.cashEntries.filter((entry) => shiftIds.has(entry.shiftId)),
       lines,
+      corrections: audit.filter((entry) => (entry.entity === 'shift' || entry.entity === 'receipt') && corrected.has(entry.entityId)),
       productNames: new Map(catalog.products.map((product) => [product.id, product.name])),
     }
   }

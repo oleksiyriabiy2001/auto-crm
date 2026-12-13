@@ -1,6 +1,8 @@
 import type {
   AuditLogEntry,
   AuditLogRepository,
+  CashEntry,
+  CashEntryRepository,
   CashRegister,
   CashRegisterRepository,
   Category,
@@ -300,5 +302,17 @@ export class DexieSyncStateRepository implements SyncStateRepository {
 
   async setLastSyncedAt(at: UtcTimestamp): Promise<void> {
     await this.db.syncState.put({ key: 'lastSyncedAt', value: at })
+  }
+}
+
+export class DexieCashEntryRepository implements CashEntryRepository {
+  constructor(private readonly db: LocalDatabase) {}
+
+  list(): Promise<CashEntry[]> {
+    return this.db.cashEntries.toArray()
+  }
+
+  async put(entry: CashEntry): Promise<void> {
+    await this.db.cashEntries.put(entry)
   }
 }

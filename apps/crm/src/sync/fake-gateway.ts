@@ -18,7 +18,7 @@ import type {
   ShopSettings,
   StockMovement,
 } from '@auto-crm/core'
-import { can, GatewayError } from '@auto-crm/core'
+import { can, cancelMovementId, GatewayError } from '@auto-crm/core'
 
 // An in-memory backend for sync tests. It applies every operation type the
 // way the real server does (new rows at version 1, each change bumps the
@@ -303,12 +303,64 @@ export class FakeGateway implements RemoteGateway {
         }
         return true
       }
-      // TODO(corrections step 3): apply them like the server.
-      case 'shift.correct':
-      case 'receipt.correctPayments':
-      case 'receipt.cancel':
-      case 'cashEntry.create':
-        return false
+      case 'shift.correct': {
+        // The counted cash only once someone counted it; the old values go
+        // to the audit log, like the server's trigger.
+        const { id, openingCashMinor, closingCashMinor } = operation.payload
+        const shift = this.get('shifts', id)
+        const counted = shift?.closingCashMinor ?? null
+        if (!shift || (closingCashMinor !== undefined && counted === null)) return false
+        const changes: { openingCashMinor?: { old: number, new: number }, closingCashMinor?: { old: number, new: number } } = {}
+        if (openingCashMinor !== undefined && openingCashMinor !== shift.openingCashMinor) {
+          changes.openingCashMinor = { old: shift.openingCashMinor, new: openingCashMinor }
+        }
+        if (closingCashMinor !== undefined && counted !== null && closingCashMinor !== counted) {
+          changes.closingCashMinor = { old: counted, new: closingCashMinor }
+        }
+        this.change('shifts', id, { openingCashMinor: openingCashMinor ?? shift.openingCashMinor, closingCashMinor: closingCashMinor ?? counted })
+        if (Object.keys(changes).length > 0) this.audit({ entity: 'shift', entityId: id, action: 'correct', changes })
+        return true
+      }
+      case 'receipt.correctPayments': {
+        // A cancelled receipt stays as it is.
+        const { id, payments } = operation.payload
+        const receipt = this.get('receipts', id)
+        if (!receipt) return false
+        if (receipt.cancelledAt === null) {
+          this.change('receipts', id, { payments })
+          this.audit({ entity: 'receipt', entityId: id, action: 'correctPayments', changes: { payments: { old: receipt.payments, new: payments } } })
+        }
+        return true
+      }
+      case 'receipt.cancel': {
+        // Cancelling a cancelled receipt changes nothing. The cancels come
+        // from the receipt's own sales, at its time.
+        const { id, cancelledAt } = operation.payload
+        const receipt = this.get('receipts', id)
+        if (!receipt) return false
+        if (receipt.cancelledAt !== null) return true
+        this.change('receipts', id, { cancelledAt, cancelledBy: FAKE_USER })
+        const sales = [...this.rows.values()].flatMap(({ kind, row }) =>
+          kind === 'stockMovements' && row.type === 'sale' && row.sourceId === id ? [row] : [])
+        for (const sale of sales) {
+          this.save('stockMovements', {
+            ...sale,
+            ...created(cancelMovementId(sale.id)),
+            type: 'cancel',
+            quantityDelta: -sale.quantityDelta,
+            createdBy: FAKE_USER,
+            deviceId: operation.deviceId,
+          })
+        }
+        this.audit({ entity: 'receipt', entityId: id, action: 'cancel', changes: {} })
+        return true
+      }
+      case 'cashEntry.create': {
+        const { payload } = operation
+        if (!this.get('shifts', payload.shiftId)) return false
+        this.save('cashEntries', { ...created(payload.id), ...payload, createdBy: FAKE_USER })
+        return true
+      }
     }
   }
 

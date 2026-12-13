@@ -5,6 +5,7 @@ import { DeviceDatabase, DexieDeviceRepository } from '@/data/device-database'
 import { LocalDatabase } from '@/data/local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashEntryRepository,
   DexieCashRegisterRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
@@ -103,6 +104,7 @@ export class SyncService {
         shifts: new DexieShiftRepository(db),
         receipts: new DexieReceiptRepository(db),
         refunds: new DexieRefundRepository(db),
+        cashEntries: new DexieCashEntryRepository(db),
       },
       transactions: new DexieTransactionRunner(db),
     }

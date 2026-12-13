@@ -71,13 +71,18 @@ export class ShopAccess {
     return replaySettings(await context.repositories.shopSettings.get(), operations)
   }
 
-  // Registers, shifts, receipts and refunds with the user's unconfirmed
-  // operations on top.
+  // Registers, shifts, receipts, refunds and cash entries with the user's
+  // unconfirmed operations on top.
   async shiftRows(context: ShopContext, operations: readonly Operation[]): Promise<OverlaidShifts> {
-    const { cashRegisters, shifts, receipts, refunds } = context.repositories
-    const [registerRows, shiftRows, receiptRows, refundRows] = await Promise.all([cashRegisters.list(), shifts.list(), receipts.list(), refunds.list()])
-    // TODO(corrections step 3): read the local cash entries.
-    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows, refunds: refundRows, cashEntries: [] }, operations, context)
+    const { cashRegisters, shifts, receipts, refunds, cashEntries } = context.repositories
+    const [registerRows, shiftRows, receiptRows, refundRows, cashEntryRows] = await Promise.all([
+      cashRegisters.list(),
+      shifts.list(),
+      receipts.list(),
+      refunds.list(),
+      cashEntries.list(),
+    ])
+    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows, refunds: refundRows, cashEntries: cashEntryRows }, operations, context)
   }
 
   // The user's movements the local ledger does not hold yet.

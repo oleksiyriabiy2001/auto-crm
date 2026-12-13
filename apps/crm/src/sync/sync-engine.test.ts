@@ -1,5 +1,5 @@
 import type { Operation, Product, ShopSettings, StockMovement } from '@auto-crm/core'
-import { GatewayError, shiftId } from '@auto-crm/core'
+import { cancelMovementId, GatewayError, shiftId } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -12,6 +12,7 @@ import {
   DexieProductBarcodeRepository,
   DexieProductRepository,
   DexieReceiptRepository,
+  DexieCashEntryRepository,
   DexieRefundRepository,
   DexieShiftRepository,
   DexieShopSettingsRepository,
@@ -162,6 +163,7 @@ beforeEach(() => {
     shifts: new DexieShiftRepository(db),
     receipts: new DexieReceiptRepository(db),
     refunds: new DexieRefundRepository(db),
+    cashEntries: new DexieCashEntryRepository(db),
   }
   engine = new SyncEngine(gateway, repositories, new DexieTransactionRunner(db), FAKE_USER, {
     batchSize: 2,
@@ -485,6 +487,7 @@ describe('cash registers and shifts', () => {
       shifts: new DexieShiftRepository(otherDb),
       receipts: new DexieReceiptRepository(otherDb),
       refunds: new DexieRefundRepository(otherDb),
+      cashEntries: new DexieCashEntryRepository(otherDb),
     }
     const otherEngine = new SyncEngine(gateway, otherRepositories, new DexieTransactionRunner(otherDb), FAKE_USER, {
       setTimer: timers.set,
@@ -545,6 +548,56 @@ describe('cash registers and shifts', () => {
 
     for (const device of [repositories, other.repositories]) {
       expect(await device.shifts.list()).toMatchObject([{ id: SHIFT, openingCashMinor: 50_000 }])
+      expect(await device.outbox.listUnconfirmed(FAKE_USER)).toStrictEqual([])
+    }
+    other.engine.stop()
+    other.db.close()
+  })
+
+  it('stores cash entries a pull brings', async () => {
+    const entry: Operation = {
+      ...envelope(),
+      type: 'cashEntry.create',
+      payload: { id: newId(), shiftId: SHIFT, kind: 'out', amountMinor: 5_000, note: 'Постачальнику', currency: 'UAH', occurredAt: '2026-11-22T11:00:00.000Z' },
+    }
+    await gateway.pushOperations({ operations: [openShift(0), entry] })
+
+    await engine.syncNow()
+
+    expect(await repositories.cashEntries.list()).toMatchObject([{ id: entry.payload.id, kind: 'out', amountMinor: 5_000 }])
+  })
+
+  it('two admins who cancel a receipt offline bring its goods back once', async () => {
+    const sold = receipt()
+    if (sold.type !== 'receipt.create') throw new Error('not a receipt')
+    const [line] = sold.payload.lines
+    if (!line) throw new Error('no line')
+    await gateway.pushOperations({ operations: [openShift(0), sold] })
+    const other = otherDevice()
+    await engine.syncNow()
+    await other.engine.syncNow()
+    const cancel = (): Operation => ({
+      ...envelope(),
+      type: 'receipt.cancel',
+      payload: {
+        id: sold.payload.id,
+        cancelledAt: '2026-11-22T15:00:00.000Z',
+        occurredAt: sold.payload.occurredAt,
+        currency: 'UAH',
+        lines: [{ ...line, id: cancelMovementId(line.id), saleMovementId: line.id, quantityDelta: 1 }],
+      },
+    })
+    await queue(cancel())
+    await other.repositories.outbox.add({ operation: cancel(), userId: FAKE_USER, status: 'pending' })
+
+    await engine.syncNow()
+    await other.engine.syncNow()
+    await engine.syncNow()
+
+    for (const device of [repositories, other.repositories]) {
+      expect(await device.movements.getQuantity(PRODUCT)).toBe(0)
+      expect(await device.movements.listByProduct(PRODUCT)).toMatchObject([{ type: 'sale' }, { type: 'cancel', id: cancelMovementId(line.id) }])
+      expect(await device.receipts.list()).toMatchObject([{ id: sold.payload.id, cancelledAt: '2026-11-22T15:00:00.000Z' }])
       expect(await device.outbox.listUnconfirmed(FAKE_USER)).toStrictEqual([])
     }
     other.engine.stop()

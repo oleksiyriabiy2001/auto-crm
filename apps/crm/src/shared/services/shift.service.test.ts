@@ -1,3 +1,4 @@
+import type { AuditLogEntry } from '@auto-crm/core'
 import { shiftId } from '@auto-crm/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,7 +6,7 @@ import { ReceiptService } from './receipt.service'
 import { RefundService } from './refund.service'
 import { ShiftService } from './shift.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverProduct, serverRegister, serverSettings, serverShift, TEST_NOW, TEST_USER, testId } from './test-shop'
+import { createTestShop, serverProduct, serverRegister, serverSettings, serverShift, TEST_NOW, TEST_TENANT, TEST_USER, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -126,8 +127,70 @@ describe('ShiftService.day', () => {
     expect(withRefund.lines.filter((line) => line.sourceType === 'refund')).toMatchObject([{ productId: testId(10), quantityDelta: 1 }])
   })
 
+  it('adds the day\'s cash entries and the audit log\'s corrections of its shifts and receipts', async () => {
+    const audit = (n: number, fields: object) => ({ id: testId(n), tenantId: TEST_TENANT, actorId: TEST_USER, actorName: 'Олена', at: TEST_NOW, ...fields }) as AuditLogEntry
+    const shiftCorrection = audit(60, { entity: 'shift', entityId: SHIFT, action: 'correct', changes: { openingCashMinor: { old: 50_000, new: 40_000 } } })
+    const service = await open('admin', {
+      shifts: [serverShift(REGISTER)],
+      auditLog: [
+        shiftCorrection,
+        // Another day's shift, and a product: left out.
+        audit(61, { entity: 'shift', entityId: shiftId(REGISTER, '2026-11-21'), action: 'correct', changes: {} }),
+        audit(62, { entity: 'product', entityId: testId(10), action: 'update', changes: {} }),
+      ],
+    })
+    await service.recordCash(SHIFT, { kind: 'out', amountMinor: 5_000, note: 'Постачальнику' })
+
+    const day = await service.day('2026-11-22')
+    expect(day.cashEntries).toMatchObject([{ shiftId: SHIFT, kind: 'out', amountMinor: 5_000, note: 'Постачальнику', pending: true }])
+    expect(day.corrections).toStrictEqual([shiftCorrection])
+  })
+
   it('is for admins only', async () => {
     const service = await open('staff')
     await expect(service.day('2026-11-22')).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('ShiftService corrections', () => {
+  it('corrects the opening cash, and the counted cash only once someone counted it', async () => {
+    const service = await open('admin', { shifts: [serverShift(REGISTER)] })
+    await expect(service.correct(SHIFT, { closingCashMinor: 1 })).rejects.toMatchObject({ code: 'notFound' })
+    await service.correct(SHIFT, { openingCashMinor: 40_000 })
+    expect(await shop.outbox()).toMatchObject([{ type: 'shift.correct', payload: { id: SHIFT, openingCashMinor: 40_000 } }])
+    expect((await service.day('2026-11-22')).shifts[0]?.shift).toMatchObject({ openingCashMinor: 40_000, pending: true })
+  })
+
+  it('sends only the figures that change', async () => {
+    const service = await open('admin', { shifts: [serverShift(REGISTER, { closedAt: TEST_NOW, closedBy: TEST_USER, closingCashMinor: 70_000 })] })
+    await service.correct(SHIFT, { openingCashMinor: 50_000, closingCashMinor: 70_000 })
+    expect(await shop.outbox()).toStrictEqual([])
+    await service.correct(SHIFT, { openingCashMinor: 50_000, closingCashMinor: 71_000 })
+    const [operation] = await shop.outbox()
+    expect(operation?.payload).toStrictEqual({ id: SHIFT, closingCashMinor: 71_000 })
+  })
+
+  it('leaves corrections to admins', async () => {
+    const service = await open('staff', { shifts: [serverShift(REGISTER)] })
+    await expect(service.correct(SHIFT, { openingCashMinor: 0 })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('ShiftService.recordCash', () => {
+  it('records cash put in or taken out of an open shift, by anyone', async () => {
+    const service = await open('staff', { shifts: [serverShift(REGISTER)] })
+    await service.recordCash(SHIFT, { kind: 'in', amountMinor: 10_000, note: ' Розмін ' })
+    expect(await shop.outbox()).toMatchObject([{
+      type: 'cashEntry.create',
+      payload: { shiftId: SHIFT, kind: 'in', amountMinor: 10_000, note: 'Розмін', currency: 'UAH', occurredAt: TEST_NOW },
+    }])
+  })
+
+  it('needs an amount, a note and an open shift', async () => {
+    const service = await open('staff', { shifts: [serverShift(REGISTER, { closedAt: TEST_NOW, closedBy: TEST_USER, closingCashMinor: 0 })] })
+    await expect(service.recordCash(SHIFT, { kind: 'out', amountMinor: 0, note: 'x' })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(service.recordCash(SHIFT, { kind: 'out', amountMinor: 1, note: ' ' })).rejects.toMatchObject({ code: 'invalid' })
+    await expect(service.recordCash(SHIFT, { kind: 'out', amountMinor: 1, note: 'x' })).rejects.toMatchObject({ code: 'shiftNotOpen' })
+    expect(await shop.outbox()).toStrictEqual([])
   })
 })

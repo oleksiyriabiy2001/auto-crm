@@ -1,5 +1,6 @@
 import type {
   AuditLogRepository,
+  CashEntryRepository,
   CashRegisterRepository,
   CategoryRepository,
   Id,
@@ -41,6 +42,7 @@ export interface SyncRepositories {
   shifts: ShiftRepository
   receipts: ReceiptRepository
   refunds: RefundRepository
+  cashEntries: CashEntryRepository
 }
 
 export type SyncPhase
@@ -254,7 +256,7 @@ export class SyncEngine {
   }
 
   private async pull(): Promise<void> {
-    const { categories, products, barcodes, movements, shopSettings, cashRegisters, shifts, receipts, refunds, outbox, syncState } = this.repositories
+    const { categories, products, barcodes, movements, shopSettings, cashRegisters, shifts, receipts, refunds, cashEntries, outbox, syncState } = this.repositories
     let cursor = await syncState.getCursor()
     for (;;) {
       const { changes, cursor: next, hasMore } = await this.gateway.pullChanges({ cursor })
@@ -268,6 +270,7 @@ export class SyncEngine {
         for (const row of changes.shifts) await shifts.put(row)
         for (const row of changes.receipts) await receipts.put(row)
         for (const row of changes.refunds) await refunds.put(row)
+        for (const row of changes.cashEntries) await cashEntries.put(row)
         await syncState.setCursor(next)
         if (!hasMore) {
           // Their rows are local now, so the overlay no longer needs them.

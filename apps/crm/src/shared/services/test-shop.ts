@@ -1,10 +1,11 @@
-import type { AuditLogEntry, CashRegister, Category, Id, Operation, Product, ProductBarcode, Role, Shift, ShopSettings, StockMovement } from '@auto-crm/core'
+import type { AuditLogEntry, CashRegister, Category, Id, Operation, Product, ProductBarcode, Receipt, Role, Shift, ShopSettings, StockMovement } from '@auto-crm/core'
 import { shiftId } from '@auto-crm/core'
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 
 import { LocalDatabase } from '@/data/local-database'
 import {
   DexieAuditLogRepository,
+  DexieCashEntryRepository,
   DexieCashRegisterRepository,
   DexieCategoryRepository,
   DexieOutboxRepository,
@@ -127,6 +128,22 @@ export const serverShift = (registerId: Id, fields: Partial<Shift> = {}): Shift 
   ...fields,
 })
 
+// A receipt in the register's shift, paid in cash. Its lines are sale
+// movements: serverMovement with `type: 'sale'`, `sourceType: 'receipt'` and
+// `sourceId` the receipt.
+export const serverReceipt = (id: Id, registerId: Id, fields: Partial<Receipt> = {}): Receipt => ({
+  ...synced(id),
+  shiftId: shiftId(registerId, '2026-11-22'),
+  payments: { cashMinor: 50_000, cardMinor: 0, transferMinor: 0 },
+  discountMinor: 0,
+  currency: 'UAH',
+  occurredAt: '2026-11-22T09:00:00.000Z',
+  createdBy: TEST_USER,
+  cancelledAt: null,
+  cancelledBy: null,
+  ...fields,
+})
+
 export interface TestShop {
   db: LocalDatabase
   context: ShopContext
@@ -144,6 +161,7 @@ export interface TestShop {
     settings?: ShopSettings
     registers?: CashRegister[]
     shifts?: Shift[]
+    receipts?: Receipt[]
   }) => Promise<void>
 }
 
@@ -166,6 +184,7 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       shifts: new DexieShiftRepository(db),
       receipts: new DexieReceiptRepository(db),
       refunds: new DexieRefundRepository(db),
+      cashEntries: new DexieCashEntryRepository(db),
       syncState: new DexieSyncStateRepository(db),
     },
     transactions: new DexieTransactionRunner(db),
@@ -192,7 +211,7 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       open = false
     },
     outbox: async () => (await context.repositories.outbox.listUnconfirmed(TEST_USER)).map((entry) => entry.operation),
-    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [], settings, registers = [], shifts = [] }) => {
+    seed: async ({ categories = [], products = [], barcodes = [], movements = [], auditLog = [], settings, registers = [], shifts = [], receipts = [] }) => {
       const { repositories } = context
       for (const row of categories) await repositories.categories.put(row)
       for (const row of products) await repositories.products.put(row)
@@ -202,6 +221,7 @@ export const createTestShop = (role: Role = 'admin'): TestShop => {
       if (settings) await repositories.shopSettings.put(settings)
       for (const row of registers) await repositories.cashRegisters.put(row)
       for (const row of shifts) await repositories.shifts.put(row)
+      for (const row of receipts) await repositories.receipts.put(row)
     },
   }
 }

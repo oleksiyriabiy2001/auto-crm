@@ -1,11 +1,11 @@
-import { shiftId } from '@auto-crm/core'
+import { cancelMovementId, shiftId } from '@auto-crm/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ProductService } from './product.service'
 import { ReceiptService } from './receipt.service'
 import { ShiftService } from './shift.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverMovement, serverProduct, serverRegister, serverSettings, serverShift, TEST_NOW, testId } from './test-shop'
+import { createTestShop, serverMovement, serverProduct, serverReceipt, serverRegister, serverSettings, serverShift, TEST_NOW, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -122,6 +122,83 @@ describe('ReceiptService.create', () => {
     await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 0 }] })).rejects.toMatchObject({ code: 'invalid' })
     await expect(service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 1 }, { productId: testId(99), quantity: 1 }] }))
       .rejects.toMatchObject({ code: 'notFound' })
+    expect(await shop.outbox()).toStrictEqual([])
+  })
+})
+
+describe('ReceiptService corrections', () => {
+  const RECEIPT = testId(30)
+  const sale = (id: number, quantity: number) => ({
+    ...serverMovement(testId(id), FILTER, -quantity),
+    unitPriceMinor: 25_000,
+    sourceType: 'receipt',
+    sourceId: RECEIPT,
+  })
+
+  // A receipt of 2 × 250,00, paid in cash, and 5 filters received before.
+  const corrections = async (role: 'admin' | 'staff' = 'admin') => {
+    shop = createTestShop(role)
+    await shop.seed({
+      settings: serverSettings({ shiftsEnabled: true }),
+      registers: [serverRegister(REGISTER)],
+      shifts: [serverShift(REGISTER)],
+      products: [serverProduct(FILTER)],
+      movements: [serverMovement(testId(20), FILTER, 5), sale(31, 1), sale(32, 1)],
+      receipts: [serverReceipt(RECEIPT, REGISTER)],
+    })
+    return new ReceiptService(shop.access, new ShiftService(shop.access))
+  }
+
+  it('corrects how a receipt was paid, its total staying what was due', async () => {
+    const service = await corrections()
+    await expect(service.correctPayments(RECEIPT, { method: 'split', cardMinor: 50_001 })).rejects.toMatchObject({ code: 'cardTooLarge' })
+    await service.correctPayments(RECEIPT, { method: 'split', cardMinor: 20_000 })
+    expect(await shop.outbox()).toMatchObject([{
+      type: 'receipt.correctPayments',
+      payload: { id: RECEIPT, payments: { cashMinor: 30_000, cardMinor: 20_000, transferMinor: 0 } },
+    }])
+  })
+
+  it('sends nothing when the payments stay as they were', async () => {
+    const service = await corrections()
+    await service.correctPayments(RECEIPT, { method: 'cash' })
+    expect(await shop.outbox()).toStrictEqual([])
+  })
+
+  it('cancels a receipt: its sales come back at the receipt\'s time, under the ids every device derives', async () => {
+    const service = await corrections()
+    await service.cancel(RECEIPT)
+
+    expect(await shop.outbox()).toMatchObject([{
+      type: 'receipt.cancel',
+      payload: {
+        id: RECEIPT,
+        cancelledAt: TEST_NOW,
+        occurredAt: '2026-11-22T09:00:00.000Z',
+        lines: [
+          { id: cancelMovementId(testId(31)), saleMovementId: testId(31), productId: FILTER, quantityDelta: 1, unitPriceMinor: 25_000 },
+          { id: cancelMovementId(testId(32)), saleMovementId: testId(32), productId: FILTER, quantityDelta: 1, unitPriceMinor: 25_000 },
+        ],
+      },
+    }])
+    const products = await new ProductService(shop.access).list()
+    expect(products.find((row) => row.id === FILTER)?.quantity).toBe(5)
+    await expect(service.cancel(RECEIPT)).rejects.toMatchObject({ code: 'notFound' })
+    await expect(service.correctPayments(RECEIPT, { method: 'card' })).rejects.toMatchObject({ code: 'notFound' })
+  })
+
+  it('cancels a receipt not synced yet, its lines included', async () => {
+    const service = await corrections()
+    const id = await service.create({ shiftId: SHIFT, payment: { method: 'cash' }, lines: [{ productId: FILTER, quantity: 3 }] })
+    await service.cancel(id)
+    const products = await new ProductService(shop.access).list()
+    expect(products.find((row) => row.id === FILTER)?.quantity).toBe(3)
+  })
+
+  it('refuses staff', async () => {
+    const service = await corrections('staff')
+    await expect(service.correctPayments(RECEIPT, { method: 'card' })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(service.cancel(RECEIPT)).rejects.toMatchObject({ code: 'forbidden' })
     expect(await shop.outbox()).toStrictEqual([])
   })
 })
