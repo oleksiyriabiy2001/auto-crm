@@ -10,7 +10,8 @@ describe('dailyCsvRows', () => {
     const rows = dailyCsvRows({
       sales: [{ product: oil, unitPriceMinor: 168_000, quantity: 2, revenueMinor: 336_000, costMinor: 250_000, marginMinor: 86_000 }],
       consumed: [{ product: bulk, quantity: 1.5, costMinor: 30_150 }],
-      totals: { discountMinor: 0 },
+      returned: [],
+      totals: { discountMinor: 0, refundMinor: 0 },
     }, '2026-12-06')
     expect(rows).toStrictEqual([
       DAILY_CSV_HEADERS,
@@ -26,7 +27,8 @@ describe('dailyCsvRows', () => {
         { product: oil, unitPriceMinor: 100_000, quantity: 1, revenueMinor: 100_000, costMinor: 125_000, marginMinor: -25_000 },
       ],
       consumed: [],
-      totals: { discountMinor: 0 },
+      returned: [],
+      totals: { discountMinor: 0, refundMinor: 0 },
     }, '2026-12-06')
     expect(rows.slice(1).map((row) => row.slice(6))).toStrictEqual([
       ['', '', '1250,00', ''],
@@ -38,8 +40,23 @@ describe('dailyCsvRows', () => {
     const rows = dailyCsvRows({
       sales: [{ product: oil, unitPriceMinor: 168_000, quantity: 2, revenueMinor: 336_000, costMinor: 250_000, marginMinor: 86_000 }],
       consumed: [],
-      totals: { discountMinor: 6_000 },
+      returned: [],
+      totals: { discountMinor: 6_000, refundMinor: 0 },
     }, '2026-12-06')
     expect(rows.at(-1)).toStrictEqual(['06.12.2026', 'Знижки', '', '', '', '', '', '-60,00', '', '-60,00'])
+  })
+
+  it('writes each returned product with the money given back negative, and what an edited refund changed', () => {
+    const rows = dailyCsvRows({
+      sales: [],
+      consumed: [],
+      returned: [{ product: oil, quantity: 1, valueMinor: 168_000, costMinor: 125_000 }],
+      // Agreed at 1 500,00 rather than the 1 680,00 price.
+      totals: { discountMinor: 0, refundMinor: 150_000 },
+    }, '2026-12-06')
+    expect(rows.slice(1)).toStrictEqual([
+      ['06.12.2026', 'Повернення', 'OIL-5W30-4L', 'Олива моторна 5W-30, 4 л', '1', 'шт', '1680,00', '-1680,00', '-1250,00', '-430,00'],
+      ['06.12.2026', 'Повернення: різниця сум', '', '', '', '', '', '180,00', '', '180,00'],
+    ])
   })
 })

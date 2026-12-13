@@ -1,4 +1,4 @@
-import type { DailyConsumeLine, DailySalesLine } from '@auto-crm/core'
+import type { DailyConsumeLine, DailyReturnLine, DailySalesLine } from '@auto-crm/core'
 
 import { formatDay } from '@/shared/utils/format'
 import { unitLabel } from '@/shared/utils/labels'
@@ -22,12 +22,16 @@ interface CsvProduct {
 }
 
 // Receipts' discounts that day are one row of their own, negative in the total
-// and margin columns, so the file still sums to the day's net figures.
+// and margin columns. Returned goods are a row each, the money negative and
+// their cost back on the margin; when refunds gave back another amount than
+// the goods' prices, a row holds the difference. So the file still sums to
+// the day's net figures.
 export const dailyCsvRows = (
   report: {
     sales: readonly DailySalesLine<CsvProduct>[]
     consumed: readonly DailyConsumeLine<CsvProduct>[]
-    totals: { discountMinor: number }
+    returned: readonly DailyReturnLine<CsvProduct>[]
+    totals: { discountMinor: number, refundMinor: number }
   },
   day: string,
 ): string[][] => {
@@ -41,5 +45,23 @@ export const dailyCsvRows = (
     ...(report.totals.discountMinor > 0
       ? [[date, 'Знижки', '', '', '', '', '', toMoneyText(-report.totals.discountMinor), '', toMoneyText(-report.totals.discountMinor)]]
       : []),
+    ...report.returned.map((back) => {
+      const value = back.valueMinor ?? 0
+      const unitPrice = back.quantity === 0 ? null : Math.round(value / back.quantity)
+      return line('Повернення', back.product, back.quantity, [
+        back.valueMinor === null ? null : unitPrice,
+        -value,
+        back.costMinor === null ? null : -back.costMinor,
+        back.costMinor === null ? -value : back.costMinor - value,
+      ])
+    }),
+    ...refundDifference(report, date),
   ]
+}
+
+// What refunds gave back beyond (or short of) the returned goods' prices.
+const refundDifference = (report: { returned: readonly DailyReturnLine<CsvProduct>[], totals: { refundMinor: number } }, date: string): string[][] => {
+  const atPrices = report.returned.reduce((sum, back) => sum + (back.valueMinor ?? 0), 0)
+  const difference = report.totals.refundMinor - atPrices
+  return difference === 0 ? [] : [[date, 'Повернення: різниця сум', '', '', '', '', '', toMoneyText(-difference), '', toMoneyText(-difference)]]
 }

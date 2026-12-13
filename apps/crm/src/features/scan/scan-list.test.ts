@@ -52,8 +52,11 @@ describe('toMovements', () => {
 
 describe('parseScanDraft', () => {
   it('reads a saved draft and falls back to an empty one when it is missing or damaged', () => {
-    const draft = { mode: 'receive', lists: { receive: [{ productId: OIL, quantity: '2' }], sale: [], consume: [] } }
+    const draft = { mode: 'receive', lists: { receive: [{ productId: OIL, quantity: '2' }], sale: [], consume: [], return: [] } }
     expect(parseScanDraft(JSON.stringify(draft))).toStrictEqual(draft)
+    // Saved before returns existed: kept, with an empty returns list.
+    const { receive, sale, consume } = draft.lists
+    expect(parseScanDraft(JSON.stringify({ ...draft, lists: { receive, sale, consume } }))).toStrictEqual(draft)
     expect(parseScanDraft(null)).toStrictEqual(EMPTY_SCAN_DRAFT)
     expect(parseScanDraft('{"mode":"teleport"}')).toStrictEqual(EMPTY_SCAN_DRAFT)
     expect(parseScanDraft('not json')).toStrictEqual(EMPTY_SCAN_DRAFT)

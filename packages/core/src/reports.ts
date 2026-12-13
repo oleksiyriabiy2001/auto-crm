@@ -367,6 +367,8 @@ export const dailySales = <P extends { id: Id, name: string }>(
       revenueMinor: total(saleLines.map((line) => line.revenueMinor)) - discountMinor - refundMinor,
       discountMinor,
       refundMinor,
+      // Goes back on the margin: the goods are in stock again.
+      returnedCostMinor,
       costMinor: total(complete.map((line) => line.costMinor)),
       marginMinor: total(complete.map((line) => line.marginMinor)) - discountMinor - refundMinor + returnedCostMinor,
       unpricedLines: saleLines.filter((line) => line.revenueMinor === null).length,

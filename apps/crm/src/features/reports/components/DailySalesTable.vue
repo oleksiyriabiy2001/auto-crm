@@ -16,7 +16,7 @@ import type { ProductView } from '@/shared/services/product.service'
 // amounts come into view. On paper it can't scroll, so it tightens to fit A4.
 const { lines, totals } = defineProps<{
   lines: readonly DailySalesLine<ProductView>[]
-  totals: { revenueMinor: number, discountMinor: number, costMinor: number, marginMinor: number }
+  totals: { revenueMinor: number, discountMinor: number, refundMinor: number, returnedCostMinor: number, costMinor: number, marginMinor: number }
 }>()
 
 const { t } = useI18n()
@@ -178,6 +178,40 @@ const rows = computed(() => lines.map((line) => ({
           <td />
           <td class="px-4 py-2.5 text-right whitespace-nowrap">
             {{ reportMoney(-totals.discountMinor) }}
+          </td>
+        </tr>
+        <!-- Money given back for returned goods; their cost goes back on the
+             margin, since they are in stock again. -->
+        <tr
+          v-if="totals.refundMinor > 0"
+          class="font-normal"
+        >
+          <th
+            scope="row"
+            colspan="4"
+            class="
+              hidden px-4 py-2.5 text-left font-normal
+              sm:table-cell
+            "
+          >
+            {{ t('reports.daily.refundsRow') }}
+          </th>
+          <th
+            scope="row"
+            colspan="3"
+            class="
+              px-4 py-2.5 text-left font-normal
+              sm:hidden
+            "
+          >
+            {{ t('reports.daily.refundsRow') }}
+          </th>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            {{ reportMoney(-totals.refundMinor) }}
+          </td>
+          <td />
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            {{ reportMoney(totals.returnedCostMinor - totals.refundMinor) }}
           </td>
         </tr>
         <tr>

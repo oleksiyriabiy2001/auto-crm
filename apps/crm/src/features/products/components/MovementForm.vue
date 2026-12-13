@@ -11,6 +11,7 @@ import AppSelect from '@/shared/components/AppSelect.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
+import RefundAmount from '@/shared/components/RefundAmount.vue'
 import SplitPayment from '@/shared/components/SplitPayment.vue'
 import { useCan } from '@/shared/composables/useCan'
 import { useNotice } from '@/shared/composables/useNotice'
@@ -20,6 +21,7 @@ import { movementTypeLabel, paymentMethodLabel, serviceErrorMessage, unitLabel }
 import { MoneyTextSchema } from '@/shared/utils/number-text'
 import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
+import { refundService } from '@/shared/services/refund.service'
 import { stockService } from '@/shared/services/stock.service'
 
 // STK-1: record a movement. STK-3: adjustments need a note and the admin
@@ -46,8 +48,14 @@ const cardPart = ref('')
 const cardInvalid = ref(false)
 
 const asReceipt = computed(() => form.type === 'sale' && Boolean(saleContext.value))
+// With shifts on, a return is a refund: paid out one way, the amount as typed
+// (empty for the goods at their prices).
+const asRefund = computed(() => form.type === 'return' && Boolean(saleContext.value))
+const refundMethod = ref<PaymentMethod>('cash')
+const refundAmount = ref('')
+const refundInvalid = ref(false)
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
-const blocked = computed(() => asReceipt.value && openShiftId.value === null)
+const blocked = computed(() => (asReceipt.value || asRefund.value) && openShiftId.value === null)
 // A discount off the receipt, as typed, against the quantity at the product's
 // price.
 const discount = ref('')
@@ -99,7 +107,9 @@ const submit = async () => {
   discountInvalid.value = asReceipt.value && !discountMinor.success
   const cardMinor = MoneyTextSchema.safeParse(cardPart.value)
   cardInvalid.value = asReceipt.value && paymentChoice.value === 'split' && (!cardMinor.success || cardMinor.data === null)
-  if (discountInvalid.value || cardInvalid.value) return
+  const refundMinor = MoneyTextSchema.safeParse(refundAmount.value)
+  refundInvalid.value = asRefund.value && !refundMinor.success
+  if (discountInvalid.value || cardInvalid.value || refundInvalid.value) return
 
   submitting.value = true
   try {
@@ -114,6 +124,14 @@ const submit = async () => {
       })
       discount.value = ''
       cardPart.value = ''
+    } else if (asRefund.value && openShiftId.value !== null) {
+      await refundService.create({
+        shiftId: openShiftId.value,
+        method: refundMethod.value,
+        ...(refundMinor.success && refundMinor.data !== null ? { amountMinor: refundMinor.data } : {}),
+        lines: [{ productId: product.id, quantity: parsed.data.quantity }],
+      })
+      refundAmount.value = ''
     } else {
       await stockService.recordMovement({ productId: product.id, ...parsed.data })
     }
@@ -199,6 +217,24 @@ const submit = async () => {
         </AppSelect>
       </label>
       <label
+        v-else-if="asRefund"
+        class="block"
+      >
+        <span class="sr-only">{{ t('refund.method') }}</span>
+        <AppSelect
+          v-model="refundMethod"
+          class="w-full"
+        >
+          <option
+            v-for="method in PaymentMethodSchema.options"
+            :key="method"
+            :value="method"
+          >
+            {{ paymentMethodLabel(method) }}
+          </option>
+        </AppSelect>
+      </label>
+      <label
         v-else
         class="block"
       >
@@ -231,6 +267,12 @@ const submit = async () => {
       v-model="discount"
       :subtotal-minor="subtotal"
       :invalid="discountInvalid"
+    />
+    <RefundAmount
+      v-else-if="asRefund"
+      v-model="refundAmount"
+      :at-prices-minor="subtotal"
+      :invalid="refundInvalid"
     />
     <SplitPayment
       v-if="asReceipt && !blocked && paymentChoice === 'split'"

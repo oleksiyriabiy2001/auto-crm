@@ -51,6 +51,8 @@ const modeLabel = (mode: ScanMode): string => {
       return t('scan.modes.sale')
     case 'consume':
       return t('scan.modes.consume')
+    case 'return':
+      return t('scan.modes.return')
   }
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue'
-import { shiftReceipts, shiftReport } from '@auto-crm/core'
+import { shiftReceipts, shiftRefunds, shiftReport } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import ShiftReportCard from './components/ShiftReportCard.vue'
@@ -41,8 +41,9 @@ const cards = computed(() => {
     return {
       shift,
       registerName: registerName || t('reports.shifts.deletedRegister'),
-      report: shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE),
+      report: shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE, value.refunds),
       history: shiftReceipts(shift, value.receipts, value.lines, SHOP_TIME_ZONE),
+      refunds: shiftRefunds(shift, value.refunds, value.lines, SHOP_TIME_ZONE),
     }
   })
 })
@@ -128,6 +129,7 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       :product-name="productName"
       :seller-name="sellerName"
       :history="card.history"
+      :refunds="card.refunds"
     />
   </section>
 </template>

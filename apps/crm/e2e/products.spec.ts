@@ -139,5 +139,21 @@ test('staff see no cost, no admin actions and only their movement types', async 
   await expect(page.getByText('Собівартість')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Редагувати' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Видалити', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Тип').locator('option')).toHaveText(['Надходження', 'Продаж', 'Використання'])
+  await expect(page.getByLabel('Тип').locator('option')).toHaveText(['Надходження', 'Продаж', 'Використання', 'Повернення'])
+})
+
+test('a return without shifts brings the goods back to stock', async ({ page }) => {
+  const name = `E2E повернення ${unique()}`
+  await signIn(page, STAFF)
+  await page.getByRole('link', { name: 'Додати товар' }).click()
+  await page.getByLabel('Назва').fill(name)
+  await page.getByLabel('Артикул').fill(`SKU-${unique()}`)
+  await page.getByRole('button', { name: 'Створити' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+
+  await recordMovement(page, 'Надходження', '2')
+  await recordMovement(page, 'Повернення', '1')
+  await expect(stock(page)).toHaveText('3 шт')
+  await expect(page.getByRole('row').filter({ hasText: 'Повернення' })).toContainText('+1')
+  await waitForSync(page)
 })

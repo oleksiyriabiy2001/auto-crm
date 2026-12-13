@@ -170,3 +170,51 @@ test('two devices open one shift offline and sell; the admin\'s report adds it u
   await staffContext.close()
   await adminContext.close()
 })
+
+test('a refund gives money back from the shift: off its revenue and, in cash, off the expected cash', async ({ page }) => {
+  test.setTimeout(60_000)
+  const register = `Каса ${unique()}`
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  await page.getByLabel('Увімкнути каси та зміни').check()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Нова каса' }).fill(register)
+  await page.getByRole('button', { name: 'Додати касу' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeVisible()
+  await chooseRegister(page, register)
+  await openShift(page, '500')
+
+  // Sold for 290,00 in cash; brought back, 250,00 given back in cash.
+  await sell(page, 'Готівка')
+  await page.getByLabel('Тип').selectOption({ label: 'Повернення' })
+  await page.getByLabel('Кількість').fill('1')
+  await page.getByLabel('Як повернули гроші').selectOption({ label: 'Готівка' })
+  await page.getByLabel('Сума повернення, грн').fill('250')
+  await page.getByRole('button', { name: 'Записати', exact: true }).click()
+  await expect(page.getByText('Записано: Повернення')).toBeVisible()
+
+  await page.goto('/reports/shifts')
+  const card = page.getByRole('region', { name: register })
+  await expect(card.getByText(/Повернення: 250,00/)).toBeVisible()
+  // 500,00 opening + 290,00 − 250,00.
+  await expect(card.getByText('540,00 грн').first()).toBeVisible()
+  await card.getByText('Чеки й повернення (2)').click()
+  const refundRow = card.locator('details').getByRole('row').filter({ hasText: 'повернення' })
+  await expect(refundRow).toContainText('-250,00')
+  await expect(refundRow).toContainText('Готівка')
+
+  // Back as the seed left it: the register gone, then shifts off.
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  await page.getByRole('listitem').filter({ hasText: register }).getByRole('button', { name: 'Видалити' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeHidden()
+  await page.getByLabel('Увімкнути каси та зміни').uncheck()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await pageSynced(page)
+})

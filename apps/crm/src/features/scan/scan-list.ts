@@ -7,7 +7,7 @@ import type { MovementInput } from '@/shared/services/stock.service'
 
 // SCN-3: the scan screen's modes. Lookup shows the scanned product; the others
 // build a list (each scan adds one) that is recorded as movements together.
-export const ScanModeSchema = z.enum(['lookup', 'receive', 'sale', 'consume'])
+export const ScanModeSchema = z.enum(['lookup', 'receive', 'sale', 'consume', 'return'])
 export type ScanMode = z.infer<typeof ScanModeSchema>
 export type ListMode = Exclude<ScanMode, 'lookup'>
 
@@ -20,11 +20,17 @@ export type ScanLine = z.infer<typeof ScanLineSchema>
 // deliveries into sales.
 const ScanDraftSchema = z.object({
   mode: ScanModeSchema,
-  lists: z.object({ receive: z.array(ScanLineSchema), sale: z.array(ScanLineSchema), consume: z.array(ScanLineSchema) }),
+  lists: z.object({
+    receive: z.array(ScanLineSchema),
+    sale: z.array(ScanLineSchema),
+    consume: z.array(ScanLineSchema),
+    // A draft saved before returns had none.
+    return: z.array(ScanLineSchema).default([]),
+  }),
 })
 export type ScanDraft = z.infer<typeof ScanDraftSchema>
 
-export const EMPTY_SCAN_DRAFT: ScanDraft = { mode: 'lookup', lists: { receive: [], sale: [], consume: [] } }
+export const EMPTY_SCAN_DRAFT: ScanDraft = { mode: 'lookup', lists: { receive: [], sale: [], consume: [], return: [] } }
 
 // A positive quantity typed on a line, or null.
 const lineQuantity = (text: string): number | null => {

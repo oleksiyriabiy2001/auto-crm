@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Id, Overlaid, PaymentMethod, Payments, Receipt, Shift, ShiftReceipt, ShiftReport } from '@auto-crm/core'
+import type { Id, Overlaid, PaymentMethod, Payments, Receipt, Refund, Shift, ShiftReceipt, ShiftRefund, ShiftReport } from '@auto-crm/core'
 import { paymentMethodsUsed, PaymentMethodSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -13,7 +13,7 @@ import { paymentMethodLabel } from '@/shared/utils/labels'
 // One register's shift: revenue, receipts, how customers paid, who sold what,
 // and the cash expected against the cash counted. A shift nobody closed ended
 // at midnight: its cash is the app's calculation, with nothing to compare.
-const { shift, registerName, report, productName, sellerName, history } = defineProps<{
+const { shift, registerName, report, productName, sellerName, history, refunds } = defineProps<{
   shift: Overlaid<Shift>
   registerName: string
   report: ShiftReport
@@ -21,6 +21,8 @@ const { shift, registerName, report, productName, sellerName, history } = define
   sellerName: (id: Id) => string
   // The day's receipts, oldest first (shiftReceipts).
   history: readonly ShiftReceipt<Overlaid<Receipt>>[]
+  // The day's refunds, oldest first (shiftRefunds).
+  refunds: readonly ShiftRefund<Overlaid<Refund>>[]
 }>()
 
 const { t } = useI18n()
@@ -63,6 +65,7 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   name: sellerName(row.sellerId),
   amount: reportMoney(row.revenueMinor),
   discount: row.discountMinor > 0 ? t('reports.shifts.sellerDiscount', { amount: reportMoney(row.discountMinor) }) : null,
+  refund: row.refundMinor > 0 ? t('reports.shifts.sellerRefund', { amount: reportMoney(row.refundMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
 const amountOf = (payments: Payments, method: PaymentMethod): number => {
@@ -86,17 +89,37 @@ const paymentText = (payments: Payments): string => {
 }
 const lateTimes = computed(() => history.filter((row) => row.late).map((row) => formatTime(row.receipt.occurredAt)))
 // What was sold and when: one row per receipt.
-const receipts = computed(() => history.map((row) => ({
-  id: row.receipt.id,
-  time: formatTime(row.receipt.occurredAt),
-  seller: sellerName(row.receipt.createdBy),
-  items: row.lines.map((line) => t('reports.shifts.item', { name: productName(line.productId), quantity: formatQuantity(line.quantity) })).join(', '),
-  payment: paymentText(row.receipt.payments),
-  discount: row.receipt.discountMinor > 0 ? reportMoney(row.receipt.discountMinor) : '—',
-  total: reportMoney(row.totalMinor),
-  late: row.late,
-  pending: row.receipt.pending,
-})))
+const itemsText = (lines: readonly { productId: Id, quantity: number }[]): string =>
+  lines.map((line) => t('reports.shifts.item', { name: productName(line.productId), quantity: formatQuantity(line.quantity) })).join(', ')
+// Receipts and refunds together, by time: a refund's money negative.
+const receipts = computed(() => [
+  ...history.map((row) => ({
+    id: row.receipt.id,
+    at: new Date(row.receipt.occurredAt).getTime(),
+    time: formatTime(row.receipt.occurredAt),
+    refund: false,
+    seller: sellerName(row.receipt.createdBy),
+    items: itemsText(row.lines),
+    payment: paymentText(row.receipt.payments),
+    discount: row.receipt.discountMinor > 0 ? reportMoney(row.receipt.discountMinor) : '—',
+    total: reportMoney(row.totalMinor),
+    late: row.late,
+    pending: row.receipt.pending,
+  })),
+  ...refunds.map((row) => ({
+    id: row.refund.id,
+    at: new Date(row.refund.occurredAt).getTime(),
+    time: formatTime(row.refund.occurredAt),
+    refund: true,
+    seller: sellerName(row.refund.createdBy),
+    items: itemsText(row.lines),
+    payment: paymentText(row.refund.payments),
+    discount: '—',
+    total: reportMoney(-row.totalMinor),
+    late: row.late,
+    pending: row.refund.pending,
+  })),
+].sort((a, b) => a.at - b.at))
 </script>
 
 <template>
@@ -120,6 +143,9 @@ const receipts = computed(() => history.map((row) => ({
       {{ t('reports.shifts.openingCash', { amount: reportMoney(shift.openingCashMinor) }) }}
       <template v-if="report.discountMinor > 0">
         {{ t('reports.shifts.discounts', { amount: reportMoney(report.discountMinor) }) }}
+      </template>
+      <template v-if="report.refundMinor > 0">
+        {{ t('reports.shifts.refunds', { amount: reportMoney(report.refundMinor) }) }}
       </template>
       <span
         v-if="difference"
@@ -177,13 +203,17 @@ const receipts = computed(() => history.map((row) => ({
           >
             <td class="py-1.5 pr-4 wrap-anywhere">
               {{ row.name }}
-            </td>
-            <td class="py-1.5 pr-4 text-right whitespace-nowrap text-ink-muted">
-              {{ t('reports.shifts.receiptCount', { count: row.receiptCount }) }}
+              <span class="block text-xs text-ink-muted">
+                {{ t('reports.shifts.receiptCount', { count: row.receiptCount }) }}
+              </span>
               <span
                 v-if="row.discount"
-                class="block"
+                class="block text-xs text-ink-muted"
               >{{ row.discount }}</span>
+              <span
+                v-if="row.refund"
+                class="block text-xs text-ink-muted"
+              >{{ row.refund }}</span>
             </td>
             <td class="py-1.5 text-right whitespace-nowrap">
               {{ row.amount }}
@@ -242,7 +272,7 @@ const receipts = computed(() => history.map((row) => ({
       class="text-sm"
     >
       <summary class="cursor-pointer font-semibold">
-        {{ t('reports.shifts.history', { count: receipts.length }) }}
+        {{ refunds.length > 0 ? t('reports.shifts.historyWithRefunds', { count: receipts.length }) : t('reports.shifts.history', { count: receipts.length }) }}
       </summary>
       <div class="mt-2 overflow-x-auto">
         <table class="w-full">
@@ -275,6 +305,10 @@ const receipts = computed(() => history.map((row) => ({
             >
               <td class="py-1.5 pr-4 align-top whitespace-nowrap">
                 {{ row.time }}
+                <span
+                  v-if="row.refund"
+                  class="block text-xs font-medium text-ink"
+                >{{ t('reports.shifts.refundRow') }}</span>
                 <span
                   v-if="row.late"
                   class="block text-xs text-warning"

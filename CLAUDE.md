@@ -70,7 +70,7 @@ Full model and conflict rules: SPEC.md "Data model" and "Conflict rules".
 - IDs are client-generated UUIDs (v7 preferred). Each outbox operation carries `id`, `type`, `payload`, base version, client timestamp and `device_id`; the server dedupes on `id`.
 - Synced tables have `tenant_id`, `created_at`, `updated_at`, `deleted_at`, `version`, `server_seq`. Timestamps are UTC.
 - Stock is an append-only ledger: `stock_movements` are never edited or deleted, and quantity is always the sum of movements. Never store an editable quantity.
-- `initial`/`receive` are positive; `sale`/`consume`/`write_off` negative; `adjustment` either sign, needs a note and the admin role. Copy price and cost onto each movement. Negative stock is flagged, never rejected.
+- `initial`/`receive`/`return` are positive; `sale`/`consume`/`write_off` negative; `adjustment` either sign, needs a note and the admin role. Copy price and cost onto each movement. Negative stock is flagged, never rejected.
 - Money is integer minor units (`*_minor`) with a `currency` column defaulting to `UAH`. Quantities are decimals with 3 places.
 - Product fields: last write wins by server receive time, the loser kept in `audit_log`. Deletes are soft and restorable. Barcodes are unique per `(tenant_id, barcode)`; a conflicting push goes to "needs attention".
 - `audit_log` is written by the server only. Analytics are computed on the device from the local ledger.

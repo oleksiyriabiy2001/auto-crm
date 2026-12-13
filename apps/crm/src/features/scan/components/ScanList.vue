@@ -10,6 +10,7 @@ import AppInput from '@/shared/components/AppInput.vue'
 import ErrorAlert from '@/shared/components/ErrorAlert.vue'
 import NoOpenShift from '@/shared/components/NoOpenShift.vue'
 import ReceiptDiscount from '@/shared/components/ReceiptDiscount.vue'
+import RefundAmount from '@/shared/components/RefundAmount.vue'
 import SplitPayment from '@/shared/components/SplitPayment.vue'
 import SegmentedControl from '@/shared/components/SegmentedControl.vue'
 import { useSaleContext } from '@/shared/composables/useSaleContext'
@@ -18,6 +19,7 @@ import { paymentMethodLabel, serviceErrorMessage, unitLabel } from '@/shared/uti
 import { MoneyTextSchema } from '@/shared/utils/number-text'
 import type { ProductView } from '@/shared/services/product.service'
 import { receiptService } from '@/shared/services/receipt.service'
+import { refundService } from '@/shared/services/refund.service'
 import { stockService } from '@/shared/services/stock.service'
 
 // A receive, sale or consume list: quantities can be corrected before the
@@ -47,12 +49,19 @@ const cardInvalid = ref(false)
 // A discount off the whole receipt, as typed.
 const discount = ref('')
 const discountInvalid = ref(false)
+// A return's refund: paid out one way; the amount as typed, empty for the
+// goods at their prices.
+const refundMethod = ref<PaymentMethod>('cash')
+const refundAmount = ref('')
+const refundInvalid = ref(false)
 
 // With shifts on, the open shift a sale goes into; null when it is off or
 // the device's register has no open shift.
 const asReceipt = computed(() => mode === 'sale' && Boolean(saleContext.value))
+const asRefund = computed(() => mode === 'return' && Boolean(saleContext.value))
 const openShiftId = computed(() => (saleContext.value?.state === 'open' ? saleContext.value.shift?.id ?? null : null))
-const blocked = computed(() => asReceipt.value && openShiftId.value === null)
+const blocked = computed(() => (asReceipt.value || asRefund.value) && openShiftId.value === null)
+const refundOptions = computed(() => PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })))
 const paymentOptions = computed(() => [
   ...PaymentMethodSchema.options.map((method) => ({ value: method, label: paymentMethodLabel(method) })),
   { value: 'split' as const, label: t('receipt.split') },
@@ -88,6 +97,8 @@ const confirmLabel = computed(() => {
       return t('scan.confirm.sale', { count: lines.length })
     case 'consume':
       return t('scan.confirm.consume', { count: lines.length })
+    case 'return':
+      return t('scan.confirm.return', { count: lines.length })
   }
 })
 
@@ -105,7 +116,9 @@ const record = async () => {
   discountInvalid.value = asReceipt.value && !discountMinor.success
   const cardMinor = MoneyTextSchema.safeParse(cardPart.value)
   cardInvalid.value = asReceipt.value && paymentChoice.value === 'split' && (!cardMinor.success || cardMinor.data === null)
-  if (discountInvalid.value || cardInvalid.value) return
+  const refundMinor = MoneyTextSchema.safeParse(refundAmount.value)
+  refundInvalid.value = asRefund.value && !refundMinor.success
+  if (discountInvalid.value || cardInvalid.value || refundInvalid.value) return
   busy.value = true
   try {
     if (asReceipt.value && openShiftId.value !== null) {
@@ -119,6 +132,15 @@ const record = async () => {
       })
       discount.value = ''
       cardPart.value = ''
+    } else if (asRefund.value && openShiftId.value !== null) {
+      await refundService.create({
+        shiftId: openShiftId.value,
+        method: refundMethod.value,
+        // Empty: the goods at their prices.
+        ...(refundMinor.success && refundMinor.data !== null ? { amountMinor: refundMinor.data } : {}),
+        lines: movements.map((movement) => ({ productId: movement.productId, quantity: movement.quantity })),
+      })
+      refundAmount.value = ''
     } else {
       await stockService.recordMovements(movements)
     }
@@ -212,6 +234,27 @@ const record = async () => {
           v-model="cardPart"
           :due-minor="due"
           :invalid="cardInvalid"
+        />
+      </div>
+      <div
+        v-else-if="asRefund"
+        class="space-y-3"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <span
+            class="text-sm font-medium"
+            aria-hidden="true"
+          >{{ t('refund.method') }}</span>
+          <SegmentedControl
+            v-model="refundMethod"
+            :options="refundOptions"
+            :label="t('refund.method')"
+          />
+        </div>
+        <RefundAmount
+          v-model="refundAmount"
+          :at-prices-minor="subtotal"
+          :invalid="refundInvalid"
         />
       </div>
       <AppButton
