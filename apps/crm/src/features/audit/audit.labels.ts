@@ -68,6 +68,8 @@ export const fieldLabel = (field: string): string => {
       return t('audit.fields.iban')
     case 'defaultMinStock':
       return t('audit.fields.defaultMinStock')
+    case 'shiftsEnabled':
+      return t('audit.fields.shiftsEnabled')
     default:
       return field
   }
@@ -105,6 +107,7 @@ const formatValue = (field: string, value: unknown, item: AuditLogItem, category
     case 'categoryId':
       return typeof value === 'string' ? categoryLabel(value) : plainText(value)
     case 'isActive':
+    case 'shiftsEnabled':
       if (typeof value !== 'boolean') return plainText(value)
       return value ? t('audit.values.yes') : t('audit.values.no')
     default:

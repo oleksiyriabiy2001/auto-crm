@@ -84,6 +84,11 @@ describe('changeRows', () => {
     expect(changeRows(item({ entity: 'receipt', action: 'cancel', changes: {} }), categoryLabel)).toStrictEqual([])
   })
 
+  it('names the cash registers and shifts setting, on or off', () => {
+    const rows = changeRows(item({ entity: 'shop_settings', changes: { shiftsEnabled: { old: false, new: true } } }), categoryLabel)
+    expect(rows).toStrictEqual([{ label: 'Каси та зміни', before: 'Ні', after: 'Так' }])
+  })
+
   it('shows a field it does not know by its own name and value', () => {
     expect(changeRows(item({ changes: { weightGrams: { old: 5, new: 6 } } }), categoryLabel))
       .toStrictEqual([{ label: 'weightGrams', before: '5', after: '6' }])
