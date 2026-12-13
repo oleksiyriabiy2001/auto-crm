@@ -209,7 +209,7 @@ describe('dailySales', () => {
       { product: products[1], unitPriceMinor: 19_500, quantity: 1, revenueMinor: 19_500, costMinor: 15_000, marginMinor: 4_500 },
       { product: products[0], unitPriceMinor: 29_000, quantity: 3.5, revenueMinor: 101_500, costMinor: 73_500, marginMinor: 28_000 },
     ])
-    expect(result.totals).toStrictEqual({ revenueMinor: 121_000, discountMinor: 0, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
+    expect(result.totals).toStrictEqual({ revenueMinor: 121_000, discountMinor: 0, refundMinor: 0, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
   })
 
   it('takes the day\'s receipt discounts off revenue and margin, the lines staying at their prices', () => {
@@ -220,6 +220,23 @@ describe('dailySales', () => {
     ])
     expect(result.sales).toMatchObject([{ unitPriceMinor: 29_000, revenueMinor: 58_000 }])
     expect(result.totals).toMatchObject({ revenueMinor: 54_500, discountMinor: 3_500, costMinor: 42_000, marginMinor: 12_500 })
+  })
+
+  it('lists returns apart and takes the money given back off revenue and margin, the goods\' cost back on', () => {
+    const returnOf = (quantity: number, sourceType: string | null): DailyMovement => ({ ...sold(1, -quantity, 29_000, 21_000), type: 'return', sourceType })
+    const movements = [sold(1, 2, 29_000, 21_000), returnOf(1, null), returnOf(1, 'refund')]
+    const refunds = [
+      { occurredAt: '2026-12-05T12:00:00.000Z', refundMinor: 25_000 }, // edited down from 290,00
+      { occurredAt: '2026-12-06T12:00:00.000Z', refundMinor: 99_000 }, // another day
+    ]
+
+    const result = dailySales(products, movements, DAY, KYIV, [], refunds)
+    expect(result.returned).toStrictEqual([{ product: products[0], quantity: 2, valueMinor: 58_000, costMinor: 42_000 }])
+    // A return of no refund at its price, the refund's line by the refund.
+    expect(result.totals).toMatchObject({ refundMinor: 54_000, revenueMinor: 4_000, marginMinor: 4_000 })
+
+    // By category, refunds can't be split: every return at its price.
+    expect(dailySales(products, movements, DAY, KYIV).totals).toMatchObject({ refundMinor: 58_000, revenueMinor: 0, marginMinor: 0 })
   })
 
   it('splits a product sold at two prices into two rows, so the totals stay exact', () => {
@@ -242,7 +259,7 @@ describe('dailySales', () => {
       ['Ремінь', 50_000, 40_000, 10_000],
       ['Фільтр', null, 21_000, null],
     ])
-    expect(result.totals).toStrictEqual({ revenueMinor: 89_000, discountMinor: 0, costMinor: 40_000, marginMinor: 10_000, unpricedLines: 1, uncostedLines: 1, consumedCostMinor: 0 })
+    expect(result.totals).toStrictEqual({ revenueMinor: 89_000, discountMinor: 0, refundMinor: 0, costMinor: 40_000, marginMinor: 10_000, unpricedLines: 1, uncostedLines: 1, consumedCostMinor: 0 })
   })
 
   it('lists parts consumed in repairs separately, at cost, and ignores every other movement type', () => {

@@ -11,6 +11,7 @@ describe('toQuantityDelta', () => {
     ['write_off', 1, -1],
     ['adjustment', -3, -3],
     ['adjustment', 3, 3],
+    ['return', 2, 2],
   ])('turns %s of %d into %d', (type, quantity, delta) => {
     expect(toQuantityDelta(type, quantity)).toBe(delta)
   })
@@ -27,6 +28,7 @@ describe('validateMovement', () => {
     ['sale', -1],
     ['consume', -0.25],
     ['write_off', -2],
+    ['return', 1],
   ])('accepts %s with %s', (type, quantityDelta) => {
     expect(validateMovement({ type, quantityDelta, note: null })).toBeNull()
   })
@@ -37,6 +39,7 @@ describe('validateMovement', () => {
     ['sale', 1],
     ['consume', 0.25],
     ['write_off', 2],
+    ['return', -1],
   ])('rejects %s with %s as the wrong sign', (type, quantityDelta) => {
     expect(validateMovement({ type, quantityDelta, note: null })).toBe('wrongSign')
   })

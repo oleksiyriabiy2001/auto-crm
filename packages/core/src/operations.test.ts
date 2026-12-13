@@ -186,6 +186,28 @@ describe('OperationSchema', () => {
     expect(OperationSchema.safeParse(createReceipt({ discountMinor: 4_000, payments: payments(29_000, 0) })).success).toBe(false)
   })
 
+  it('accepts a refund bringing stock back, paid out any way, and needs every role\'s capability to sell', () => {
+    const refund = (fields: object = {}) => ({
+      ...envelope,
+      type: 'refund.create',
+      payload: {
+        id: receiptId,
+        shiftId: shiftId(registerId, '2026-12-12'),
+        payments: { cashMinor: 25_000, cardMinor: 0, transferMinor: 0 },
+        currency: 'UAH',
+        occurredAt: '2026-12-12T12:00:00Z',
+        lines: [{ id: lineId, productId, quantityDelta: 1, unitPriceMinor: 29_000, unitCostMinor: 18_000 }],
+        ...fields,
+      },
+    })
+    expect(requiredCapability(parse(refund()))).toBe('recordMovement')
+    expect(OperationSchema.safeParse(refund({ payments: { cashMinor: 0, cardMinor: 0, transferMinor: 0 } })).success).toBe(true)
+    expect(OperationSchema.safeParse(refund({ lines: [{ id: lineId, productId, quantityDelta: -1, unitPriceMinor: null, unitCostMinor: null }] })).success).toBe(false)
+    expect(OperationSchema.safeParse(refund({ lines: [] })).success).toBe(false)
+    expect(OperationSchema.safeParse(refund({ payments: { cashMinor: -1, cardMinor: 0, transferMinor: 0 } })).success).toBe(false)
+    expect(OperationSchema.safeParse(refund({ lines: [{ id: receiptId, productId, quantityDelta: 1, unitPriceMinor: null, unitCostMinor: null }] })).success).toBe(false)
+  })
+
   it('needs a distinct id for the receipt and each line', () => {
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine(), receiptLine()] })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ id: receiptId })] })).success).toBe(false)
@@ -238,5 +260,9 @@ describe('movementCapability', () => {
   it('lets every role receive, sell and consume, and only admins adjust, write off or set a starting count', () => {
     expect(movementCapability('receive')).toBe('recordMovement')
     expect(movementCapability('write_off')).toBe('adjustStock')
+  })
+
+  it('lets every role take a return back', () => {
+    expect(movementCapability('return')).toBe('recordMovement')
   })
 })

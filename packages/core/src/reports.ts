@@ -226,6 +226,8 @@ export const dataQuality = <P extends ReportProduct>(products: readonly P[]) => 
 export interface DailyMovement extends ReportMovement {
   unitPriceMinor: number | null
   unitCostMinor: number | null
+  // 'refund' for a refund's lines, whose money is the refund's amount.
+  sourceType?: string | null
 }
 
 export interface DailySalesLine<P> {
@@ -241,6 +243,20 @@ export interface DailyConsumeLine<P> {
   product: P
   quantity: number
   costMinor: number | null
+}
+
+// Goods brought back that day, at the prices they were taken back at.
+export interface DailyReturnLine<P> {
+  product: P
+  quantity: number
+  valueMinor: number | null
+  costMinor: number | null
+}
+
+// A refund's amount, by when it was given.
+export interface DayRefund {
+  occurredAt: UtcTimestamp
+  refundMinor: number
 }
 
 interface Group<P> {
@@ -266,20 +282,42 @@ export interface DayDiscount {
 // category) are skipped. Receipts' discounts that day come off the revenue
 // and margin totals; the lines stay at the prices sold at, since a discount
 // is off a whole receipt, not a product.
+//
+// Returns are listed apart, and the money given back comes off revenue and
+// margin, while the goods' cost goes back on the margin (they are in stock
+// again). With `refunds`, a refund's lines count by the refund's amount (the
+// seller may have changed it); without (a report by category, where a
+// refund can't be split), every return counts at its price.
 export const dailySales = <P extends { id: Id, name: string }>(
   products: readonly P[],
   movements: readonly DailyMovement[],
   day: string,
   timeZone: string,
   discounts: readonly DayDiscount[] = [],
+  refunds: readonly DayRefund[] | null = null,
 ) => {
   const byId = new Map(products.map((product) => [product.id, product]))
   const sales = new Map<string, Group<P>>()
   const consumed = new Map<Id, Group<P>>()
+  const returned = new Map<Id, Group<P>>()
+  // The returns' value at their prices: all of them, and those of no refund.
+  let returnedValueMinor = 0
+  let plainReturnedValueMinor = 0
   for (const movement of movements) {
-    if (movement.type !== 'sale' && movement.type !== 'consume') continue
     const product = byId.get(movement.productId)
     if (!product || dayInZone(movement.occurredAt, timeZone) !== day) continue
+    if (movement.type === 'return') {
+      const value = Math.round(movement.quantityDelta * (movement.unitPriceMinor ?? 0))
+      returnedValueMinor += value
+      if (movement.sourceType !== 'refund') plainReturnedValueMinor += value
+      const group = returned.get(product.id) ?? { product, unitPriceMinor: movement.unitPriceMinor, quantities: [], revenueMinor: 0, costMinor: 0 }
+      group.quantities.push({ quantityDelta: movement.quantityDelta })
+      group.revenueMinor += value
+      group.costMinor = group.costMinor === null || movement.unitCostMinor === null ? null : group.costMinor + Math.round(movement.quantityDelta * movement.unitCostMinor)
+      returned.set(product.id, group)
+      continue
+    }
+    if (movement.type !== 'sale' && movement.type !== 'consume') continue
     const quantity = -movement.quantityDelta
     const groups: Map<string, Group<P>> = movement.type === 'sale' ? sales : consumed
     const key = movement.type === 'sale' ? `${product.id}|${String(movement.unitPriceMinor)}` : product.id
@@ -305,20 +343,32 @@ export const dailySales = <P extends { id: Id, name: string }>(
   })
   const consumeLines: DailyConsumeLine<P>[] = [...consumed.values()].sort(byName)
     .map((group) => ({ product: group.product, quantity: sumStock(group.quantities), costMinor: group.costMinor }))
+  const returnLines: DailyReturnLine<P>[] = [...returned.values()].sort(byName).map((group) => ({
+    product: group.product,
+    quantity: sumStock(group.quantities),
+    valueMinor: group.unitPriceMinor === null ? null : group.revenueMinor,
+    costMinor: group.costMinor,
+  }))
 
   // Cost and margin total only the lines that have both a price and a cost, so
   // margin is always revenue minus cost of the same sales.
   const complete = saleLines.filter((line) => line.marginMinor !== null)
   const total = (values: (number | null)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
   const discountMinor = total(discounts.filter((discount) => dayInZone(discount.occurredAt, timeZone) === day).map((discount) => discount.discountMinor))
+  const refundMinor = refunds === null
+    ? returnedValueMinor
+    : plainReturnedValueMinor + total(refunds.filter((refund) => dayInZone(refund.occurredAt, timeZone) === day).map((refund) => refund.refundMinor))
+  const returnedCostMinor = total(returnLines.map((line) => line.costMinor))
   return {
     sales: saleLines,
     consumed: consumeLines,
+    returned: returnLines,
     totals: {
-      revenueMinor: total(saleLines.map((line) => line.revenueMinor)) - discountMinor,
+      revenueMinor: total(saleLines.map((line) => line.revenueMinor)) - discountMinor - refundMinor,
       discountMinor,
+      refundMinor,
       costMinor: total(complete.map((line) => line.costMinor)),
-      marginMinor: total(complete.map((line) => line.marginMinor)) - discountMinor,
+      marginMinor: total(complete.map((line) => line.marginMinor)) - discountMinor - refundMinor + returnedCostMinor,
       unpricedLines: saleLines.filter((line) => line.revenueMinor === null).length,
       uncostedLines: saleLines.filter((line) => line.costMinor === null).length,
       consumedCostMinor: total(consumeLines.map((line) => line.costMinor)),

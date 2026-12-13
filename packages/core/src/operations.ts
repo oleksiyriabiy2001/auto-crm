@@ -241,6 +241,35 @@ const ReceiptCreateSchema = z.object({
     }),
 })
 
+// Goods a customer returned, and the money given back, in one operation:
+// the refund and its lines, as `return` movements. Any amount, paid out any
+// way: it is what the seller agreed with the customer.
+const RefundLineSchema = z.object({
+  id: IdSchema,
+  productId: IdSchema,
+  quantityDelta: QuantitySchema.refine((quantity) => quantity > 0, { message: 'A return brings stock back' }),
+  unitPriceMinor: MoneyMinorSchema.nullable(),
+  unitCostMinor: MoneyMinorSchema.nullable(),
+})
+
+const RefundCreateSchema = z.object({
+  ...envelope,
+  type: z.literal('refund.create'),
+  payload: z
+    .object({
+      id: IdSchema,
+      shiftId: IdSchema,
+      payments: PaymentsSchema,
+      currency: CurrencySchema,
+      occurredAt: UtcTimestampSchema,
+      lines: z.array(RefundLineSchema).min(1),
+    })
+    .refine(({ id, lines }) => new Set([id, ...lines.map((line) => line.id)]).size === lines.length + 1, {
+      message: 'Every line needs its own id',
+      path: ['lines'],
+    }),
+})
+
 export const OperationSchema = z.discriminatedUnion('type', [
   CategoryCreateSchema,
   CategoryUpdateSchema,
@@ -260,6 +289,7 @@ export const OperationSchema = z.discriminatedUnion('type', [
   ShiftOpenSchema,
   ShiftCloseSchema,
   ReceiptCreateSchema,
+  RefundCreateSchema,
 ])
 export type Operation = z.infer<typeof OperationSchema>
 export type OperationType = Operation['type']
@@ -273,6 +303,8 @@ const MOVEMENT_CAPABILITY: Record<MovementType, Capability> = {
   initial: 'adjustStock',
   adjustment: 'adjustStock',
   write_off: 'adjustStock',
+  // Any seller takes a return back (the shop's answer).
+  return: 'recordMovement',
 }
 
 // The capability needed to record a movement of `type`, so screens offer only
@@ -309,6 +341,7 @@ export const requiredCapability = (operation: Operation): Capability => {
     case 'shift.close':
       return 'workShifts'
     case 'receipt.create':
+    case 'refund.create':
       return 'recordMovement'
   }
 }

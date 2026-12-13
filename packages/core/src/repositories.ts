@@ -1,4 +1,4 @@
-import type { AuditLogEntry, CashRegister, Category, Product, ProductBarcode, Receipt, Shift, ShopSettings, StockMovement } from './entities'
+import type { AuditLogEntry, CashRegister, Category, Product, ProductBarcode, Receipt, Refund, Shift, ShopSettings, StockMovement } from './entities'
 import type { AuthSession } from './gateway'
 import type { Operation } from './operations'
 import type { Id, UtcTimestamp } from './primitives'
@@ -72,6 +72,12 @@ export interface ShiftRepository {
 export interface ReceiptRepository {
   list: () => Promise<Receipt[]>
   put: (receipt: Receipt) => Promise<void>
+}
+
+// Never edited: a pull only adds refunds.
+export interface RefundRepository {
+  list: () => Promise<Refund[]>
+  put: (refund: Refund) => Promise<void>
 }
 
 // pending: not confirmed by the server yet.

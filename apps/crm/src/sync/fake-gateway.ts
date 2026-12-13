@@ -11,6 +11,7 @@ import type {
   PullResponse,
   PushResult,
   Receipt,
+  Refund,
   RemoteGateway,
   Shift,
   ShopSettings,
@@ -40,6 +41,7 @@ interface Tables {
   cashRegisters: CashRegister
   shifts: Shift
   receipts: Receipt
+  refunds: Refund
   auditLog: AuditLogEntry
 }
 type Kind = keyof Tables
@@ -132,6 +134,7 @@ export class FakeGateway implements RemoteGateway {
         cashRegisters: of('cashRegisters'),
         shifts: of('shifts'),
         receipts: of('receipts'),
+        refunds: of('refunds'),
       },
       cursor: next,
       hasMore,
@@ -273,6 +276,26 @@ export class FakeGateway implements RemoteGateway {
             deviceId: operation.deviceId,
             sourceType: 'receipt',
             sourceId: receipt.id,
+          })
+        }
+        return true
+      }
+      case 'refund.create': {
+        const { lines, ...refund } = operation.payload
+        if (!this.get('shifts', refund.shiftId) || lines.some((line) => !this.get('products', line.productId))) return false
+        this.save('refunds', { ...created(refund.id), ...refund, createdBy: FAKE_USER })
+        for (const { id, ...line } of lines) {
+          this.save('stockMovements', {
+            ...created(id),
+            ...line,
+            type: 'return',
+            currency: refund.currency,
+            note: null,
+            occurredAt: refund.occurredAt,
+            createdBy: FAKE_USER,
+            deviceId: operation.deviceId,
+            sourceType: 'refund',
+            sourceId: refund.id,
           })
         }
         return true

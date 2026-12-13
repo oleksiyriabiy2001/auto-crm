@@ -1,4 +1,4 @@
-import type { CashRegister, Category, Product, ProductBarcode, Receipt, Shift, ShopSettings, StockMovement } from './entities'
+import type { CashRegister, Category, Product, ProductBarcode, Receipt, Refund, Shift, ShopSettings, StockMovement } from './entities'
 import type { Operation } from './operations'
 import type { Id } from './primitives'
 
@@ -34,7 +34,7 @@ export interface ReplayContext {
   userId: Id
 }
 
-type Row = Category | Product | ProductBarcode | CashRegister | Shift | Receipt
+type Row = Category | Product | ProductBarcode | CashRegister | Shift | Receipt | Refund
 
 // The synced columns of a row that exists only on this device so far.
 // Version 1 is what the server gives a new row.
@@ -136,6 +136,7 @@ export const replayCatalog = (
       case 'shift.open':
       case 'shift.close':
       case 'receipt.create':
+      case 'refund.create':
         break
     }
   }
@@ -147,12 +148,14 @@ export interface ShiftRows {
   registers: readonly CashRegister[]
   shifts: readonly Shift[]
   receipts: readonly Receipt[]
+  refunds: readonly Refund[]
 }
 
 export interface OverlaidShifts {
   registers: Overlaid<CashRegister>[]
   shifts: Overlaid<Shift>[]
   receipts: Overlaid<Receipt>[]
+  refunds: Overlaid<Refund>[]
 }
 
 // Registers, shifts and receipts with the user's unconfirmed operations on
@@ -162,6 +165,7 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
   const registers = new Table(rows.registers)
   const shifts = new Table(rows.shifts)
   const receipts = new Table(rows.receipts)
+  const refunds = new Table(rows.refunds)
 
   for (const operation of operations) {
     const at = operation.clientTimestamp
@@ -201,6 +205,11 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
         receipts.create({ ...newRow(id, operation, context), shiftId, payments, discountMinor, currency, occurredAt, createdBy: context.userId })
         break
       }
+      case 'refund.create': {
+        const { id, shiftId, payments, currency, occurredAt } = operation.payload
+        refunds.create({ ...newRow(id, operation, context), shiftId, payments, currency, occurredAt, createdBy: context.userId })
+        break
+      }
       case 'category.create':
       case 'category.update':
       case 'category.delete':
@@ -217,7 +226,7 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
     }
   }
 
-  return { registers: registers.toArray(), shifts: shifts.toArray(), receipts: receipts.toArray() }
+  return { registers: registers.toArray(), shifts: shifts.toArray(), receipts: receipts.toArray(), refunds: refunds.toArray() }
 }
 
 // The shop's settings with the user's unconfirmed edits on top. The server
@@ -259,21 +268,23 @@ export const pendingMovements = (
         pending: true,
       })
     }
-    if (operation.type === 'receipt.create') {
-      const { id: receiptId, currency, occurredAt, lines } = operation.payload
+    // A receipt's lines are sales, a refund's lines returns.
+    if (operation.type === 'receipt.create' || operation.type === 'refund.create') {
+      const { id: sourceId, currency, occurredAt, lines } = operation.payload
+      const isReceipt = operation.type === 'receipt.create'
       for (const { id, ...line } of lines) {
         if (knownIds.has(id)) continue
         movements.push({
           ...newRow(id, operation, context),
           ...line,
-          type: 'sale',
+          type: isReceipt ? 'sale' : 'return',
           currency,
           note: null,
           occurredAt,
           createdBy: context.userId,
           deviceId: operation.deviceId,
-          sourceType: 'receipt',
-          sourceId: receiptId,
+          sourceType: isReceipt ? 'receipt' : 'refund',
+          sourceId,
           pending: true,
         })
       }
@@ -289,6 +300,7 @@ export const operationMovementIds = (operation: Operation): Id[] => {
     case 'stock.move':
       return [operation.payload.id]
     case 'receipt.create':
+    case 'refund.create':
       return operation.payload.lines.map((line) => line.id)
     case 'category.create':
     case 'category.update':

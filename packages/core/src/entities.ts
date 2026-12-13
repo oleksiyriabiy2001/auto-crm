@@ -214,6 +214,20 @@ export const ReceiptSchema = z.object({
 })
 export type Receipt = z.infer<typeof ReceiptSchema>
 
+// Money given back for returned goods, with shifts on: its lines are `return`
+// movements whose source is the refund, adding the goods back to stock. The
+// amount (the payments' total) starts at the products' prices; the seller may
+// change it. Never edited or deleted. The seller is `createdBy`.
+export const RefundSchema = z.object({
+  ...syncedRow,
+  shiftId: IdSchema,
+  payments: PaymentsSchema,
+  currency: CurrencySchema,
+  occurredAt: UtcTimestampSchema,
+  createdBy: IdSchema,
+})
+export type Refund = z.infer<typeof RefundSchema>
+
 // Written by the server only (AUD-1), and pulled by admins.
 const auditFields = {
   id: IdSchema,

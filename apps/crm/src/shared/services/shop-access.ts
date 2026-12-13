@@ -71,12 +71,13 @@ export class ShopAccess {
     return replaySettings(await context.repositories.shopSettings.get(), operations)
   }
 
-  // Registers, shifts and receipts with the user's unconfirmed operations on
-  // top.
+  // Registers, shifts, receipts and refunds with the user's unconfirmed
+  // operations on top.
   async shiftRows(context: ShopContext, operations: readonly Operation[]): Promise<OverlaidShifts> {
     const { cashRegisters, shifts, receipts } = context.repositories
     const [registerRows, shiftRows, receiptRows] = await Promise.all([cashRegisters.list(), shifts.list(), receipts.list()])
-    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows }, operations, context)
+    // TODO(returns step 3): the device's refunds table.
+    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows, refunds: [] }, operations, context)
   }
 
   // The user's movements the local ledger does not hold yet.

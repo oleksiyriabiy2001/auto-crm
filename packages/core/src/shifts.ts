@@ -1,6 +1,6 @@
 import { v5 } from 'uuid'
 
-import type { PaymentMethod, Payments, Receipt, Shift, StockMovement } from './entities'
+import type { PaymentMethod, Payments, Receipt, Refund, Shift, StockMovement } from './entities'
 import type { Day, Id, UtcTimestamp } from './primitives'
 import { dayInZone } from './reports'
 
@@ -72,38 +72,43 @@ export const paymentMethodsUsed = (payments: Payments): PaymentMethod[] => {
   return used
 }
 
-// Money figures are after receipts' discounts, except products', which are
-// at the prices sold at: a discount is off a whole receipt, not a product.
+// Money figures are after receipts' discounts and refunds, except products',
+// which are what was sold at the prices sold at: a discount is off a whole
+// receipt, and a refund is money given back, not a product unsold.
 export interface ShiftReport {
   state: ShiftState
   receiptCount: number
   revenueMinor: number
   discountMinor: number
+  refundMinor: number
   // Lines without a price are counted here, not guessed.
   unpricedLines: number
   byPaymentMethod: Record<PaymentMethod, number>
   // Most revenue first.
-  bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number }[]
+  bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number, refundMinor: number }[]
   // Most sold first.
   products: { productId: Id, quantity: number, revenueMinor: number }[]
-  // The opening cash plus the cash parts of sales made before the close. A
-  // late sale's money went into the drawer after the count, so it is left
-  // out here.
+  // The opening cash plus the cash parts of sales, less the cash refunds,
+  // made before the close. A late sale's or refund's money moved after the
+  // count, so it is left out here.
   expectedCashMinor: number
   countedCashMinor: number | null
   // Counted minus expected: negative is a shortage. Null until counted.
   differenceMinor: number | null
   lateReceiptIds: Id[]
+  lateRefundIds: Id[]
 }
 
-// One shift's report, from the shift's receipts and their lines. Receipts and
-// lines of other shifts may be passed in; they are left out.
+// One shift's report, from the shift's receipts and their lines, and its
+// refunds. Receipts, refunds and lines of other shifts may be passed in; they
+// are left out.
 export const shiftReport = (
   shift: Shift,
   receipts: readonly Receipt[],
   lines: readonly ReceiptLine[],
   today: Day,
   timeZone: string,
+  refunds: readonly Refund[] = [],
 ): ShiftReport => {
   const own = receipts.filter((receipt) => receipt.shiftId === shift.id)
   const ownIds = new Set(own.map((receipt) => receipt.id))
@@ -114,11 +119,14 @@ export const shiftReport = (
   }
 
   const byPaymentMethod: Record<PaymentMethod, number> = { cash: 0, card: 0, transfer: 0 }
-  const sellers = new Map<Id, { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number }>()
+  const sellers = new Map<Id, ShiftReport['bySeller'][number]>()
+  const sellerOf = (id: Id) => sellers.get(id) ?? { sellerId: id, receiptCount: 0, revenueMinor: 0, discountMinor: 0, refundMinor: 0 }
   const products = new Map<Id, { productId: Id, quantity: number, revenueMinor: number }>()
   const lateReceiptIds: Id[] = []
+  const lateRefundIds: Id[] = []
   let revenueMinor = 0
   let discountMinor = 0
+  let refundMinor = 0
   let unpricedLines = 0
   let cashBeforeCloseMinor = 0
 
@@ -136,7 +144,7 @@ export const shiftReport = (
     byPaymentMethod.cash += cashMinor
     byPaymentMethod.card += cardMinor
     byPaymentMethod.transfer += transferMinor
-    const seller = sellers.get(receipt.createdBy) ?? { sellerId: receipt.createdBy, receiptCount: 0, revenueMinor: 0, discountMinor: 0 }
+    const seller = sellerOf(receipt.createdBy)
     sellers.set(receipt.createdBy, {
       ...seller,
       receiptCount: seller.receiptCount + 1,
@@ -153,12 +161,30 @@ export const shiftReport = (
     }
   }
 
+  for (const refund of refunds) {
+    if (refund.shiftId !== shift.id) continue
+    const amount = paymentsTotal(refund.payments)
+    const { cashMinor, cardMinor, transferMinor } = refund.payments
+    // Only the cash part came out of the drawer.
+    if (isLateSale(refund.occurredAt, shift, timeZone)) lateRefundIds.push(refund.id)
+    else cashBeforeCloseMinor -= cashMinor
+
+    revenueMinor -= amount
+    refundMinor += amount
+    byPaymentMethod.cash -= cashMinor
+    byPaymentMethod.card -= cardMinor
+    byPaymentMethod.transfer -= transferMinor
+    const seller = sellerOf(refund.createdBy)
+    sellers.set(refund.createdBy, { ...seller, revenueMinor: seller.revenueMinor - amount, refundMinor: seller.refundMinor + amount })
+  }
+
   const expectedCashMinor = shift.openingCashMinor + cashBeforeCloseMinor
   return {
     state: shiftState(shift, today),
     receiptCount: own.length,
     revenueMinor,
     discountMinor,
+    refundMinor,
     unpricedLines,
     byPaymentMethod,
     bySeller: [...sellers.values()].sort((a, b) => b.revenueMinor - a.revenueMinor),
@@ -167,6 +193,7 @@ export const shiftReport = (
     countedCashMinor: shift.closingCashMinor,
     differenceMinor: shift.closingCashMinor === null ? null : shift.closingCashMinor - expectedCashMinor,
     lateReceiptIds,
+    lateRefundIds,
   }
 }
 
@@ -207,4 +234,37 @@ export const shiftReceipts = <R extends Receipt>(
         late: isLateSale(receipt.occurredAt, shift, timeZone),
       }
     })
+}
+
+// One refund as the register's history lists it: the goods brought back, the
+// money given back, and whether it was after the shift closed.
+export interface ShiftRefund<R extends Refund> {
+  refund: R
+  lines: { productId: Id, quantity: number, unitPriceMinor: number | null }[]
+  totalMinor: number
+  late: boolean
+}
+
+// A shift's refunds, oldest first, for the register's history of the day.
+// Refunds and lines of other shifts may be passed in; they are left out.
+export const shiftRefunds = <R extends Refund>(
+  shift: Shift,
+  refunds: readonly R[],
+  lines: readonly ReceiptLine[],
+  timeZone: string,
+): ShiftRefund<R>[] => {
+  const linesOf = new Map<Id, ReceiptLine[]>()
+  for (const line of lines) {
+    if (line.sourceType !== 'refund' || line.sourceId === null) continue
+    linesOf.set(line.sourceId, [...linesOf.get(line.sourceId) ?? [], line])
+  }
+  return refunds
+    .filter((refund) => refund.shiftId === shift.id)
+    .sort((a, b) => micros(a.occurredAt) - micros(b.occurredAt))
+    .map((refund) => ({
+      refund,
+      lines: (linesOf.get(refund.id) ?? []).map((line) => ({ productId: line.productId, quantity: line.quantityDelta, unitPriceMinor: line.unitPriceMinor })),
+      totalMinor: paymentsTotal(refund.payments),
+      late: isLateSale(refund.occurredAt, shift, timeZone),
+    }))
 }

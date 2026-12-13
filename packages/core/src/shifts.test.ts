@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PaymentMethod, Payments, Receipt, Shift } from './entities'
+import type { PaymentMethod, Payments, Receipt, Refund, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftId, shiftReceipts, shiftReport, shiftState } from './shifts'
+import { isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftId, shiftReceipts, shiftRefunds, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -133,11 +133,12 @@ describe('shiftReport', () => {
       receiptCount: 4,
       revenueMinor: 159_000,
       discountMinor: 0,
+      refundMinor: 0,
       unpricedLines: 1,
       byPaymentMethod: { cash: 101_000, card: 58_000, transfer: 0 },
       bySeller: [
-        { sellerId: OLENA, receiptCount: 2, revenueMinor: 83_000, discountMinor: 0 },
-        { sellerId: ANDRIY, receiptCount: 2, revenueMinor: 76_000, discountMinor: 0 },
+        { sellerId: OLENA, receiptCount: 2, revenueMinor: 83_000, discountMinor: 0, refundMinor: 0 },
+        { sellerId: ANDRIY, receiptCount: 2, revenueMinor: 76_000, discountMinor: 0, refundMinor: 0 },
       ],
       products: [
         { productId: FILTER, quantity: 4, revenueMinor: 87_000 },
@@ -148,6 +149,7 @@ describe('shiftReport', () => {
       countedCashMinor: 79_000,
       differenceMinor: -43_000,
       lateReceiptIds: [id(14)],
+      lateRefundIds: [],
     })
   })
 
@@ -219,6 +221,70 @@ describe('receiptSubtotal', () => {
       { quantityDelta: -1, unitPriceMinor: null },
     ])).toBe(58_034)
     expect(receiptSubtotal([])).toBe(0)
+  })
+})
+
+const refund = (n: number, payments: Payments, createdBy: string, occurredAt: string, shiftOf = shift()): Refund => ({
+  id: id(n),
+  tenantId: id(900),
+  createdAt: occurredAt,
+  updatedAt: occurredAt,
+  deletedAt: null,
+  version: 1,
+  shiftId: shiftOf.id,
+  payments,
+  currency: 'UAH',
+  occurredAt,
+  createdBy,
+})
+
+describe('shiftReport with refunds', () => {
+  const OIL = id(201)
+
+  it('takes refunds off revenue and their method, and a cash refund before the close off the expected cash', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 79_000 })
+    const receipts = [receipt(41, paid('cash', 54_000), OLENA, '2026-12-12T09:00:00.000Z', closed)]
+    const refunds = [
+      refund(51, paid('cash', 25_000), ANDRIY, '2026-12-12T12:00:00.000Z', closed),
+      // After the close: refunded, but not out of the cash counted.
+      refund(52, paid('card', 10_000), OLENA, '2026-12-12T18:30:00.000Z', closed),
+      // Another register's shift: left out.
+      refund(53, paid('cash', 99_000), OLENA, '2026-12-12T12:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+    ]
+    expect(shiftReport(closed, receipts, [line(id(41), OIL, 1.5, 36_000)], '2026-12-12', KYIV, refunds)).toMatchObject({
+      receiptCount: 1,
+      revenueMinor: 19_000,
+      refundMinor: 35_000,
+      byPaymentMethod: { cash: 29_000, card: -10_000, transfer: 0 },
+      bySeller: [
+        { sellerId: OLENA, receiptCount: 1, revenueMinor: 44_000, refundMinor: 10_000 },
+        { sellerId: ANDRIY, receiptCount: 0, revenueMinor: -25_000, refundMinor: 25_000 },
+      ],
+      // 500,00 opening + 540,00 sold − 250,00 refunded, all in cash.
+      expectedCashMinor: 79_000,
+      differenceMinor: 0,
+      lateRefundIds: [id(52)],
+    })
+  })
+})
+
+describe('shiftRefunds', () => {
+  it('lists the shift\'s refunds oldest first, with the goods brought back and a late mark', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 0 })
+    const refunds = [
+      refund(52, paid('card', 10_000), OLENA, '2026-12-12T18:30:00.000Z', closed),
+      refund(51, paid('cash', 25_000), ANDRIY, '2026-12-12T12:00:00.000Z', closed),
+    ]
+    const lines = [
+      { productId: id(201), quantityDelta: 1, unitPriceMinor: 29_000, sourceType: 'refund', sourceId: id(51) },
+      { productId: id(202), quantityDelta: 2, unitPriceMinor: null, sourceType: 'refund', sourceId: id(52) },
+      // A sale's line: not a refund's.
+      { productId: id(201), quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt', sourceId: id(51) },
+    ]
+    expect(shiftRefunds(closed, refunds, lines, KYIV)).toStrictEqual([
+      { refund: refunds[1], lines: [{ productId: id(201), quantity: 1, unitPriceMinor: 29_000 }], totalMinor: 25_000, late: false },
+      { refund: refunds[0], lines: [{ productId: id(202), quantity: 2, unitPriceMinor: null }], totalMinor: 10_000, late: true },
+    ])
   })
 })
 

@@ -51,6 +51,8 @@ export const movementTypeLabel = (type: MovementType): string => {
       return t('products.movementTypes.adjustment')
     case 'write_off':
       return t('products.movementTypes.writeOff')
+    case 'return':
+      return t('products.movementTypes.return')
   }
 }
 

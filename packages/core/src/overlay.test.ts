@@ -247,6 +247,34 @@ describe('pendingMovements', () => {
     expect(result.map((row) => row.id)).toStrictEqual([uuid(11)])
   })
 
+  it('turns a refund\'s lines into pending returns that point at the refund', () => {
+    const refund = op('refund.create', {
+      id: uuid(60),
+      shiftId: uuid(30),
+      payments: { cashMinor: 20_000, cardMinor: 0, transferMinor: 0 },
+      currency: 'UAH',
+      occurredAt: at,
+      lines: [{ id: uuid(61), productId: uuid(1), quantityDelta: 1, unitPriceMinor: 25_000, unitCostMinor: 15_000 }],
+    })
+    expect(pendingMovements([refund], new Set(), context)).toMatchObject([{
+      id: uuid(61),
+      type: 'return',
+      quantityDelta: 1,
+      unitPriceMinor: 25_000,
+      sourceType: 'refund',
+      sourceId: uuid(60),
+      pending: true,
+    }])
+    expect(operationMovementIds(refund)).toStrictEqual([uuid(61)])
+    expect(replayShifts({ registers: [], shifts: [], receipts: [], refunds: [] }, [refund], context).refunds).toMatchObject([{
+      id: uuid(60),
+      shiftId: uuid(30),
+      payments: { cashMinor: 20_000 },
+      createdBy: context.userId,
+      pending: true,
+    }])
+  })
+
   it('ignores other operation types', () => {
     const result = pendingMovements([op('product.delete', { id: uuid(1) }, 3), move(uuid(10), -1)], new Set(), context)
     expect(result.map((row) => row.quantityDelta)).toStrictEqual([-1])
@@ -319,7 +347,7 @@ describe('replayShifts', () => {
     closingCashMinor: null,
     ...fields,
   })
-  const empty = { registers: [register], shifts: [], receipts: [] }
+  const empty = { registers: [register], shifts: [], receipts: [], refunds: [] }
 
   it('adds, renames and deletes registers', () => {
     const result = replayShifts(empty, [
