@@ -396,7 +396,7 @@ Red wash, red 14px text, 6px corners, 8px by 12px, a 16px alert icon; announced 
 One app-wide toast floating at the bottom of the screen, 24px from the right and bottom edge on desk and 16px from each side on phones, at most 448px wide: success green, warning amber or error red, 8px corners with the floating-layer shadow, white 14px medium text (each pair at 6:1 or better) with a 16px icon, 12px by 16px padding. It fades in (150ms, none with reduced motion), shows for 2.5 seconds, and a new one replaces it. It is announced as a status and never takes focus.
 
 ### Confirm dialog
-A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, the floating-layer shadow over the deep-ink backdrop. The message, then Cancel (secondary) and the action (primary, or danger when destructive), right-aligned. Cancel has focus first; Esc cancels.
+A native modal dialog: white, 12px corners, 24px padding, at most 448px wide, the floating-layer shadow over the deep-ink backdrop. The message, then Cancel (secondary) and the action (primary, or danger when destructive), right-aligned. Cancel has focus first; Esc cancels. Cancel says what it keeps instead ("Залишити чек") when "Скасувати" would read like the action.
 
 ### Named Rules
 **The Plate Signature Rule.** Every product code renders as a plate tag through the shared component, and the plate frame is used for nothing else. Large plates appear only on the scan screen.

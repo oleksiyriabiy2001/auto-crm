@@ -12,6 +12,8 @@ const item = (n: number, action: AuditLogItem['entry']['action'], productId: str
   productName,
   unit: null,
   currency: 'UAH',
+  shift: null,
+  receipt: null,
 })
 
 const items = [

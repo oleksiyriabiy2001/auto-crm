@@ -23,6 +23,8 @@ const item = (fields: Partial<AuditLogItem['entry']>): AuditLogItem => ({
   productName: 'Олива 5W-30',
   unit: 'l',
   currency: 'UAH',
+  shift: null,
+  receipt: null,
 })
 
 const categoryLabel = (id: string) => (id === CATEGORY ? 'Оливи / Моторні' : 'Видалена категорія')
@@ -65,6 +67,21 @@ describe('changeRows', () => {
       { label: 'Кількість', before: null, after: '-2 л' },
       { label: 'Примітка', before: null, after: 'Перерахунок' },
     ])
+  })
+
+  it('shows a shift correction\'s cash before and after', () => {
+    const rows = changeRows(item({ entity: 'shift', action: 'correct', changes: { closingCashMinor: { old: 79_000, new: 80_000 } } }), categoryLabel)
+    expect(plain(rows)).toStrictEqual([{ label: 'Перераховано', before: '790,00 ₴', after: '800,00 ₴' }])
+  })
+
+  it('shows a receipt\'s payments before and after, and nothing more for a cancel', () => {
+    const rows = changeRows(item({
+      entity: 'receipt',
+      action: 'correctPayments',
+      changes: { payments: { old: { cashMinor: 29_000, cardMinor: 0, transferMinor: 0 }, new: { cashMinor: 9_000, cardMinor: 20_000, transferMinor: 0 } } },
+    }), categoryLabel)
+    expect(plain(rows)).toStrictEqual([{ label: 'Оплата', before: 'Готівка 290,00 ₴', after: 'Готівка 90,00 ₴, Картка 200,00 ₴' }])
+    expect(changeRows(item({ entity: 'receipt', action: 'cancel', changes: {} }), categoryLabel)).toStrictEqual([])
   })
 
   it('shows a field it does not know by its own name and value', () => {

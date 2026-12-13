@@ -1,19 +1,24 @@
 <script setup lang="ts">
-import type { Id, Overlaid, PaymentMethod, Payments, Receipt, Refund, Shift, ShiftReceipt, ShiftRefund, ShiftReport } from '@auto-crm/core'
-import { paymentMethodsUsed, PaymentMethodSchema } from '@auto-crm/core'
+import type { CashEntry, Correction, Id, Overlaid, Receipt, Refund, Shift, ShiftCorrections, ShiftReceipt, ShiftRefund, ShiftReport } from '@auto-crm/core'
+import { PaymentMethodSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import { reportMoney } from '../report-money'
+import CashCorrectionForm from './CashCorrectionForm.vue'
+import ShiftHistory from './ShiftHistory.vue'
 import SummaryStrip from './SummaryStrip.vue'
 import PendingBadge from '@/shared/components/PendingBadge.vue'
-import { formatQuantity, formatTime } from '@/shared/utils/format'
+import { useCan } from '@/shared/composables/useCan'
+import { formatDateTime, formatQuantity, formatTime } from '@/shared/utils/format'
 import { paymentMethodLabel } from '@/shared/utils/labels'
 
 // One register's shift: revenue, receipts, how customers paid, who sold what,
 // and the cash expected against the cash counted. A shift nobody closed ended
 // at midnight: its cash is the app's calculation, with nothing to compare.
-const { shift, registerName, report, productName, sellerName, history, refunds } = defineProps<{
+// Admins correct its cash and receipts afterwards (SHF-6); a corrected figure
+// says what it was.
+const { shift, registerName, report, productName, sellerName, history, refunds, cashEntries, corrections } = defineProps<{
   shift: Overlaid<Shift>
   registerName: string
   report: ShiftReport
@@ -23,10 +28,26 @@ const { shift, registerName, report, productName, sellerName, history, refunds }
   history: readonly ShiftReceipt<Overlaid<Receipt>>[]
   // The day's refunds, oldest first (shiftRefunds).
   refunds: readonly ShiftRefund<Overlaid<Refund>>[]
+  // The shift's cash entries, oldest first (shiftCashEntries).
+  cashEntries: readonly Overlaid<CashEntry>[]
+  corrections: ShiftCorrections
 }>()
 
 const { t } = useI18n()
+const can = useCan()
 const headingId = useId()
+
+const correctionValues = (correction: Correction<number>) =>
+  ({ was: reportMoney(correction.was), by: correction.by ?? t('reports.shifts.unknownSeller'), at: formatDateTime(correction.at) })
+// What an admin corrected, and what it was before.
+const correctedNotes = computed(() => {
+  const opening = corrections.openingCash.get(shift.id)
+  const counted = corrections.countedCash.get(shift.id)
+  return [
+    ...(opening ? [t('reports.shifts.correctedOpening', correctionValues(opening))] : []),
+    ...(counted ? [t('reports.shifts.correctedCounted', correctionValues(counted))] : []),
+  ]
+})
 
 const status = computed(() => {
   switch (report.state) {
@@ -68,58 +89,8 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   refund: row.refundMinor > 0 ? t('reports.shifts.sellerRefund', { amount: reportMoney(row.refundMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
-const amountOf = (payments: Payments, method: PaymentMethod): number => {
-  switch (method) {
-    case 'cash':
-      return payments.cashMinor
-    case 'card':
-      return payments.cardMinor
-    case 'transfer':
-      return payments.transferMinor
-  }
-}
-// One method's name, or "Частинами: готівка …, картка …" when paid in parts.
-const paymentText = (payments: Payments): string => {
-  const used = paymentMethodsUsed(payments)
-  const [only] = used
-  if (used.length === 0) return '—'
-  if (used.length === 1 && only) return paymentMethodLabel(only)
-  const parts = used.map((method) => `${paymentMethodLabel(method).toLocaleLowerCase('uk')} ${reportMoney(amountOf(payments, method))}`)
-  return t('reports.shifts.paidInParts', { parts: parts.join(', ') })
-}
-const lateTimes = computed(() => history.filter((row) => row.late).map((row) => formatTime(row.receipt.occurredAt)))
-// What was sold and when: one row per receipt.
-const itemsText = (lines: readonly { productId: Id, quantity: number }[]): string =>
-  lines.map((line) => t('reports.shifts.item', { name: productName(line.productId), quantity: formatQuantity(line.quantity) })).join(', ')
-// Receipts and refunds together, by time: a refund's money negative.
-const receipts = computed(() => [
-  ...history.map((row) => ({
-    id: row.receipt.id,
-    at: new Date(row.receipt.occurredAt).getTime(),
-    time: formatTime(row.receipt.occurredAt),
-    refund: false,
-    seller: sellerName(row.receipt.createdBy),
-    items: itemsText(row.lines),
-    payment: paymentText(row.receipt.payments),
-    discount: row.receipt.discountMinor > 0 ? reportMoney(row.receipt.discountMinor) : '—',
-    total: reportMoney(row.totalMinor),
-    late: row.late,
-    pending: row.receipt.pending,
-  })),
-  ...refunds.map((row) => ({
-    id: row.refund.id,
-    at: new Date(row.refund.occurredAt).getTime(),
-    time: formatTime(row.refund.occurredAt),
-    refund: true,
-    seller: sellerName(row.refund.createdBy),
-    items: itemsText(row.lines),
-    payment: paymentText(row.refund.payments),
-    discount: '—',
-    total: reportMoney(-row.totalMinor),
-    late: row.late,
-    pending: row.refund.pending,
-  })),
-].sort((a, b) => a.at - b.at))
+// A cancelled receipt counts nowhere, so its time is not late either.
+const lateTimes = computed(() => history.filter((row) => row.late && !row.cancelled).map((row) => formatTime(row.receipt.occurredAt)))
 </script>
 
 <template>
@@ -147,12 +118,29 @@ const receipts = computed(() => [
       <template v-if="report.refundMinor > 0">
         {{ t('reports.shifts.refunds', { amount: reportMoney(report.refundMinor) }) }}
       </template>
+      <template v-if="report.cashInMinor > 0">
+        {{ t('reports.shifts.cashIn', { amount: reportMoney(report.cashInMinor) }) }}
+      </template>
+      <template v-if="report.cashOutMinor > 0">
+        {{ t('reports.shifts.cashOut', { amount: reportMoney(report.cashOutMinor) }) }}
+      </template>
       <span
         v-if="difference"
         class="ml-2 font-semibold"
         :class="difference.tone"
       >{{ difference.text }}</span>
     </p>
+    <p
+      v-for="note in correctedNotes"
+      :key="note"
+      class="text-sm text-warning"
+    >
+      {{ note }}
+    </p>
+    <CashCorrectionForm
+      v-if="can('correctShifts')"
+      :shift="shift"
+    />
 
     <p
       v-if="lateTimes.length > 0"
@@ -267,76 +255,14 @@ const receipts = computed(() => [
       </table>
     </div>
 
-    <details
-      v-if="receipts.length > 0"
-      class="text-sm"
-    >
-      <summary class="cursor-pointer font-semibold">
-        {{ refunds.length > 0 ? t('reports.shifts.historyWithRefunds', { count: receipts.length }) : t('reports.shifts.history', { count: receipts.length }) }}
-      </summary>
-      <div class="mt-2 overflow-x-auto">
-        <table class="w-full">
-          <thead class="text-left text-ink-muted">
-            <tr>
-              <th class="py-1 pr-4 font-medium">
-                {{ t('reports.shifts.columns.time') }}
-              </th>
-              <th class="py-1 pr-4 font-medium">
-                {{ t('reports.shifts.columns.seller') }}
-              </th>
-              <th class="py-1 pr-4 font-medium">
-                {{ t('reports.shifts.columns.items') }}
-              </th>
-              <th class="py-1 pr-4 font-medium">
-                {{ t('reports.shifts.columns.payment') }}
-              </th>
-              <th class="py-1 pr-4 text-right font-medium">
-                {{ t('reports.shifts.columns.discount') }}
-              </th>
-              <th class="py-1 text-right font-medium">
-                {{ t('reports.shifts.columns.total') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line-soft">
-            <tr
-              v-for="row in receipts"
-              :key="row.id"
-            >
-              <td class="py-1.5 pr-4 align-top whitespace-nowrap">
-                {{ row.time }}
-                <span
-                  v-if="row.refund"
-                  class="block text-xs font-medium text-ink"
-                >{{ t('reports.shifts.refundRow') }}</span>
-                <span
-                  v-if="row.late"
-                  class="block text-xs text-warning"
-                >{{ t('reports.shifts.afterClose') }}</span>
-                <PendingBadge
-                  v-if="row.pending"
-                  class="mt-1 inline-block"
-                />
-              </td>
-              <td class="py-1.5 pr-4 align-top">
-                {{ row.seller }}
-              </td>
-              <td class="py-1.5 pr-4 align-top wrap-anywhere">
-                {{ row.items }}
-              </td>
-              <td class="py-1.5 pr-4 align-top whitespace-nowrap">
-                {{ row.payment }}
-              </td>
-              <td class="py-1.5 pr-4 text-right align-top whitespace-nowrap">
-                {{ row.discount }}
-              </td>
-              <td class="py-1.5 text-right align-top whitespace-nowrap">
-                {{ row.total }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </details>
+    <ShiftHistory
+      :history="history"
+      :refunds="refunds"
+      :cash-entries="cashEntries"
+      :corrections="corrections"
+      :product-name="productName"
+      :seller-name="sellerName"
+      :can-correct="can('correctShifts')"
+    />
   </section>
 </template>

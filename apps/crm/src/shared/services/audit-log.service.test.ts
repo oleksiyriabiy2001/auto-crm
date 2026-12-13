@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuditLogService } from './audit-log.service'
 import type { TestShop } from './test-shop'
-import { createTestShop, serverProduct, TEST_TENANT, TEST_USER, testId } from './test-shop'
+import { createTestShop, serverProduct, serverReceipt, serverRegister, serverShift, TEST_TENANT, TEST_USER, testId } from './test-shop'
 
 // The real gateway reads Vite env vars and `window`, which tests don't have.
 vi.mock('@/gateway', () => ({ gateway: {} }))
@@ -67,6 +67,24 @@ describe('AuditLogService', () => {
     await shop.seed({ auditLog: [entry(4, '2026-11-23T10:00:00.000000Z', { entityId: missing })] })
     const [item] = await new AuditLogService(shop.access).list()
     expect(item).toMatchObject({ productId: missing, productName: null, unit: null })
+  })
+
+  it('names a corrected shift and receipt by their register and when they were', async () => {
+    const register = testId(20)
+    const receipt = testId(30)
+    const shift = serverShift(register)
+    await shop.seed({
+      registers: [serverRegister(register)],
+      shifts: [shift],
+      receipts: [serverReceipt(receipt, register)],
+      auditLog: [
+        entry(5, '2026-11-23T10:00:00.000000Z', { entity: 'shift', entityId: shift.id, action: 'correct', changes: { openingCashMinor: { old: 50_000, new: 40_000 } } }),
+        entry(6, '2026-11-23T11:00:00.000000Z', { entity: 'receipt', entityId: receipt, action: 'cancel', changes: {} }),
+      ],
+    })
+    const [cancelled, corrected] = await new AuditLogService(shop.access).list()
+    expect(cancelled).toMatchObject({ productId: null, shift: null, receipt: { registerName: 'Каса 1', occurredAt: '2026-11-22T09:00:00.000Z' } })
+    expect(corrected).toMatchObject({ productId: null, shift: { registerName: 'Каса 1', day: '2026-11-22' }, receipt: null })
   })
 })
 

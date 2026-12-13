@@ -9,6 +9,9 @@ export interface ConfirmRequest {
   message: string
   confirmLabel: string
   destructive?: boolean // a delete or discard: the confirm button is red
+  // The button that keeps things as they are, when "Скасувати" would read
+  // like the action itself (cancelling a receipt).
+  cancelLabel?: string
 }
 
 interface PendingConfirm extends ConfirmRequest {

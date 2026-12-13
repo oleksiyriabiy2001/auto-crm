@@ -5,11 +5,12 @@ import { RouterLink } from 'vue-router'
 
 import type { ChangeRow } from '../audit.labels'
 import { actionLabel } from '../audit.labels'
-import { formatDateTime } from '@/shared/utils/format'
+import { formatDateTime, formatDay } from '@/shared/utils/format'
 import type { AuditLogItem } from '@/shared/services/audit-log.service'
 
 // One audit log entry: what happened to which product (or to the shop's
-// settings), who did it and when, and each changed field as before → after.
+// settings, a shift or a receipt), who did it and when, and each changed
+// field as before → after.
 const { item, rows } = defineProps<{
   item: AuditLogItem
   rows: readonly ChangeRow[]
@@ -20,6 +21,21 @@ const { t } = useI18n()
 const isSettings = computed(() => item.entry.entity === 'shop_settings')
 const action = computed(() => (isSettings.value ? t('audit.settingsUpdate') : actionLabel(item.entry.action)))
 const at = computed(() => formatDateTime(item.entry.at))
+// A corrected shift or receipt (SHF-6), by its register and when it was.
+const subject = computed(() => {
+  const { entity } = item.entry
+  if (entity === 'shift') {
+    return item.shift
+      ? t('audit.shift.title', { register: item.shift.registerName, day: formatDay(item.shift.day) })
+      : t('audit.shift.unknownShift')
+  }
+  if (entity === 'receipt') {
+    return item.receipt
+      ? t('audit.receipt.title', { register: item.receipt.registerName, at: formatDateTime(item.receipt.occurredAt) })
+      : t('audit.receipt.unknownReceipt')
+  }
+  return null
+})
 const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
 </script>
 
@@ -37,8 +53,12 @@ const actor = computed(() => item.entry.actorName ?? t('audit.unknownActor'))
       >
         {{ t('audit.shopSettings') }}
       </RouterLink>
+      <span
+        v-else-if="subject !== null"
+        class="min-w-0 wrap-anywhere"
+      >{{ subject }}</span>
       <RouterLink
-        v-else-if="item.productName !== null"
+        v-else-if="item.productId !== null && item.productName !== null"
         :to="{ name: 'product', params: { id: item.productId } }"
         class="
           min-w-0 wrap-anywhere text-ink

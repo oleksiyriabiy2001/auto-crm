@@ -18,7 +18,7 @@ import { categoryService } from '@/shared/services/category.service'
 // adjustments, newest first. Admins only (the route checks the role). The log
 // only grows, so it shows a page at a time.
 const PAGE_SIZE = 100
-const ACTIONS: AuditLogEntry['action'][] = ['update', 'delete', 'restore', 'adjustment']
+const ACTIONS: AuditLogEntry['action'][] = ['update', 'delete', 'restore', 'adjustment', 'correct', 'correctPayments', 'cancel']
 
 const { t } = useI18n()
 const route = useRoute()

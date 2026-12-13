@@ -106,6 +106,7 @@ Every device keeps a full copy of its shop's catalog and records changes as oper
 | Negative stock | Allowed and flagged. | A sale already happened in the real world; the app must not reject it. |
 | Shifts | One per register per shop day. Its id is derived from the register and the day, so two devices opening it offline open the same shift: the second opening joins the first and the first opening cash stays. The first close stays. | Two offline devices at one register never split its shift. |
 | Sales into a closed shift | Accepted, and shown in the shift report as "after the close". Only the device refuses to sell without an open shift. | Like negative stock: the sale happened. |
+| Shift corrections | A shift's cash and a receipt's payments are last write wins, the old value kept in the audit log. Cancelling a cancelled receipt changes nothing, and a payment correction of one is accepted without effect. | Two admins correcting offline never double the goods brought back. |
 | Permissions | The server re-checks the role at push time. Operations from a user who lost rights while offline are rejected and listed in "needs attention". | Offline devices cannot bypass role changes. |
 
 ### Sessions while offline
@@ -132,11 +133,11 @@ The whole backend surface for sync is three calls, defined as zod schemas in `co
 - `pull(cursor)` returns rows changed since the cursor, including tombstones, and the new cursor. Every synced row carries a monotonically increasing `server_seq`.
 - `pullAuditLog(cursor)` returns audit log entries after the device's separate audit cursor, to admins only (staff get empty pages). The audit log has its own cursor because the local database and its cursor belong to the shop: on a device an admin and a staff member share, staff pulls must not skip entries the admin has not received.
 
-Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`, `settings.update`, `register.create`, `register.update`, `register.delete`, `shift.open`, `shift.close`, `receipt.create`, `refund.create`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
+Operation types in v1: `category.create`, `category.update`, `category.delete`, `category.restore`, `product.create`, `product.update`, `product.delete`, `product.restore`, `barcode.add`, `barcode.remove`, `stock.move`, `settings.update`, `register.create`, `register.update`, `register.delete`, `shift.open`, `shift.close`, `receipt.create`, `refund.create`, `shift.correct`, `receipt.correctPayments`, `receipt.cancel`, `cashEntry.create`. Each operation carries `id`, `type`, `payload`, the version it was based on where relevant, the client timestamp and a device id.
 
 ## Data model
 
-Thirteen tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
+Fourteen tables cover v1. Stock is a ledger of movements, so the current quantity of a product is never typed in; it is always the sum of its movements.
 
 ### Conventions
 
@@ -156,11 +157,12 @@ Thirteen tables cover v1. Stock is a ledger of movements, so the current quantit
 | `categories` | `id`, `tenant_id`, `name`, `parent_id` | Optional simple tree |
 | `products` | `id`, `tenant_id`, `sku`, `name`, `description`, `category_id`, `unit` (pcs, l, kg, set, m), `cost_price_minor`, `sale_price_minor`, `currency`, `min_stock`, `location_note`, `is_active` | `sku` unique per tenant when set |
 | `product_barcodes` | `id`, `tenant_id`, `product_id`, `barcode`, `symbology` | Unique per `(tenant_id, barcode)`; several barcodes per product allowed |
-| `stock_movements` | `id`, `tenant_id`, `product_id`, `type`, `quantity_delta`, `unit_cost_minor`, `unit_price_minor`, `note`, `occurred_at`, `created_by`, `device_id`, `source_type`, `source_id` | Never edited or deleted. A receipt's lines are `sale` movements with `source_type` `receipt` |
+| `stock_movements` | `id`, `tenant_id`, `product_id`, `type`, `quantity_delta`, `unit_cost_minor`, `unit_price_minor`, `note`, `occurred_at`, `created_by`, `device_id`, `source_type`, `source_id` | Never edited or deleted. A receipt's lines are `sale` movements with `source_type` `receipt`; a cancelled receipt's are `cancel` movements pointing at it too |
 | `cash_registers` | `id`, `tenant_id`, `name` | Soft delete; a deleted register keeps its shifts and receipts |
-| `shifts` | `id` (derived from the register and day), `tenant_id`, `register_id`, `day`, `opened_at`, `opened_by`, `opening_cash_minor`, `closed_at`, `closed_by`, `closing_cash_minor`, `currency` | One per register per shop day; never deleted. Left open, it ends at midnight |
-| `receipts` | `id`, `tenant_id`, `shift_id`, `cash_minor`, `card_minor`, `transfer_minor`, `discount_minor`, `occurred_at`, `created_by` (the seller), `currency` | One customer's purchase; never edited or deleted. The discount is off the whole receipt; the amounts per method add up to what was due |
+| `shifts` | `id` (derived from the register and day), `tenant_id`, `register_id`, `day`, `opened_at`, `opened_by`, `opening_cash_minor`, `closed_at`, `closed_by`, `closing_cash_minor`, `currency` | One per register per shop day; never deleted. Left open, it ends at midnight. Admins may correct its opening and counted cash |
+| `receipts` | `id`, `tenant_id`, `shift_id`, `cash_minor`, `card_minor`, `transfer_minor`, `discount_minor`, `occurred_at`, `created_by` (the seller), `cancelled_at`, `cancelled_by`, `currency` | One customer's purchase; never deleted. The discount is off the whole receipt; the amounts per method add up to what was due. Only an admin changes it afterwards: how it was paid, or cancelling it |
 | `refunds` | `id`, `tenant_id`, `shift_id`, `cash_minor`, `card_minor`, `transfer_minor`, `occurred_at`, `created_by` (the seller), `currency` | Money given back for returned goods, with shifts on; never edited or deleted. Its lines are `return` movements with `source_type` `refund` |
+| `cash_entries` | `id`, `tenant_id`, `shift_id`, `kind` (in, out), `amount_minor`, `note`, `occurred_at`, `created_by`, `currency` | Cash put into a shift's drawer or taken out, with why; never edited or deleted (a mistake is undone with an opposite entry) |
 | `shop_settings` | `id` (the tenant's id), `tenant_id`, `display_name`, `legal_name`, `address`, `phone`, `email`, `tax_id`, `iban`, `default_min_stock` | One per shop, created by the server with the shop and never deleted; devices only update it. `display_name` starts as `tenants.name`, which stays the platform owner's |
 | `audit_log` | `id`, `tenant_id`, `actor_id`, `entity`, `entity_id`, `action`, `changes`, `at` | Written by the server only |
 
@@ -168,8 +170,9 @@ Several barcodes per product matter in practice: a part has the manufacturer's c
 
 ### Movement rules
 
-- Types are `initial`, `receive`, `sale`, `consume`, `adjustment`, `write_off` and `return`.
-- `receive`, `initial` and `return` are positive; `sale`, `consume` and `write_off` are negative; `adjustment` can be either and requires a note.
+- Types are `initial`, `receive`, `sale`, `consume`, `adjustment`, `write_off`, `return` and `cancel`.
+- `receive`, `initial`, `return` and `cancel` are positive; `sale`, `consume` and `write_off` are negative; `adjustment` can be either and requires a note.
+- `cancel` is written only by cancelling a receipt: one per sale line, at the receipt's time, so the sale day nets to nothing. Its id is derived from the sale's, so two admins cancelling offline write the same movements.
 - Price and cost are copied onto the movement, so history stays correct when a product's price changes later.
 - Current stock per product is a derived value: a database view on the server and an incrementally updated cache in the local database.
 
@@ -202,6 +205,8 @@ Staff permissions are a proposed default; see the open questions.
 | Add, rename and delete cash registers | No | Yes | Yes |
 | Open and close shifts, and sell into them | Yes | Yes | Yes |
 | See shift reports and their cash figures | No | Yes | Yes |
+| Record cash put into or taken out of the drawer | Yes | Yes | Yes |
+| Correct a shift's cash, a receipt's payment, or cancel a receipt | No | Yes | Yes |
 | Manage the shop's users | No | No | Yes |
 
 ### Requirements
@@ -237,6 +242,7 @@ Staff permissions are a proposed default; see the open questions.
 | SHF-2 | With shifts on, a sale needs an open shift at the device's register and is recorded as a receipt: its lines, how it was paid and the seller. Paid one way (cash, card or transfer) or in parts: the card part typed, the rest in cash; the amounts add up to what is due. Each seller has their own account, and the register they chose is remembered for them on each device. Not fiscal | Should |
 | SHF-3 | Shift report for admin and super admin, per register and day: revenue, number of receipts, products and quantities, totals by payment method (a split receipt's parts each under their own) and by seller, opening cash, cash expected against counted and the difference, sales after the close, and the day's receipts with time, seller, items, payment, discount and total. A shift nobody closed ends at midnight with its cash calculated, not counted | Should |
 | SHF-5 | A customer may bring goods back; any seller records the return, and the goods go back to stock (a defective item is then written off by an admin). With shifts on it needs an open shift and records the money given back: by default the goods at their current prices, or the amount the seller agreed, paid out in cash, by card or by transfer. With shifts off it only brings the stock back. Not linked to the original sale | Should |
+| SHF-6 | Anyone at the register records cash put into its drawer or taken out (change brought in, a supplier paid, cash taken to the bank), with an amount and why; it counts in the expected cash. Afterwards an admin may correct a shift's opening cash or its counted cash, change how a receipt was paid, or cancel a receipt recorded by mistake: its goods go back to stock and it counts in no report, with no money moving. The report marks each correction with what it was, who made it and when; the audit log keeps them all | Should |
 | SHF-4 | A seller may give a discount on a receipt: a fixed amount off the whole receipt (not a percentage), at most what its priced lines come to. Lines keep the prices they sold at. The shift report shows each seller's discounts, and both reports count revenue after discounts | Should |
 | SET-1 | Shop settings, edited by admin and super admin: the shop's name, legal name, ІПН or ЄДРПОУ, IBAN, address, phone and email, printed on the daily report (and later on receipts), and a default low-stock threshold. Last write wins per field, like products | Should |
 
@@ -247,11 +253,11 @@ Reports are computed on the device from the local movement ledger, so they work 
 - **Stock overview:** number of products, units on hand, stock value at cost and at sale price.
 - **Low and out of stock:** products at or below their threshold (their own, else the shop's default).
 - **Movements by period:** received versus sold or consumed, per week or month, as a chart.
-- **Top movers:** products with the most outgoing quantity in the period.
+- **Top movers:** products with the most outgoing quantity in the period, cancelled sales left out.
 - **Slow stock:** products with no outgoing movement for a chosen number of days.
 - **Data quality:** negative stock, products without a barcode, products without a price.
-- **Shifts:** for one day, each register's shift: revenue, receipts, totals by payment method and by seller (with each seller's discounts and refunds), products sold, and the cash expected (opening cash plus cash sales, less cash refunds, before the close) against the cash counted. Money figures are after receipts' discounts and refunds, except the products', which are at the prices sold at. A sale after the close counts in revenue but not in the expected cash, since its money reached the drawer after the count.
-- **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. Receipts' discounts that day are a row of their own, taken off revenue and margin; a report filtered by category leaves them out, since a discount is off a whole receipt. Returned goods are listed apart; the money given back comes off revenue and margin and their cost goes back on the margin (by category, returns count at their prices). It can be printed (or saved as PDF), with the shop's details from its settings at the top, and downloaded as CSV.
+- **Shifts:** for one day, each register's shift: revenue, receipts, totals by payment method and by seller (with each seller's discounts and refunds), products sold, and the cash expected (opening cash plus cash sales, less cash refunds, before the close, plus cash put in and less cash taken out) against the cash counted. Money figures are after receipts' discounts and refunds, except the products', which are at the prices sold at. A sale after the close counts in revenue but not in the expected cash, since its money reached the drawer after the count. A cancelled receipt counts nowhere; corrected figures say what they were.
+- **Daily sales:** for one calendar day, what was sold per product at the price it was sold at (from the movement, so later price changes don't alter it): quantity, price, total, cost and margin, with day totals. A product sold at two prices gets two lines. Sales without a price or cost are counted, not guessed. Parts consumed in repairs are listed separately at cost. Products deleted since still appear. A cancelled receipt's sales are taken off again. Receipts' discounts that day are a row of their own, taken off revenue and margin; a report filtered by category leaves them out, since a discount is off a whole receipt. Returned goods are listed apart; the money given back comes off revenue and margin and their cost goes back on the margin (by category, returns count at their prices). It can be printed (or saved as PDF), with the shop's details from its settings at the top, and downloaded as CSV.
 
 If a shop's history grows too large to compute on the device, the same reports move behind the gateway as server-side queries without changing the screens.
 

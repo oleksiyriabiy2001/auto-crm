@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
+import CashEntryForm from './components/CashEntryForm.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import AppInput from '@/shared/components/AppInput.vue'
 import AppSelect from '@/shared/components/AppSelect.vue'
@@ -19,7 +20,7 @@ import { shiftService } from '@/shared/services/shift.service'
 import { useRegisterStore } from '@/shared/stores/register.store'
 
 // The device's register and its shift today: open it with the cash in the
-// drawer, close it with the cash counted. The seller never sees what the count
+// drawer, record cash put in or taken out, close it with the cash counted. The seller never sees what the count
 // should be; only admins see that, in the shift report.
 const { t } = useI18n()
 const can = useCan()
@@ -183,6 +184,10 @@ const submit = async () => {
             {{ error }}
           </ErrorAlert>
         </div>
+        <CashEntryForm
+          v-if="state === 'open' && shift"
+          :shift-id="shift.id"
+        />
       </template>
     </template>
   </section>

@@ -56,7 +56,7 @@ const onClose = () => {
           value="cancel"
           autofocus
         >
-          {{ t('confirm.cancel') }}
+          {{ request.cancelLabel ?? t('confirm.cancel') }}
         </AppButton>
         <AppButton
           type="submit"

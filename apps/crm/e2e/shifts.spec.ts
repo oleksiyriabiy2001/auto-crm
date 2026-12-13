@@ -218,3 +218,90 @@ test('a refund gives money back from the shift: off its revenue and, in cash, of
   await expect(page.getByText('Налаштування збережено')).toBeVisible()
   await pageSynced(page)
 })
+
+// The big stock figure on the product page, as a number.
+const stockOf = async (page: Page): Promise<number> => {
+  await page.getByRole('link', { name: 'Товари', exact: true }).click()
+  await openProduct(page, PRODUCT)
+  const text = await page.getByText('Залишок', { exact: true }).locator('xpath=following-sibling::p[1]').innerText()
+  return Number(text.replace(/[^\d,-]/g, '').replace(',', '.'))
+}
+
+test('cash taken out counts in the shift; an admin corrects its cash, a receipt\'s payment, and cancels a receipt', async ({ page }) => {
+  test.setTimeout(90_000)
+  const register = `Каса ${unique()}`
+  await signIn(page, ADMIN)
+  await waitForSync(page)
+
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  await page.getByLabel('Увімкнути каси та зміни').check()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Нова каса' }).fill(register)
+  await page.getByRole('button', { name: 'Додати касу' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeVisible()
+  await chooseRegister(page, register)
+  await openShift(page, '500')
+
+  // Two sales of 290,00 in cash, then 50,00 taken out for a supplier.
+  await sell(page, 'Готівка')
+  await sell(page, 'Готівка')
+  const stockAfterSales = await stockOf(page)
+  await page.goto('/shift')
+  await page.getByRole('button', { name: 'Вилучення' }).click()
+  await page.getByLabel('Сума, грн').fill('50')
+  await page.getByLabel('Навіщо').fill('Постачальнику')
+  await page.getByRole('button', { name: 'Записати', exact: true }).click()
+  await expect(page.getByText('Записано вилучення 50,00 грн')).toBeVisible()
+  // 500,00 + 580,00 − 50,00, counted right.
+  await page.getByLabel('Гроші в касі зараз, грн').fill('1030')
+  await page.getByRole('button', { name: 'Закрити зміну' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Закрити зміну' }).click()
+  await expect(page.getByText(/Зміну закрито о/)).toBeVisible()
+  await pageSynced(page)
+
+  await page.goto('/reports/shifts')
+  const card = page.getByRole('region', { name: register })
+  await expect(card.getByText(/Вилучено: 50,00/)).toBeVisible()
+  await expect(card.getByText('Каса зійшлася.')).toBeVisible()
+
+  // The opening cash was 400,00, not 500,00.
+  await card.getByRole('button', { name: 'Виправити касу' }).click()
+  await card.getByLabel('На початку зміни, грн').fill('400')
+  await card.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Касу зміни виправлено')).toBeVisible()
+  await expect(card.getByText(/Суму на початку зміни виправлено: було 500,00/)).toBeVisible({ timeout: 15_000 })
+  await expect(card.getByText('Надлишок 100,00 грн.')).toBeVisible()
+
+  // The first receipt was paid by card; the second was recorded by mistake.
+  await card.getByText(/Чеки, повернення та гроші в касі \(3\)/).click()
+  const history = card.locator('details')
+  const receipts = history.getByRole('row').filter({ has: page.getByRole('button', { name: 'Змінити оплату' }) })
+  await receipts.first().getByRole('button', { name: 'Змінити оплату' }).click()
+  await history.getByLabel('Як оплатили').selectOption({ label: 'Картка' })
+  await history.getByRole('button', { name: 'Зберегти оплату' }).click()
+  await expect(page.getByText('Оплату чека змінено')).toBeVisible()
+  await expect(history.getByText(/оплату змінено, було: Готівка/)).toBeVisible({ timeout: 15_000 })
+
+  await receipts.nth(1).getByRole('button', { name: 'Скасувати чек' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Скасувати чек' }).click()
+  await expect(page.getByText('Чек скасовано')).toBeVisible()
+  await expect(history.getByRole('row').filter({ hasText: /скасовано/ })).toHaveCount(1)
+  // One receipt by card left; in the drawer 400,00 − 50,00.
+  await expect(card.getByText('290,00 грн').first()).toBeVisible()
+  await expect(card.getByText('350,00 грн').first()).toBeVisible()
+  await pageSynced(page)
+  expect(await stockOf(page)).toBe(stockAfterSales + 1)
+
+  // Back as the seed left it: the register gone, then shifts off.
+  await page.goto('/settings')
+  await expect(page.getByLabel('Назва магазину')).not.toHaveValue('')
+  await page.getByRole('listitem').filter({ hasText: register }).getByRole('button', { name: 'Видалити' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Видалити' }).click()
+  await expect(page.getByText(register, { exact: true })).toBeHidden()
+  await page.getByLabel('Увімкнути каси та зміни').uncheck()
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page.getByText('Налаштування збережено')).toBeVisible()
+  await pageSynced(page)
+})

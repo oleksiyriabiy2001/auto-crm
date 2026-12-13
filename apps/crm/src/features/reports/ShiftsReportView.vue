@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Id } from '@auto-crm/core'
 import { ArrowLeft, ChevronLeft, ChevronRight } from '@lucide/vue'
-import { shiftReceipts, shiftRefunds, shiftReport } from '@auto-crm/core'
+import { shiftCashEntries, shiftCorrections, shiftReceipts, shiftRefunds, shiftReport } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 
 import ShiftReportCard from './components/ShiftReportCard.vue'
@@ -34,6 +34,8 @@ const sellers = computed(() => new Map((session.shop?.members ?? []).map((member
 const sellerName = (id: Id): string => sellers.value.get(id) ?? t('reports.shifts.unknownSeller')
 const productName = (id: Id): string => data.data.value?.productNames.get(id) ?? t('reports.shifts.unknownProduct')
 
+const corrections = computed(() => shiftCorrections(data.data.value?.corrections ?? []))
+
 const cards = computed(() => {
   const value = data.data.value
   if (!value) return []
@@ -41,9 +43,10 @@ const cards = computed(() => {
     return {
       shift,
       registerName: registerName || t('reports.shifts.deletedRegister'),
-      report: shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE, value.refunds),
+      report: shiftReport(shift, value.receipts, value.lines, value.today, SHOP_TIME_ZONE, value.refunds, value.cashEntries),
       history: shiftReceipts(shift, value.receipts, value.lines, SHOP_TIME_ZONE),
       refunds: shiftRefunds(shift, value.refunds, value.lines, SHOP_TIME_ZONE),
+      cashEntries: shiftCashEntries(shift, value.cashEntries),
     }
   })
 })
@@ -130,6 +133,8 @@ const loadError = computed(() => (data.error.value ? serviceErrorMessage(data.er
       :seller-name="sellerName"
       :history="card.history"
       :refunds="card.refunds"
+      :cash-entries="card.cashEntries"
+      :corrections="corrections"
     />
   </section>
 </template>

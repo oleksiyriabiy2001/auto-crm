@@ -1,9 +1,9 @@
-import type { AuditLogEntry, Id } from '@auto-crm/core'
-import { ProductUnitSchema } from '@auto-crm/core'
+import type { AuditLogEntry, Id, Payments } from '@auto-crm/core'
+import { paymentMethodsUsed, ProductUnitSchema } from '@auto-crm/core'
 
 import { i18n } from '@/i18n'
 import { formatMoney, formatQuantity } from '@/shared/utils/format'
-import { unitLabel } from '@/shared/utils/labels'
+import { paymentMethodLabel, unitLabel } from '@/shared/utils/labels'
 import type { AuditLogItem } from '@/shared/services/audit-log.service'
 
 const { t } = i18n.global
@@ -112,10 +112,35 @@ const formatValue = (field: string, value: unknown, item: AuditLogItem, category
   }
 }
 
+// How a receipt was paid, e.g. "Готівка 100,00 грн, Картка 190,00 грн".
+const paymentsText = (payments: Payments): string => {
+  const amounts = { cash: payments.cashMinor, card: payments.cardMinor, transfer: payments.transferMinor }
+  const used = paymentMethodsUsed(payments)
+  if (used.length === 0) return t('audit.values.empty')
+  return used.map((method) => `${paymentMethodLabel(method)} ${formatMoney(amounts[method], 'UAH')}`).join(', ')
+}
+
 // What an entry changed, line by line. A delete or restore changes only
-// deletedAt, which its action already says, so it has no lines.
+// deletedAt, and a cancelled receipt nothing else, which their action already
+// says, so they have no lines.
 export const changeRows = (item: AuditLogItem, categoryLabel: (id: Id) => string): ChangeRow[] => {
   const { entry } = item
+  if (entry.entity === 'shift') {
+    const { openingCashMinor, closingCashMinor } = entry.changes
+    return [
+      ...(openingCashMinor
+        ? [{ label: t('audit.shift.openingCashMinor'), before: formatMoney(openingCashMinor.old, 'UAH'), after: formatMoney(openingCashMinor.new, 'UAH') }]
+        : []),
+      ...(closingCashMinor
+        ? [{ label: t('audit.shift.closingCashMinor'), before: formatMoney(closingCashMinor.old, 'UAH'), after: formatMoney(closingCashMinor.new, 'UAH') }]
+        : []),
+    ]
+  }
+  if (entry.entity === 'receipt') {
+    if (entry.action === 'cancel') return []
+    const { payments } = entry.changes
+    return [{ label: t('audit.receipt.payments'), before: paymentsText(payments.old), after: paymentsText(payments.new) }]
+  }
   if (entry.action === 'adjustment') {
     const { quantityDelta, note } = entry.changes
     return [
