@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   AuditLogEntrySchema,
+  CashEntrySchema,
   CashRegisterSchema,
   CategorySchema,
   MembershipSchema,
@@ -72,6 +73,7 @@ export const PullResponseSchema = z.object({
     shifts: z.array(ShiftSchema),
     receipts: z.array(ReceiptSchema),
     refunds: z.array(RefundSchema),
+    cashEntries: z.array(CashEntrySchema),
   }),
   cursor: CursorSchema,
   hasMore: z.boolean(),

@@ -51,7 +51,7 @@ select set_config('tests.cursor', tests.final_cursor(), true);
 select is(
   public.pull(current_setting('tests.cursor')),
   jsonb_build_object(
-    'changes', '{"categories": [], "products": [], "productBarcodes": [], "stockMovements": [], "shopSettings": [], "cashRegisters": [], "shifts": [], "receipts": [], "refunds": []}'::jsonb,
+    'changes', '{"categories": [], "products": [], "productBarcodes": [], "stockMovements": [], "shopSettings": [], "cashRegisters": [], "shifts": [], "receipts": [], "refunds": [], "cashEntries": []}'::jsonb,
     'cursor', current_setting('tests.cursor'),
     'hasMore', false
   ),

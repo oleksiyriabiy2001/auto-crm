@@ -3,7 +3,7 @@
 // backend before cutover. It only talks to the gateway interface.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { AuditLogEntry, Operation, PaymentMethod, ProductFields, PullResponse, RemoteGateway, ShopSettings, ShopSettingsFields } from '@auto-crm/core'
-import { shiftId } from '@auto-crm/core'
+import { cancelMovementId, shiftId } from '@auto-crm/core'
 
 // Available in browsers and Node; declared here because this package has
 // neither DOM nor Node types.
@@ -477,6 +477,61 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
           .toMatchObject({ type: 'return', quantityDelta: 1, sourceType: 'refund', sourceId: refund })
       })
 
+      it('cash taken out reaches other users', async () => {
+        const entry = newId()
+        const operation: Operation = {
+          ...envelope(),
+          type: 'cashEntry.create',
+          payload: { id: entry, shiftId: shift, kind: 'out', amountMinor: 5_000, note: 'Постачальнику', currency: 'UAH', occurredAt: `${DAY}T11:30:00.000Z` },
+        }
+        expect(await outcome(shopA.staff.gateway, operation)).toBe('accepted')
+
+        const entries = (await pullAll(shopA.admin.gateway)).flatMap((page) => page.changes.cashEntries)
+        expect(entries.find((row) => row.id === entry)).toMatchObject({ shiftId: shift, kind: 'out', amountMinor: 5_000, createdBy: shopA.staff.userId })
+      })
+
+      it('an admin corrects a receipt\'s payments and cancels it; the cancel lines have the ids every device derives', async () => {
+        const receipt = newId()
+        const sale = createReceipt(receipt, shift, [product], 'cash', `${DAY}T11:40:00.000Z`)
+        expect(await outcome(shopA.staff.gateway, sale)).toBe('accepted')
+        const saleLine = sale.type === 'receipt.create' ? sale.payload.lines[0] : undefined
+        if (!saleLine) throw new Error('no sale line')
+        const { cursor } = await pullAuditAll(shopA.admin.gateway)
+
+        const correct: Operation = {
+          ...envelope(),
+          type: 'receipt.correctPayments',
+          payload: { id: receipt, payments: { cashMinor: 0, cardMinor: 29_000, transferMinor: 0 } },
+        }
+        const cancel = (): Operation => ({
+          ...envelope(),
+          type: 'receipt.cancel',
+          payload: {
+            id: receipt,
+            cancelledAt: `${DAY}T19:00:00.000Z`,
+            occurredAt: `${DAY}T11:40:00.000Z`,
+            currency: 'UAH',
+            lines: [{ ...saleLine, id: cancelMovementId(saleLine.id), saleMovementId: saleLine.id, quantityDelta: 1 }],
+          },
+        })
+        expect(await outcome(shopA.staff.gateway, correct)).toBe('forbidden')
+        expect(await outcome(shopA.admin.gateway, correct)).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, cancel())).toBe('accepted')
+        expect(await outcome(shopA.admin.gateway, cancel())).toBe('accepted')
+
+        const pages = await pullAll(shopA.staff.gateway)
+        expect(pages.flatMap((page) => page.changes.receipts).find((row) => row.id === receipt))
+          .toMatchObject({ payments: { cashMinor: 0, cardMinor: 29_000 }, cancelledAt: `${DAY}T19:00:00.000000Z`, cancelledBy: shopA.admin.userId })
+        expect(pages.flatMap((page) => page.changes.stockMovements).filter((row) => row.type === 'cancel' && row.sourceId === receipt))
+          .toMatchObject([{ id: cancelMovementId(saleLine.id), productId: product, quantityDelta: 1, occurredAt: `${DAY}T11:40:00.000000Z` }])
+
+        const { entries } = await pullAuditAll(shopA.admin.gateway, cursor)
+        expect(entries).toMatchObject([
+          { entity: 'receipt', action: 'correctPayments', entityId: receipt, actorId: shopA.admin.userId },
+          { entity: 'receipt', action: 'cancel', entityId: receipt },
+        ])
+      })
+
       it('keeps the first close, and still accepts a sale made after it', async () => {
         expect(await outcome(shopA.staff.gateway, closeShift(shift, 70_000, `${DAY}T18:00:00.000Z`))).toBe('accepted')
         expect(await outcome(shopA.admin.gateway, closeShift(shift, 1, `${DAY}T19:00:00.000Z`))).toBe('accepted')
@@ -486,9 +541,22 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
         expect(shifts).toMatchObject([{ id: shift, closedBy: shopA.staff.userId, closingCashMinor: 70_000 }])
       })
 
+      it('an admin corrects the counted cash, with the old value in the audit log; staff cannot', async () => {
+        const correct: Operation = { ...envelope(), type: 'shift.correct', payload: { id: shift, closingCashMinor: 71_000 } }
+        expect(await outcome(shopA.staff.gateway, correct)).toBe('forbidden')
+        const { cursor } = await pullAuditAll(shopA.admin.gateway)
+        expect(await outcome(shopA.admin.gateway, correct)).toBe('accepted')
+
+        const shifts = (await pullAll(shopA.staff.gateway)).flatMap((page) => page.changes.shifts)
+        expect(shifts).toMatchObject([{ id: shift, closingCashMinor: 71_000 }])
+        const { entries } = await pullAuditAll(shopA.admin.gateway, cursor)
+        expect(entries).toMatchObject([{ entity: 'shift', action: 'correct', entityId: shift, changes: { closingCashMinor: { old: 70_000, new: 71_000 } } }])
+      })
+
       it('a user of shop B reads none of it and cannot sell into the shift', async () => {
         const pages = await pullAll(shopB.admin.gateway)
-        expect(pages.flatMap((page) => [...page.changes.cashRegisters, ...page.changes.shifts, ...page.changes.receipts])).toStrictEqual([])
+        expect(pages.flatMap((page) => [...page.changes.cashRegisters, ...page.changes.shifts, ...page.changes.receipts, ...page.changes.cashEntries])).toStrictEqual([])
+        expect(await outcome(shopB.admin.gateway, { ...envelope(), type: 'shift.correct', payload: { id: shift, openingCashMinor: 0 } })).toBe('notFound')
         expect(await outcome(shopB.admin.gateway, createReceipt(newId(), shift, [product], 'cash', `${DAY}T12:00:00.000Z`))).toBe('notFound')
         expect(await outcome(shopB.admin.gateway, openShift(register, '2026-12-13', 0))).toBe('notFound')
       })

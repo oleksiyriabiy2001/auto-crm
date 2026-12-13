@@ -2,6 +2,7 @@ import type {
   AuditLogEntry,
   AuditLogPullResponse,
   BootstrapResponse,
+  CashEntry,
   CashRegister,
   Category,
   FieldChange,
@@ -42,6 +43,7 @@ interface Tables {
   shifts: Shift
   receipts: Receipt
   refunds: Refund
+  cashEntries: CashEntry
   auditLog: AuditLogEntry
 }
 type Kind = keyof Tables
@@ -135,6 +137,7 @@ export class FakeGateway implements RemoteGateway {
         shifts: of('shifts'),
         receipts: of('receipts'),
         refunds: of('refunds'),
+        cashEntries: of('cashEntries'),
       },
       cursor: next,
       hasMore,
