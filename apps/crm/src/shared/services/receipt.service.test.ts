@@ -43,7 +43,7 @@ describe('ReceiptService.create', () => {
       type: 'receipt.create',
       payload: {
         shiftId: SHIFT,
-        paymentMethod: 'card',
+        payments: { cashMinor: 0, cardMinor: 112_000, transferMinor: 0 },
         currency: 'UAH',
         occurredAt: TEST_NOW,
         lines: [

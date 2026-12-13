@@ -318,7 +318,7 @@ describe('register, shift and receipt repositories', () => {
       ...synced(),
       id: newId(),
       shiftId: shift.id,
-      paymentMethod: 'cash',
+      payments: { cashMinor: 29_000, cardMinor: 0, transferMinor: 0 },
       discountMinor: 0,
       currency: 'UAH',
       occurredAt: '2026-12-12T10:00:00.000000Z',

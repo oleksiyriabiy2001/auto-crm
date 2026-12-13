@@ -483,7 +483,8 @@
         "payment": "Оплата",
         "discount": "Знижка",
         "total": "Сума"
-      }
+      },
+      "paidInParts": "Частинами: {parts}"
     }
   },
   "importExport": {

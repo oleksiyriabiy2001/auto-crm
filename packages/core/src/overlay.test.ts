@@ -256,7 +256,7 @@ describe('pendingMovements', () => {
     const receipt = op('receipt.create', {
       id: uuid(20),
       shiftId: uuid(30),
-      paymentMethod: 'card',
+      payments: { cashMinor: 0, cardMinor: 50_000, transferMinor: 0 },
       discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,
@@ -365,7 +365,7 @@ describe('replayShifts', () => {
     const result = replayShifts(empty, [op('receipt.create', {
       id: uuid(50),
       shiftId: SHIFT,
-      paymentMethod: 'cash',
+      payments: { cashMinor: 25_000, cardMinor: 0, transferMinor: 0 },
       discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,
@@ -379,7 +379,7 @@ describe('replayShifts', () => {
       deletedAt: null,
       version: 1,
       shiftId: SHIFT,
-      paymentMethod: 'cash',
+      payments: { cashMinor: 25_000, cardMinor: 0, transferMinor: 0 },
       discountMinor: 0,
       currency: 'UAH',
       occurredAt: at,

@@ -28,7 +28,7 @@ const createReceipt = (fields: object = {}) => ({
   payload: {
     id: receiptId,
     shiftId: shiftId(registerId, '2026-12-12'),
-    paymentMethod: 'cash',
+    payments: { cashMinor: 29_000, cardMinor: 0, transferMinor: 0 },
     discountMinor: 0,
     currency: 'UAH',
     occurredAt: '2026-12-12T10:00:00Z',
@@ -162,16 +162,28 @@ describe('OperationSchema', () => {
     expect(OperationSchema.safeParse(createReceipt({ lines: [] })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 1 })] })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ lines: [receiptLine({ quantityDelta: 0 })] })).success).toBe(false)
-    expect(OperationSchema.safeParse(createReceipt({ paymentMethod: 'credit' })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ payments: { cashMinor: 29_000, cardMinor: 0 } })).success).toBe(false)
   })
 
   it('caps a receipt\'s discount at what its priced lines come to', () => {
     // One line at 290,00, one without a price.
     const lines = [receiptLine(), receiptLine({ id: receiptId.replace(/8$/, 'a'), unitPriceMinor: null })]
-    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_000 })).success).toBe(true)
-    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_001 })).success).toBe(false)
+    const nothingDue = { cashMinor: 0, cardMinor: 0, transferMinor: 0 }
+    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_000, payments: nothingDue })).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ lines, discountMinor: 29_001, payments: nothingDue })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ discountMinor: -1 })).success).toBe(false)
     expect(OperationSchema.safeParse(createReceipt({ discountMinor: undefined })).success).toBe(false)
+  })
+
+  it('needs payments adding up to what is due, paid one way or in parts', () => {
+    const payments = (cashMinor: number, cardMinor: number, transferMinor = 0) => ({ cashMinor, cardMinor, transferMinor })
+    expect(OperationSchema.safeParse(createReceipt({ payments: payments(10_000, 19_000) })).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ payments: payments(0, 0, 29_000) })).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ payments: payments(10_000, 10_000) })).success).toBe(false)
+    expect(OperationSchema.safeParse(createReceipt({ payments: payments(30_000, -1_000) })).success).toBe(false)
+    // 290,00 less a 40,00 discount: 250,00 due.
+    expect(OperationSchema.safeParse(createReceipt({ discountMinor: 4_000, payments: payments(25_000, 0) })).success).toBe(true)
+    expect(OperationSchema.safeParse(createReceipt({ discountMinor: 4_000, payments: payments(29_000, 0) })).success).toBe(false)
   })
 
   it('needs a distinct id for the receipt and each line', () => {

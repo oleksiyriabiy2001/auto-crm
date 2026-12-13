@@ -1,5 +1,5 @@
 import type { Id } from '@auto-crm/core'
-import { IdSchema, MoneyMinorSchema, PaymentMethodSchema, QuantitySchema, receiptSubtotal, shiftState } from '@auto-crm/core'
+import { IdSchema, MoneyMinorSchema, PaymentMethodSchema, QuantitySchema, receiptDue, receiptSubtotal, shiftState } from '@auto-crm/core'
 import { z } from 'zod'
 
 import { ServiceError } from './service-error'
@@ -52,9 +52,16 @@ export class ReceiptService {
         }
       })
       if (discountMinor > receiptSubtotal(priced)) throw new ServiceError('discountTooLarge')
+      // All of what is due, paid the one way chosen.
+      const due = receiptDue(priced, discountMinor)
+      const payments = {
+        cashMinor: paymentMethod === 'cash' ? due : 0,
+        cardMinor: paymentMethod === 'card' ? due : 0,
+        transferMinor: paymentMethod === 'transfer' ? due : 0,
+      }
       return {
         type: 'receipt.create',
-        payload: { id, shiftId, paymentMethod, discountMinor, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
+        payload: { id, shiftId, payments, discountMinor, currency: 'UAH', occurredAt: this.shop.now().toISOString(), lines: priced },
       }
     })
     return id

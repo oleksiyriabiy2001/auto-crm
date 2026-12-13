@@ -1,6 +1,6 @@
 import { v5 } from 'uuid'
 
-import type { PaymentMethod, Receipt, Shift, StockMovement } from './entities'
+import type { PaymentMethod, Payments, Receipt, Shift, StockMovement } from './entities'
 import type { Day, Id, UtcTimestamp } from './primitives'
 import { dayInZone } from './reports'
 
@@ -55,6 +55,23 @@ const lineRevenue = (line: Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>
 export const receiptSubtotal = (lines: readonly Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>[]): number =>
   lines.reduce((sum, line) => sum + lineRevenue(line), 0)
 
+// What the customer pays: the priced lines less the receipt's discount. Its
+// payments add up to this.
+export const receiptDue = (lines: readonly Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>[], discountMinor: number): number =>
+  receiptSubtotal(lines) - discountMinor
+
+export const paymentsTotal = ({ cashMinor, cardMinor, transferMinor }: Payments): number => cashMinor + cardMinor + transferMinor
+
+// The methods a receipt was paid with, in a fixed order: one, or several when
+// it was paid in parts.
+export const paymentMethodsUsed = (payments: Payments): PaymentMethod[] => {
+  const used: PaymentMethod[] = []
+  if (payments.cashMinor > 0) used.push('cash')
+  if (payments.cardMinor > 0) used.push('card')
+  if (payments.transferMinor > 0) used.push('transfer')
+  return used
+}
+
 // Money figures are after receipts' discounts, except products', which are
 // at the prices sold at: a discount is off a whole receipt, not a product.
 export interface ShiftReport {
@@ -69,8 +86,9 @@ export interface ShiftReport {
   bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number }[]
   // Most sold first.
   products: { productId: Id, quantity: number, revenueMinor: number }[]
-  // The opening cash plus cash sales made before the close. A late sale's
-  // money went into the drawer after the count, so it is left out here.
+  // The opening cash plus the cash parts of sales made before the close. A
+  // late sale's money went into the drawer after the count, so it is left
+  // out here.
   expectedCashMinor: number
   countedCashMinor: number | null
   // Counted minus expected: negative is a shortage. Null until counted.
@@ -106,14 +124,18 @@ export const shiftReport = (
 
   for (const receipt of own) {
     const receiptLines = linesOf.get(receipt.id) ?? []
-    const total = receiptSubtotal(receiptLines) - receipt.discountMinor
+    const total = receiptDue(receiptLines, receipt.discountMinor)
+    const { cashMinor, cardMinor, transferMinor } = receipt.payments
     const late = isLateSale(receipt.occurredAt, shift, timeZone)
+    // Only the cash part went into the drawer.
     if (late) lateReceiptIds.push(receipt.id)
-    else if (receipt.paymentMethod === 'cash') cashBeforeCloseMinor += total
+    else cashBeforeCloseMinor += cashMinor
 
     revenueMinor += total
     discountMinor += receipt.discountMinor
-    byPaymentMethod[receipt.paymentMethod] += total
+    byPaymentMethod.cash += cashMinor
+    byPaymentMethod.card += cardMinor
+    byPaymentMethod.transfer += transferMinor
     const seller = sellers.get(receipt.createdBy) ?? { sellerId: receipt.createdBy, receiptCount: 0, revenueMinor: 0, discountMinor: 0 }
     sellers.set(receipt.createdBy, {
       ...seller,
@@ -177,12 +199,11 @@ export const shiftReceipts = <R extends Receipt>(
     .sort((a, b) => micros(a.occurredAt) - micros(b.occurredAt))
     .map((receipt) => {
       const own = linesOf.get(receipt.id) ?? []
-      const subtotalMinor = receiptSubtotal(own)
       return {
         receipt,
         lines: own.map((line) => ({ productId: line.productId, quantity: -line.quantityDelta, unitPriceMinor: line.unitPriceMinor })),
-        subtotalMinor,
-        totalMinor: subtotalMinor - receipt.discountMinor,
+        subtotalMinor: receiptSubtotal(own),
+        totalMinor: receiptDue(own, receipt.discountMinor),
         late: isLateSale(receipt.occurredAt, shift, timeZone),
       }
     })

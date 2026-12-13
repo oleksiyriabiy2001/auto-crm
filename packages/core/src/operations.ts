@@ -4,12 +4,12 @@ import {
   CashRegisterFieldsSchema,
   CategoryFieldsSchema,
   MovementFieldsSchema,
-  PaymentMethodSchema,
+  PaymentsSchema,
   ProductFieldsSchema,
   ShopSettingsFieldsSchema,
 } from './entities'
 import { CurrencySchema, DaySchema, IdSchema, MoneyMinorSchema, QuantitySchema, UtcTimestampSchema } from './primitives'
-import { receiptSubtotal, shiftId } from './shifts'
+import { paymentsTotal, receiptDue, receiptSubtotal, shiftId } from './shifts'
 import type { Capability } from './roles'
 import type { MovementType } from './stock'
 import { validateMovement } from './stock'
@@ -221,7 +221,7 @@ const ReceiptCreateSchema = z.object({
     .object({
       id: IdSchema,
       shiftId: IdSchema,
-      paymentMethod: PaymentMethodSchema,
+      payments: PaymentsSchema,
       discountMinor: MoneyMinorSchema,
       currency: CurrencySchema,
       occurredAt: UtcTimestampSchema,
@@ -234,6 +234,10 @@ const ReceiptCreateSchema = z.object({
     .refine(({ discountMinor, lines }) => discountMinor <= receiptSubtotal(lines), {
       message: 'A discount cannot be more than the receipt\'s priced lines',
       path: ['discountMinor'],
+    })
+    .refine(({ payments, discountMinor, lines }) => paymentsTotal(payments) === receiptDue(lines, discountMinor), {
+      message: 'The payments must add up to what is due',
+      path: ['payments'],
     }),
 })
 

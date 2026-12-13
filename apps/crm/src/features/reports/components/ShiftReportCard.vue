@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Id, Overlaid, Receipt, Shift, ShiftReceipt, ShiftReport } from '@auto-crm/core'
-import { PaymentMethodSchema } from '@auto-crm/core'
+import type { Id, Overlaid, PaymentMethod, Payments, Receipt, Shift, ShiftReceipt, ShiftReport } from '@auto-crm/core'
+import { paymentMethodsUsed, PaymentMethodSchema } from '@auto-crm/core'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -65,6 +65,25 @@ const sellers = computed(() => report.bySeller.map((row) => ({
   discount: row.discountMinor > 0 ? t('reports.shifts.sellerDiscount', { amount: reportMoney(row.discountMinor) }) : null,
 })))
 const products = computed(() => report.products.map((row) => ({ ...row, name: productName(row.productId), amount: reportMoney(row.revenueMinor), quantityText: formatQuantity(row.quantity) })))
+const amountOf = (payments: Payments, method: PaymentMethod): number => {
+  switch (method) {
+    case 'cash':
+      return payments.cashMinor
+    case 'card':
+      return payments.cardMinor
+    case 'transfer':
+      return payments.transferMinor
+  }
+}
+// One method's name, or "Частинами: готівка …, картка …" when paid in parts.
+const paymentText = (payments: Payments): string => {
+  const used = paymentMethodsUsed(payments)
+  const [only] = used
+  if (used.length === 0) return '—'
+  if (used.length === 1 && only) return paymentMethodLabel(only)
+  const parts = used.map((method) => `${paymentMethodLabel(method).toLocaleLowerCase('uk')} ${reportMoney(amountOf(payments, method))}`)
+  return t('reports.shifts.paidInParts', { parts: parts.join(', ') })
+}
 const lateTimes = computed(() => history.filter((row) => row.late).map((row) => formatTime(row.receipt.occurredAt)))
 // What was sold and when: one row per receipt.
 const receipts = computed(() => history.map((row) => ({
@@ -72,7 +91,7 @@ const receipts = computed(() => history.map((row) => ({
   time: formatTime(row.receipt.occurredAt),
   seller: sellerName(row.receipt.createdBy),
   items: row.lines.map((line) => t('reports.shifts.item', { name: productName(line.productId), quantity: formatQuantity(line.quantity) })).join(', '),
-  payment: paymentMethodLabel(row.receipt.paymentMethod),
+  payment: paymentText(row.receipt.payments),
   discount: row.receipt.discountMinor > 0 ? reportMoney(row.receipt.discountMinor) : '—',
   total: reportMoney(row.totalMinor),
   late: row.late,

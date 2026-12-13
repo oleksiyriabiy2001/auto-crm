@@ -458,7 +458,7 @@ describe('cash registers and shifts', () => {
     payload: {
       id,
       shiftId: SHIFT,
-      paymentMethod: 'cash',
+      payments: { cashMinor: 25_000, cardMinor: 0, transferMinor: 0 },
       discountMinor: 0,
       currency: 'UAH',
       occurredAt: '2026-11-22T10:00:00.000Z',

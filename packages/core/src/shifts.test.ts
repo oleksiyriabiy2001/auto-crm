@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Receipt, Shift } from './entities'
+import type { PaymentMethod, Payments, Receipt, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { isLateSale, receiptSubtotal, shiftId, shiftReceipts, shiftReport, shiftState } from './shifts'
+import { isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftId, shiftReceipts, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -30,7 +30,14 @@ const shift = (fields: Partial<Shift> = {}): Shift => ({
   ...fields,
 })
 
-const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: string, occurredAt = '2026-12-12T10:00:00.000Z', shiftOf = shift(), discountMinor = 0): Receipt => ({
+// All of a receipt's amount due, paid one way.
+const paid = (method: PaymentMethod, amountMinor: number): Payments => ({
+  cashMinor: method === 'cash' ? amountMinor : 0,
+  cardMinor: method === 'card' ? amountMinor : 0,
+  transferMinor: method === 'transfer' ? amountMinor : 0,
+})
+
+const receipt = (n: number, payments: Payments, createdBy: string, occurredAt = '2026-12-12T10:00:00.000Z', shiftOf = shift(), discountMinor = 0): Receipt => ({
   id: id(n),
   tenantId: id(900),
   createdAt: occurredAt,
@@ -38,7 +45,7 @@ const receipt = (n: number, paymentMethod: Receipt['paymentMethod'], createdBy: 
   deletedAt: null,
   version: 1,
   shiftId: shiftOf.id,
-  paymentMethod,
+  payments,
   discountMinor,
   currency: 'UAH',
   occurredAt,
@@ -103,13 +110,13 @@ describe('shiftReport', () => {
   it('adds up revenue by payment method, seller and product, and compares the cash', () => {
     const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 79_000 })
     const receipts = [
-      receipt(11, 'cash', OLENA, '2026-12-12T09:00:00.000Z', closed),
-      receipt(12, 'card', ANDRIY, '2026-12-12T11:00:00.000Z', closed),
-      receipt(13, 'cash', ANDRIY, '2026-12-12T12:00:00.000Z', closed),
+      receipt(11, paid('cash', 54_000), OLENA, '2026-12-12T09:00:00.000Z', closed),
+      receipt(12, paid('card', 58_000), ANDRIY, '2026-12-12T11:00:00.000Z', closed),
+      receipt(13, paid('cash', 18_000), ANDRIY, '2026-12-12T12:00:00.000Z', closed),
       // After the close: revenue, but not in the cash the seller counted.
-      receipt(14, 'cash', OLENA, '2026-12-12T18:30:00.000Z', closed),
+      receipt(14, paid('cash', 29_000), OLENA, '2026-12-12T18:30:00.000Z', closed),
       // Another register's shift: left out.
-      receipt(15, 'cash', OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+      receipt(15, paid('cash', 360_000), OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
     ]
     const lines = [
       line(id(11), OIL, 1.5, 36_000), // 540,00
@@ -147,10 +154,10 @@ describe('shiftReport', () => {
   it('takes each receipt\'s discount off revenue, payments and expected cash, and adds it up per seller', () => {
     const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 100_000 })
     const receipts = [
-      receipt(11, 'cash', OLENA, '2026-12-12T09:00:00.000Z', closed, 4_000),
-      receipt(12, 'card', ANDRIY, '2026-12-12T11:00:00.000Z', closed, 3_000),
+      receipt(11, paid('cash', 50_000), OLENA, '2026-12-12T09:00:00.000Z', closed, 4_000),
+      receipt(12, paid('card', 55_000), ANDRIY, '2026-12-12T11:00:00.000Z', closed, 3_000),
       // After the close: its discount counts, its cash is not expected.
-      receipt(13, 'cash', OLENA, '2026-12-12T18:30:00.000Z', closed, 1_000),
+      receipt(13, paid('cash', 28_000), OLENA, '2026-12-12T18:30:00.000Z', closed, 1_000),
     ]
     const lines = [
       line(id(11), OIL, 1.5, 36_000), // 540,00
@@ -177,13 +184,24 @@ describe('shiftReport', () => {
     })
   })
 
+  it('splits a receipt paid in parts across its methods; only the cash part is expected in the drawer', () => {
+    const receipts = [receipt(31, { cashMinor: 40_000, cardMinor: 60_000, transferMinor: 0 }, OLENA)]
+    const lines = [line(id(31), OIL, 1, 100_000)]
+    expect(shiftReport(shift(), receipts, lines, '2026-12-12', KYIV)).toMatchObject({
+      revenueMinor: 100_000,
+      byPaymentMethod: { cash: 40_000, card: 60_000, transfer: 0 },
+      // 500,00 opening + 400,00 in cash.
+      expectedCashMinor: 90_000,
+    })
+  })
+
   it('has no difference until the cash is counted, and says when midnight closed it', () => {
     const report = shiftReport(shift(), [], [], '2026-12-13', KYIV)
     expect(report).toMatchObject({ state: 'closedAtMidnight', receiptCount: 0, expectedCashMinor: 50_000, countedCashMinor: null, differenceMinor: null })
   })
 
   it('rounds each line like the daily report', () => {
-    const receipts = [receipt(21, 'cash', OLENA)]
+    const receipts = [receipt(21, paid('cash', 68), OLENA)]
     // 0.333 l at 1,01 per litre is 33.633 kopiykas: 34 for each line.
     const lines = [line(id(21), OIL, 0.333, 101), line(id(21), OIL, 0.333, 101)]
     expect(shiftReport(shift(), receipts, lines, '2026-12-12', KYIV)).toMatchObject({
@@ -211,10 +229,10 @@ describe('shiftReceipts', () => {
   it('lists the shift\'s receipts oldest first, with their lines, totals and a late mark', () => {
     const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 0 })
     const receipts = [
-      receipt(12, 'card', OLENA, '2026-12-12T18:30:00.000Z', closed),
-      receipt(11, 'cash', ANDRIY, '2026-12-12T09:00:00.000Z', closed, 4_000),
+      receipt(12, paid('card', 58_000), OLENA, '2026-12-12T18:30:00.000Z', closed),
+      receipt(11, paid('cash', 50_000), ANDRIY, '2026-12-12T09:00:00.000Z', closed, 4_000),
       // Another register's shift: left out.
-      receipt(13, 'cash', OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+      receipt(13, paid('cash', 36_000), OLENA, '2026-12-12T10:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
     ]
     const lines = [
       line(id(11), OIL, 1.5, 36_000), // 540,00
@@ -243,5 +261,17 @@ describe('shiftReceipts', () => {
 
   it('is empty for a shift with no receipts', () => {
     expect(shiftReceipts(shift(), [], [], KYIV)).toStrictEqual([])
+  })
+})
+
+describe('receiptDue and paymentMethodsUsed', () => {
+  it('is the priced lines less the discount', () => {
+    expect(receiptDue([{ quantityDelta: -2, unitPriceMinor: 29_000 }, { quantityDelta: -1, unitPriceMinor: null }], 8_000)).toBe(50_000)
+  })
+
+  it('names the methods a receipt was paid with, in a fixed order', () => {
+    expect(paymentMethodsUsed({ cashMinor: 0, cardMinor: 29_000, transferMinor: 0 })).toStrictEqual(['card'])
+    expect(paymentMethodsUsed({ cashMinor: 1, cardMinor: 2, transferMinor: 3 })).toStrictEqual(['cash', 'card', 'transfer'])
+    expect(paymentMethodsUsed({ cashMinor: 0, cardMinor: 0, transferMinor: 0 })).toStrictEqual([])
   })
 })

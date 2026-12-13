@@ -133,20 +133,28 @@ const closeShift = (id: string, closingCashMinor: number, closedAt: string): Ope
   payload: { id, closingCashMinor, closedAt },
 })
 
-// One line per product, each selling one unit at 290,00.
-const createReceipt = (id: string, shift: string, productIds: string[], paymentMethod: PaymentMethod, occurredAt: string, discountMinor = 0): Operation => ({
-  ...envelope(),
-  type: 'receipt.create',
-  payload: {
-    id,
-    shiftId: shift,
-    paymentMethod,
-    discountMinor,
-    currency: 'UAH',
-    occurredAt,
-    lines: productIds.map((productId) => ({ id: newId(), productId, quantityDelta: -1, unitPriceMinor: 29_000, unitCostMinor: 18_000 })),
-  },
-})
+// One line per product, each selling one unit at 290,00, all of what is due
+// paid one way.
+const createReceipt = (id: string, shift: string, productIds: string[], paymentMethod: PaymentMethod, occurredAt: string, discountMinor = 0): Operation => {
+  const due = 29_000 * productIds.length - discountMinor
+  return {
+    ...envelope(),
+    type: 'receipt.create',
+    payload: {
+      id,
+      shiftId: shift,
+      payments: {
+        cashMinor: paymentMethod === 'cash' ? due : 0,
+        cardMinor: paymentMethod === 'card' ? due : 0,
+        transferMinor: paymentMethod === 'transfer' ? due : 0,
+      },
+      discountMinor,
+      currency: 'UAH',
+      occurredAt,
+      lines: productIds.map((productId) => ({ id: newId(), productId, quantityDelta: -1, unitPriceMinor: 29_000, unitCostMinor: 18_000 })),
+    },
+  }
+}
 
 // "accepted", "duplicate" or the rejection reason of a single operation.
 const outcome = async (gateway: RemoteGateway, operation: Operation): Promise<string | undefined> => {
@@ -417,7 +425,7 @@ export const describeGatewayContract = (harness: ContractHarness): void => {
 
         const pages = await pullAll(shopA.admin.gateway)
         expect(pages.flatMap((page) => page.changes.receipts).find((row) => row.id === receipt))
-          .toMatchObject({ shiftId: shift, paymentMethod: 'card', createdBy: shopA.staff.userId })
+          .toMatchObject({ shiftId: shift, payments: { cashMinor: 0, cardMinor: 29_000, transferMinor: 0 }, createdBy: shopA.staff.userId })
         expect(pages.flatMap((page) => page.changes.stockMovements).filter((row) => row.sourceId === receipt))
           .toMatchObject([{ productId: product, type: 'sale', quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt' }])
       })

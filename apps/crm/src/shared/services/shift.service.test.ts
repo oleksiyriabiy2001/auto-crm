@@ -115,7 +115,7 @@ describe('ShiftService.day', () => {
     const day = await service.day('2026-11-22')
     expect(day.today).toBe('2026-11-22')
     expect(day.shifts.map(({ shift, registerName }) => [shift.id, registerName])).toStrictEqual([[SHIFT, 'Каса 1']])
-    expect(day.receipts).toMatchObject([{ shiftId: SHIFT, paymentMethod: 'card', pending: true }])
+    expect(day.receipts).toMatchObject([{ shiftId: SHIFT, payments: { cashMinor: 0, cardMinor: 50_000, transferMinor: 0 }, pending: true }])
     expect(day.lines).toMatchObject([{ productId: testId(10), quantityDelta: -2, sourceType: 'receipt', sourceId: day.receipts[0]?.id }])
     expect(day.productNames.get(testId(10))).toBe('Фільтр')
   })

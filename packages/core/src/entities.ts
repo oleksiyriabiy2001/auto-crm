@@ -190,6 +190,15 @@ export const ShiftSchema = z.object({
 })
 export type Shift = z.infer<typeof ShiftSchema>
 
+// How a receipt was paid: an amount per method, adding up to what was due
+// (receiptDue). One method holds it all, or it was paid in parts.
+export const PaymentsSchema = z.object({
+  cashMinor: MoneyMinorSchema,
+  cardMinor: MoneyMinorSchema,
+  transferMinor: MoneyMinorSchema,
+})
+export type Payments = z.infer<typeof PaymentsSchema>
+
 // A sale to one customer: its lines are `sale` movements whose source is the
 // receipt. Never edited or deleted. The seller is `createdBy`. The discount is
 // a fixed amount off the whole receipt, at most its priced subtotal
@@ -197,7 +206,7 @@ export type Shift = z.infer<typeof ShiftSchema>
 export const ReceiptSchema = z.object({
   ...syncedRow,
   shiftId: IdSchema,
-  paymentMethod: PaymentMethodSchema,
+  payments: PaymentsSchema,
   discountMinor: MoneyMinorSchema,
   currency: CurrencySchema,
   occurredAt: UtcTimestampSchema,
