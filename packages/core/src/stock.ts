@@ -9,6 +9,9 @@ export const MovementTypeSchema = z.enum([
   'write_off',
   // A customer brought goods back: they return to stock.
   'return',
+  // An admin cancelled a receipt recorded by mistake: its goods come back.
+  // Written only by receipt.cancel, never recorded by hand.
+  'cancel',
 ])
 export type MovementType = z.infer<typeof MovementTypeSchema>
 
@@ -22,6 +25,7 @@ const SIGNS: Record<MovementType, Sign> = {
   adjustment: 'either',
   write_off: 'negative',
   return: 'positive',
+  cancel: 'positive',
 }
 
 export type MovementError = 'zeroQuantity' | 'wrongSign' | 'noteRequired'

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { CashRegister, Category, Product, ProductBarcode, Shift, ShopSettings } from './entities'
+import type { CashRegister, Category, Product, ProductBarcode, Receipt, Shift, ShopSettings } from './entities'
 import type { Operation } from './operations'
 import type { CatalogRows } from './overlay'
 import { operationMovementIds, pendingMovements, replayCatalog, replaySettings, replayShifts } from './overlay'
-import { shiftId } from './shifts'
+import { cancelMovementId, shiftId } from './shifts'
 
 const context = {
   tenantId: '01890a5d-ac96-774b-bcce-b30209900001',
@@ -266,13 +266,39 @@ describe('pendingMovements', () => {
       pending: true,
     }])
     expect(operationMovementIds(refund)).toStrictEqual([uuid(61)])
-    expect(replayShifts({ registers: [], shifts: [], receipts: [], refunds: [] }, [refund], context).refunds).toMatchObject([{
+    expect(replayShifts({ registers: [], shifts: [], receipts: [], refunds: [], cashEntries: [] }, [refund], context).refunds).toMatchObject([{
       id: uuid(60),
       shiftId: uuid(30),
       payments: { cashMinor: 20_000 },
       createdBy: context.userId,
       pending: true,
     }])
+  })
+
+  it('turns a cancelled receipt\'s lines into pending cancels at the receipt\'s time, skipping those the ledger holds', () => {
+    const cancel = op('receipt.cancel', {
+      id: uuid(20),
+      cancelledAt: at,
+      occurredAt: '2026-11-20T09:00:00Z',
+      currency: 'UAH',
+      lines: [
+        { id: cancelMovementId(uuid(21)), saleMovementId: uuid(21), productId: uuid(1), quantityDelta: 2, unitPriceMinor: 25_000, unitCostMinor: 15_000 },
+        { id: cancelMovementId(uuid(22)), saleMovementId: uuid(22), productId: uuid(2), quantityDelta: 1, unitPriceMinor: null, unitCostMinor: null },
+      ],
+    })
+    expect(pendingMovements([cancel], new Set([cancelMovementId(uuid(22))]), context)).toMatchObject([{
+      id: cancelMovementId(uuid(21)),
+      type: 'cancel',
+      productId: uuid(1),
+      quantityDelta: 2,
+      unitPriceMinor: 25_000,
+      unitCostMinor: 15_000,
+      occurredAt: '2026-11-20T09:00:00Z',
+      sourceType: 'receipt',
+      sourceId: uuid(20),
+      pending: true,
+    }])
+    expect(operationMovementIds(cancel)).toStrictEqual([cancelMovementId(uuid(21)), cancelMovementId(uuid(22))])
   })
 
   it('ignores other operation types', () => {
@@ -347,7 +373,7 @@ describe('replayShifts', () => {
     closingCashMinor: null,
     ...fields,
   })
-  const empty = { registers: [register], shifts: [], receipts: [], refunds: [] }
+  const empty = { registers: [register], shifts: [], receipts: [], refunds: [], cashEntries: [] }
 
   it('adds, renames and deletes registers', () => {
     const result = replayShifts(empty, [
@@ -412,8 +438,68 @@ describe('replayShifts', () => {
       currency: 'UAH',
       occurredAt: at,
       createdBy: context.userId,
+      cancelledAt: null,
+      cancelledBy: null,
       pending: true,
     }])
+  })
+  const serverReceipt = (fields: Partial<Receipt> = {}): Receipt => ({
+    ...synced(uuid(50)),
+    shiftId: SHIFT,
+    payments: { cashMinor: 25_000, cardMinor: 0, transferMinor: 0 },
+    discountMinor: 0,
+    currency: 'UAH',
+    occurredAt: serverTime,
+    createdBy: uuid(99),
+    cancelledAt: null,
+    cancelledBy: null,
+    ...fields,
+  })
+  const card = { cashMinor: 0, cardMinor: 25_000, transferMinor: 0 }
+
+  it('corrects the opening cash, and the counted cash only once someone counted it', () => {
+    const open = replayShifts({ ...empty, shifts: [serverShift()] }, [op('shift.correct', { id: SHIFT, openingCashMinor: 25_000, closingCashMinor: 1 })], context)
+    expect(open.shifts).toMatchObject([{ openingCashMinor: 25_000, closingCashMinor: null, pending: true }])
+
+    const closed = serverShift({ closedAt: serverTime, closedBy: uuid(99), closingCashMinor: 40_000 })
+    const counted = replayShifts({ ...empty, shifts: [closed] }, [op('shift.correct', { id: SHIFT, closingCashMinor: 41_000 })], context)
+    expect(counted.shifts).toMatchObject([{ openingCashMinor: 30_000, closingCashMinor: 41_000, pending: true }])
+  })
+
+  it('corrects a standing receipt\'s payments, not a cancelled one\'s', () => {
+    const correct = op('receipt.correctPayments', { id: uuid(50), payments: card })
+    expect(replayShifts({ ...empty, receipts: [serverReceipt()] }, [correct], context).receipts)
+      .toMatchObject([{ payments: card, pending: true }])
+    const cancelled = serverReceipt({ cancelledAt: serverTime, cancelledBy: uuid(99) })
+    expect(replayShifts({ ...empty, receipts: [cancelled] }, [correct], context).receipts)
+      .toStrictEqual([{ ...cancelled, pending: false }])
+  })
+
+  it('cancels a receipt once, as this user', () => {
+    const cancel = (cancelledAt: string) => op('receipt.cancel', {
+      id: uuid(50),
+      cancelledAt,
+      occurredAt: serverTime,
+      currency: 'UAH',
+      lines: [{ id: cancelMovementId(uuid(51)), saleMovementId: uuid(51), productId: uuid(1), quantityDelta: 1, unitPriceMinor: 25_000, unitCostMinor: null }],
+    })
+    const result = replayShifts({ ...empty, receipts: [serverReceipt()] }, [cancel(at), cancel('2026-11-21T11:00:00Z')], context)
+    expect(result.receipts).toMatchObject([{ cancelledAt: at, cancelledBy: context.userId, pending: true }])
+    const other = serverReceipt({ cancelledAt: serverTime, cancelledBy: uuid(99) })
+    expect(replayShifts({ ...empty, receipts: [other] }, [cancel(at)], context).receipts).toStrictEqual([{ ...other, pending: false }])
+  })
+
+  it('adds a cash entry by this user', () => {
+    const result = replayShifts(empty, [op('cashEntry.create', {
+      id: uuid(70),
+      shiftId: SHIFT,
+      kind: 'out',
+      amountMinor: 5_000,
+      note: 'Постачальнику',
+      currency: 'UAH',
+      occurredAt: at,
+    })], context)
+    expect(result.cashEntries).toMatchObject([{ id: uuid(70), kind: 'out', amountMinor: 5_000, createdBy: context.userId, pending: true }])
   })
 })
 

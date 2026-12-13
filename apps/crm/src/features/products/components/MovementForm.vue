@@ -34,7 +34,8 @@ const { t } = useI18n()
 const can = useCan()
 const notice = useNotice()
 
-const types = computed(() => MovementTypeSchema.options.filter((type) => can(movementCapability(type))))
+// A cancel comes only from cancelling a receipt in the shift report.
+const types = computed(() => MovementTypeSchema.options.filter((type) => type !== 'cancel' && can(movementCapability(type))))
 const form = reactive<MovementFields>({ type: 'receive', quantity: '', note: '' })
 // The fields that failed validation, replaced on every submit.
 const invalid = ref<Partial<Record<string, true>>>({})

@@ -52,6 +52,10 @@ const describe = (operation: Operation, catalog: OverlaidCatalog): Pick<Attentio
     case 'shift.close':
     case 'receipt.create':
     case 'refund.create':
+    case 'shift.correct':
+    case 'receipt.correctPayments':
+    case 'receipt.cancel':
+    case 'cashEntry.create':
       return { name: null, barcode: null }
   }
 }

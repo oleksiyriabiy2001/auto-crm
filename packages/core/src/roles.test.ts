@@ -18,6 +18,7 @@ const TABLE: [Capability, boolean, boolean, boolean][] = [
   ['manageSettings', false, true, true],
   ['manageRegisters', false, true, true],
   ['workShifts', true, true, true],
+  ['correctShifts', false, true, true],
   ['manageUsers', false, false, true],
 ]
 

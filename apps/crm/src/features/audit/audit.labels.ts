@@ -19,6 +19,12 @@ export const actionLabel = (action: AuditLogEntry['action']): string => {
       return t('audit.actions.restore')
     case 'adjustment':
       return t('audit.actions.adjustment')
+    case 'correct':
+      return t('audit.actions.correct')
+    case 'correctPayments':
+      return t('audit.actions.correctPayments')
+    case 'cancel':
+      return t('audit.actions.cancel')
   }
 }
 

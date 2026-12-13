@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   BarcodeFieldsSchema,
+  CashEntryKindSchema,
   CashRegisterFieldsSchema,
   CategoryFieldsSchema,
   MovementFieldsSchema,
@@ -8,8 +9,8 @@ import {
   ProductFieldsSchema,
   ShopSettingsFieldsSchema,
 } from './entities'
-import { CurrencySchema, DaySchema, IdSchema, MoneyMinorSchema, QuantitySchema, UtcTimestampSchema } from './primitives'
-import { paymentsTotal, receiptDue, receiptSubtotal, shiftId } from './shifts'
+import { CurrencySchema, DaySchema, IdSchema, MoneyMinorSchema, QuantitySchema, TextSchema, UtcTimestampSchema } from './primitives'
+import { cancelMovementId, paymentsTotal, receiptDue, receiptSubtotal, shiftId } from './shifts'
 import type { Capability } from './roles'
 import type { MovementType } from './stock'
 import { validateMovement } from './stock'
@@ -85,7 +86,8 @@ const StockMoveSchema = z.object({
     .superRefine((movement, ctx) => {
       const error = validateMovement(movement)
       if (error !== null) ctx.addIssue({ code: 'custom', message: error, path: ['quantityDelta'] })
-    }),
+    })
+    .refine(({ type }) => type !== 'cancel', { message: 'Only receipt.cancel brings a receipt\'s goods back', path: ['type'] }),
 })
 
 const CategoryCreateSchema = z.object({
@@ -270,6 +272,80 @@ const RefundCreateSchema = z.object({
     }),
 })
 
+// Admins correct a shift afterwards (SHF-6): its opening cash, or the cash
+// counted at its close once someone closed it. Last write wins, like product
+// fields; the server logs the old value.
+const ShiftCorrectSchema = z.object({
+  ...envelope,
+  type: z.literal('shift.correct'),
+  payload: z
+    .object({
+      id: IdSchema,
+      openingCashMinor: MoneyMinorSchema.optional(),
+      closingCashMinor: MoneyMinorSchema.optional(),
+    })
+    .refine(({ openingCashMinor, closingCashMinor }) => openingCashMinor !== undefined || closingCashMinor !== undefined, {
+      message: 'A correction must change something',
+    }),
+})
+
+// How a standing receipt was paid, corrected by an admin. The payments still
+// add up to what was due, which needs the receipt's lines: the service and
+// the server check it. Last write wins.
+const ReceiptCorrectPaymentsSchema = z.object({
+  ...envelope,
+  type: z.literal('receipt.correctPayments'),
+  payload: z.object({ id: IdSchema, payments: PaymentsSchema }),
+})
+
+// A receipt recorded by mistake, cancelled by an admin: each sale line comes
+// back as a `cancel` movement at the receipt's time, so the sale day nets to
+// nothing. No money changes hands. A line's id comes from its sale's
+// (cancelMovementId), so two admins cancelling offline write the same lines;
+// the second cancel changes nothing. The server checks the lines against
+// the receipt's own.
+const CancelLineSchema = z.object({
+  id: IdSchema,
+  saleMovementId: IdSchema,
+  productId: IdSchema,
+  quantityDelta: QuantitySchema.refine((quantity) => quantity > 0, { message: 'A cancel brings stock back' }),
+  unitPriceMinor: MoneyMinorSchema.nullable(),
+  unitCostMinor: MoneyMinorSchema.nullable(),
+})
+
+const ReceiptCancelSchema = z.object({
+  ...envelope,
+  type: z.literal('receipt.cancel'),
+  payload: z.object({
+    id: IdSchema,
+    cancelledAt: UtcTimestampSchema,
+    // The receipt's, copied onto its lines.
+    occurredAt: UtcTimestampSchema,
+    currency: CurrencySchema,
+    lines: z
+      .array(CancelLineSchema.refine(({ id, saleMovementId }) => id === cancelMovementId(saleMovementId), {
+        message: 'A cancel line\'s id comes from its sale',
+        path: ['id'],
+      }))
+      .min(1),
+  }),
+})
+
+// Cash put into or taken out of a shift's drawer, by anyone at the register.
+const CashEntryCreateSchema = z.object({
+  ...envelope,
+  type: z.literal('cashEntry.create'),
+  payload: z.object({
+    id: IdSchema,
+    shiftId: IdSchema,
+    kind: CashEntryKindSchema,
+    amountMinor: MoneyMinorSchema.positive(),
+    note: TextSchema,
+    currency: CurrencySchema,
+    occurredAt: UtcTimestampSchema,
+  }),
+})
+
 export const OperationSchema = z.discriminatedUnion('type', [
   CategoryCreateSchema,
   CategoryUpdateSchema,
@@ -290,6 +366,10 @@ export const OperationSchema = z.discriminatedUnion('type', [
   ShiftCloseSchema,
   ReceiptCreateSchema,
   RefundCreateSchema,
+  ShiftCorrectSchema,
+  ReceiptCorrectPaymentsSchema,
+  ReceiptCancelSchema,
+  CashEntryCreateSchema,
 ])
 export type Operation = z.infer<typeof OperationSchema>
 export type OperationType = Operation['type']
@@ -305,6 +385,9 @@ const MOVEMENT_CAPABILITY: Record<MovementType, Capability> = {
   write_off: 'adjustStock',
   // Any seller takes a return back (the shop's answer).
   return: 'recordMovement',
+  // Never recorded by hand (stock.move refuses it): it comes with
+  // receipt.cancel.
+  cancel: 'correctShifts',
 }
 
 // The capability needed to record a movement of `type`, so screens offer only
@@ -339,9 +422,14 @@ export const requiredCapability = (operation: Operation): Capability => {
       return 'manageRegisters'
     case 'shift.open':
     case 'shift.close':
+    case 'cashEntry.create':
       return 'workShifts'
     case 'receipt.create':
     case 'refund.create':
       return 'recordMovement'
+    case 'shift.correct':
+    case 'receipt.correctPayments':
+    case 'receipt.cancel':
+      return 'correctShifts'
   }
 }

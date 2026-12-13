@@ -1,4 +1,4 @@
-import type { CashRegister, Category, Product, ProductBarcode, Receipt, Refund, Shift, ShopSettings, StockMovement } from './entities'
+import type { CashEntry, CashRegister, Category, Product, ProductBarcode, Receipt, Refund, Shift, ShopSettings, StockMovement } from './entities'
 import type { Operation } from './operations'
 import type { Id } from './primitives'
 
@@ -34,7 +34,7 @@ export interface ReplayContext {
   userId: Id
 }
 
-type Row = Category | Product | ProductBarcode | CashRegister | Shift | Receipt | Refund
+type Row = Category | Product | ProductBarcode | CashRegister | Shift | Receipt | Refund | CashEntry
 
 // The synced columns of a row that exists only on this device so far.
 // Version 1 is what the server gives a new row.
@@ -137,6 +137,10 @@ export const replayCatalog = (
       case 'shift.close':
       case 'receipt.create':
       case 'refund.create':
+      case 'shift.correct':
+      case 'receipt.correctPayments':
+      case 'receipt.cancel':
+      case 'cashEntry.create':
         break
     }
   }
@@ -149,6 +153,7 @@ export interface ShiftRows {
   shifts: readonly Shift[]
   receipts: readonly Receipt[]
   refunds: readonly Refund[]
+  cashEntries: readonly CashEntry[]
 }
 
 export interface OverlaidShifts {
@@ -156,16 +161,19 @@ export interface OverlaidShifts {
   shifts: Overlaid<Shift>[]
   receipts: Overlaid<Receipt>[]
   refunds: Overlaid<Refund>[]
+  cashEntries: Overlaid<CashEntry>[]
 }
 
-// Registers, shifts and receipts with the user's unconfirmed operations on
-// top. Opening a shift that exists already (another device opened it) joins
-// it, as on the server; closing a closed shift changes nothing.
+// Registers, shifts, receipts, refunds and cash entries with the user's
+// unconfirmed operations on top. Opening a shift that exists already (another
+// device opened it) joins it, as on the server; closing a closed shift, or
+// cancelling a cancelled receipt, changes nothing.
 export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], context: ReplayContext): OverlaidShifts => {
   const registers = new Table(rows.registers)
   const shifts = new Table(rows.shifts)
   const receipts = new Table(rows.receipts)
   const refunds = new Table(rows.refunds)
+  const cashEntries = new Table(rows.cashEntries)
 
   for (const operation of operations) {
     const at = operation.clientTimestamp
@@ -202,12 +210,45 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
       }
       case 'receipt.create': {
         const { id, shiftId, payments, discountMinor, currency, occurredAt } = operation.payload
-        receipts.create({ ...newRow(id, operation, context), shiftId, payments, discountMinor, currency, occurredAt, createdBy: context.userId })
+        receipts.create({
+          ...newRow(id, operation, context),
+          shiftId,
+          payments,
+          discountMinor,
+          currency,
+          occurredAt,
+          createdBy: context.userId,
+          cancelledAt: null,
+          cancelledBy: null,
+        })
         break
       }
       case 'refund.create': {
         const { id, shiftId, payments, currency, occurredAt } = operation.payload
         refunds.create({ ...newRow(id, operation, context), shiftId, payments, currency, occurredAt, createdBy: context.userId })
+        break
+      }
+      case 'shift.correct': {
+        const { id, openingCashMinor, closingCashMinor } = operation.payload
+        // The counted cash is corrected only once someone counted it.
+        const closedAt = shifts.get(id)?.closedAt
+        const counted = closedAt === undefined || closedAt === null ? undefined : closingCashMinor
+        shifts.change(id, { openingCashMinor, closingCashMinor: counted, updatedAt: at })
+        break
+      }
+      case 'receipt.correctPayments': {
+        const { id, payments } = operation.payload
+        if (receipts.get(id)?.cancelledAt === null) receipts.change(id, { payments, updatedAt: at })
+        break
+      }
+      case 'receipt.cancel': {
+        const { id, cancelledAt } = operation.payload
+        if (receipts.get(id)?.cancelledAt === null) receipts.change(id, { cancelledAt, cancelledBy: context.userId, updatedAt: at })
+        break
+      }
+      case 'cashEntry.create': {
+        const { id, ...fields } = operation.payload
+        cashEntries.create({ ...newRow(id, operation, context), ...fields, createdBy: context.userId })
         break
       }
       case 'category.create':
@@ -226,7 +267,13 @@ export const replayShifts = (rows: ShiftRows, operations: readonly Operation[], 
     }
   }
 
-  return { registers: registers.toArray(), shifts: shifts.toArray(), receipts: receipts.toArray(), refunds: refunds.toArray() }
+  return {
+    registers: registers.toArray(),
+    shifts: shifts.toArray(),
+    receipts: receipts.toArray(),
+    refunds: refunds.toArray(),
+    cashEntries: cashEntries.toArray(),
+  }
 }
 
 // The shop's settings with the user's unconfirmed edits on top. The server
@@ -268,22 +315,26 @@ export const pendingMovements = (
         pending: true,
       })
     }
-    // A receipt's lines are sales, a refund's lines returns.
-    if (operation.type === 'receipt.create' || operation.type === 'refund.create') {
+    // A receipt's lines are sales, a refund's lines returns, a cancelled
+    // receipt's lines cancels, at the receipt's time.
+    if (operation.type === 'receipt.create' || operation.type === 'refund.create' || operation.type === 'receipt.cancel') {
       const { id: sourceId, currency, occurredAt, lines } = operation.payload
-      const isReceipt = operation.type === 'receipt.create'
-      for (const { id, ...line } of lines) {
-        if (knownIds.has(id)) continue
+      const type = operation.type === 'receipt.create' ? 'sale' : operation.type === 'refund.create' ? 'return' : 'cancel'
+      for (const line of lines) {
+        if (knownIds.has(line.id)) continue
         movements.push({
-          ...newRow(id, operation, context),
-          ...line,
-          type: isReceipt ? 'sale' : 'return',
+          ...newRow(line.id, operation, context),
+          productId: line.productId,
+          quantityDelta: line.quantityDelta,
+          unitPriceMinor: line.unitPriceMinor,
+          unitCostMinor: line.unitCostMinor,
+          type,
           currency,
           note: null,
           occurredAt,
           createdBy: context.userId,
           deviceId: operation.deviceId,
-          sourceType: isReceipt ? 'receipt' : 'refund',
+          sourceType: type === 'return' ? 'refund' : 'receipt',
           sourceId,
           pending: true,
         })
@@ -301,6 +352,7 @@ export const operationMovementIds = (operation: Operation): Id[] => {
       return [operation.payload.id]
     case 'receipt.create':
     case 'refund.create':
+    case 'receipt.cancel':
       return operation.payload.lines.map((line) => line.id)
     case 'category.create':
     case 'category.update':
@@ -318,6 +370,9 @@ export const operationMovementIds = (operation: Operation): Id[] => {
     case 'register.delete':
     case 'shift.open':
     case 'shift.close':
+    case 'shift.correct':
+    case 'receipt.correctPayments':
+    case 'cashEntry.create':
       return []
   }
 }

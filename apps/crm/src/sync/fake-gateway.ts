@@ -263,7 +263,7 @@ export class FakeGateway implements RemoteGateway {
       case 'receipt.create': {
         const { lines, ...receipt } = operation.payload
         if (!this.get('shifts', receipt.shiftId) || lines.some((line) => !this.get('products', line.productId))) return false
-        this.save('receipts', { ...created(receipt.id), ...receipt, createdBy: FAKE_USER })
+        this.save('receipts', { ...created(receipt.id), ...receipt, createdBy: FAKE_USER, cancelledAt: null, cancelledBy: null })
         for (const { id, ...line } of lines) {
           this.save('stockMovements', {
             ...created(id),
@@ -300,6 +300,12 @@ export class FakeGateway implements RemoteGateway {
         }
         return true
       }
+      // TODO(corrections step 3): apply them like the server.
+      case 'shift.correct':
+      case 'receipt.correctPayments':
+      case 'receipt.cancel':
+      case 'cashEntry.create':
+        return false
     }
   }
 

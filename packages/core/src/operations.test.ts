@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Operation } from './operations'
 import { movementCapability, OperationSchema, requiredCapability } from './operations'
-import { shiftId } from './shifts'
+import { cancelMovementId, shiftId } from './shifts'
 
 const envelope = {
   id: '01890a5d-ac96-774b-bcce-b302099a8060',
@@ -206,6 +206,52 @@ describe('OperationSchema', () => {
     expect(OperationSchema.safeParse(refund({ lines: [] })).success).toBe(false)
     expect(OperationSchema.safeParse(refund({ payments: { cashMinor: -1, cardMinor: 0, transferMinor: 0 } })).success).toBe(false)
     expect(OperationSchema.safeParse(refund({ lines: [{ id: receiptId, productId, quantityDelta: 1, unitPriceMinor: null, unitCostMinor: null }] })).success).toBe(false)
+  })
+
+  it('corrects a shift\'s cash, only for admins, and needs something to change', () => {
+    const correct = (fields: object) => ({ ...envelope, type: 'shift.correct', payload: { id: shiftId(registerId, '2026-12-12'), ...fields } })
+    expect(requiredCapability(parse(correct({ openingCashMinor: 40_000 })))).toBe('correctShifts')
+    expect(OperationSchema.safeParse(correct({ closingCashMinor: 0 })).success).toBe(true)
+    expect(OperationSchema.safeParse(correct({})).success).toBe(false)
+    expect(OperationSchema.safeParse(correct({ openingCashMinor: -1 })).success).toBe(false)
+  })
+
+  it('corrects how a receipt was paid, only for admins', () => {
+    const correct = { ...envelope, type: 'receipt.correctPayments', payload: { id: receiptId, payments: { cashMinor: 0, cardMinor: 29_000, transferMinor: 0 } } }
+    expect(requiredCapability(parse(correct))).toBe('correctShifts')
+  })
+
+  it('cancels a receipt with lines whose ids come from its sales, only for admins', () => {
+    const cancel = (line: object = {}) => ({
+      ...envelope,
+      type: 'receipt.cancel',
+      payload: {
+        id: receiptId,
+        cancelledAt: '2026-12-12T15:00:00Z',
+        occurredAt: '2026-12-12T10:00:00Z',
+        currency: 'UAH',
+        lines: [{ id: cancelMovementId(lineId), saleMovementId: lineId, productId, quantityDelta: 1, unitPriceMinor: 29_000, unitCostMinor: 18_000, ...line }],
+      },
+    })
+    expect(requiredCapability(parse(cancel()))).toBe('correctShifts')
+    expect(OperationSchema.safeParse(cancel({ id: productId })).success).toBe(false)
+    expect(OperationSchema.safeParse(cancel({ quantityDelta: -1 })).success).toBe(false)
+  })
+
+  it('refuses a cancel movement recorded by hand', () => {
+    expect(OperationSchema.safeParse(stockMove('cancel', 1)).success).toBe(false)
+  })
+
+  it('records cash put in or taken out, by every role, with a positive amount and a note', () => {
+    const entry = (fields: object = {}) => ({
+      ...envelope,
+      type: 'cashEntry.create',
+      payload: { id: receiptId, shiftId: shiftId(registerId, '2026-12-12'), kind: 'out', amountMinor: 5_000, note: 'Постачальнику', currency: 'UAH', occurredAt: '2026-12-12T12:00:00Z', ...fields },
+    })
+    expect(requiredCapability(parse(entry()))).toBe('workShifts')
+    expect(OperationSchema.safeParse(entry({ amountMinor: 0 })).success).toBe(false)
+    expect(OperationSchema.safeParse(entry({ note: '  ' })).success).toBe(false)
+    expect(OperationSchema.safeParse(entry({ kind: 'move' })).success).toBe(false)
   })
 
   it('needs a distinct id for the receipt and each line', () => {

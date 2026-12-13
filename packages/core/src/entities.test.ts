@@ -108,6 +108,18 @@ describe('AuditLogEntrySchema', () => {
     expect(AuditLogEntrySchema.safeParse({ ...edit, action: 'delete' }).success).toBe(false)
   })
 
+  it('reads shift and receipt corrections', () => {
+    const shift = { ...entry, entity: 'shift', action: 'correct', changes: { closingCashMinor: { old: 79_000, new: 80_000 } } }
+    expect(AuditLogEntrySchema.parse(shift)).toStrictEqual(shift)
+    const payments = { cashMinor: 29_000, cardMinor: 0, transferMinor: 0 }
+    const correct = { ...entry, entity: 'receipt', action: 'correctPayments', changes: { payments: { old: payments, new: { ...payments, cashMinor: 0, cardMinor: 29_000 } } } }
+    expect(AuditLogEntrySchema.parse(correct)).toStrictEqual(correct)
+    const cancel = { ...entry, entity: 'receipt', action: 'cancel', changes: {} }
+    expect(AuditLogEntrySchema.parse(cancel)).toStrictEqual(cancel)
+    expect(AuditLogEntrySchema.safeParse({ ...shift, action: 'update' }).success).toBe(false)
+    expect(AuditLogEntrySchema.safeParse({ ...shift, changes: { openingCashMinor: { old: 1, new: -1 } } }).success).toBe(false)
+  })
+
   it('refuses an action it does not know or a mismatched entity', () => {
     expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'product', action: 'merge', changes: {} }).success).toBe(false)
     expect(AuditLogEntrySchema.safeParse({ ...entry, entity: 'stock_movement', action: 'update', changes: {} }).success).toBe(false)

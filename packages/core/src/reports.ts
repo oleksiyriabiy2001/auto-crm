@@ -35,6 +35,9 @@ export interface ReportRange {
 export type ReportBucket = 'week' | 'month'
 
 const OUTGOING: ReadonlySet<MovementType> = new Set(['sale', 'consume'])
+// Outgoing stock as totals count it: a cancelled receipt's lines come back as
+// `cancel` movements, which undo its sales.
+const NET_OUTGOING: ReadonlySet<MovementType> = new Set(['sale', 'consume', 'cancel'])
 
 // Creating an Intl formatter is slow and reports format every movement, so
 // one is kept per time zone.
@@ -116,7 +119,8 @@ const nextBucket = (start: string, bucket: ReportBucket): string => {
 }
 
 // Received against sold or consumed, per week (from Monday) or month, empty
-// periods included. Opening counts, adjustments and write-offs are neither.
+// periods included. Opening counts, adjustments and write-offs are neither; a
+// cancelled sale is not sold.
 export const movementsByPeriod = (
   movements: readonly ReportMovement[],
   range: ReportRange,
@@ -132,13 +136,14 @@ export const movementsByPeriod = (
     if (!inRange(day, range)) continue
     const total = totals.get(bucketStart(day, bucket))
     if (movement.type === 'receive') total?.received.push(movement.quantityDelta)
-    else if (OUTGOING.has(movement.type)) total?.outgoing.push(-movement.quantityDelta)
+    else if (NET_OUTGOING.has(movement.type)) total?.outgoing.push(-movement.quantityDelta)
   }
   const sum = (quantities: number[]) => sumStock(quantities.map((quantityDelta) => ({ quantityDelta })))
   return [...totals].map(([start, total]) => ({ start, received: sum(total.received), outgoing: sum(total.outgoing) }))
 }
 
-// The products with the most sold or consumed in the range.
+// The products with the most sold or consumed in the range, cancelled sales
+// left out.
 export const topMovers = <P extends ReportProduct>(
   products: readonly P[],
   movements: readonly ReportMovement[],
@@ -148,7 +153,7 @@ export const topMovers = <P extends ReportProduct>(
 ): { product: P, outgoing: number }[] => {
   const outgoing = new Map<Id, number>()
   for (const movement of movements) {
-    if (!OUTGOING.has(movement.type) || !inRange(dayInZone(movement.occurredAt, timeZone), range)) continue
+    if (!NET_OUTGOING.has(movement.type) || !inRange(dayInZone(movement.occurredAt, timeZone), range)) continue
     outgoing.set(movement.productId, sumStock([{ quantityDelta: outgoing.get(movement.productId) ?? 0 }, { quantityDelta: -movement.quantityDelta }]))
   }
   return products
@@ -281,7 +286,9 @@ export interface DayDiscount {
 // repairs are listed apart, at cost. Movements of products not given (another
 // category) are skipped. Receipts' discounts that day come off the revenue
 // and margin totals; the lines stay at the prices sold at, since a discount
-// is off a whole receipt, not a product.
+// is off a whole receipt, not a product. A cancelled receipt's lines come
+// back as `cancel` movements at the receipt's time, which take its sales off
+// their lines again; a line left with nothing sold is dropped.
 //
 // Returns are listed apart, and the money given back comes off revenue and
 // margin, while the goods' cost goes back on the margin (they are in stock
@@ -317,10 +324,12 @@ export const dailySales = <P extends { id: Id, name: string }>(
       returned.set(product.id, group)
       continue
     }
-    if (movement.type !== 'sale' && movement.type !== 'consume') continue
+    if (movement.type !== 'sale' && movement.type !== 'cancel' && movement.type !== 'consume') continue
+    // Negative for a cancel: it undoes a sale at the same price.
     const quantity = -movement.quantityDelta
-    const groups: Map<string, Group<P>> = movement.type === 'sale' ? sales : consumed
-    const key = movement.type === 'sale' ? `${product.id}|${String(movement.unitPriceMinor)}` : product.id
+    const isSale = movement.type !== 'consume'
+    const groups: Map<string, Group<P>> = isSale ? sales : consumed
+    const key = isSale ? `${product.id}|${String(movement.unitPriceMinor)}` : product.id
     const group = groups.get(key) ?? { product, unitPriceMinor: movement.unitPriceMinor, quantities: [], revenueMinor: 0, costMinor: 0 }
     group.quantities.push({ quantityDelta: quantity })
     group.revenueMinor += Math.round(quantity * (movement.unitPriceMinor ?? 0))
@@ -330,7 +339,7 @@ export const dailySales = <P extends { id: Id, name: string }>(
   const byName = (a: Group<P>, b: Group<P>) =>
     a.product.name.localeCompare(b.product.name, 'uk') || (a.unitPriceMinor ?? -1) - (b.unitPriceMinor ?? -1)
 
-  const saleLines: DailySalesLine<P>[] = [...sales.values()].sort(byName).map((group) => {
+  const saleLines: DailySalesLine<P>[] = [...sales.values()].filter((group) => sumStock(group.quantities) !== 0).sort(byName).map((group) => {
     const revenueMinor = group.unitPriceMinor === null ? null : group.revenueMinor
     return {
       product: group.product,

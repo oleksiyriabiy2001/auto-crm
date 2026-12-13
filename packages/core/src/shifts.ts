@@ -1,6 +1,6 @@
 import { v5 } from 'uuid'
 
-import type { PaymentMethod, Payments, Receipt, Refund, Shift, StockMovement } from './entities'
+import type { AuditLogEntry, CashEntry, PaymentMethod, Payments, Receipt, Refund, Shift, StockMovement } from './entities'
 import type { Day, Id, UtcTimestamp } from './primitives'
 import { dayInZone } from './reports'
 
@@ -14,6 +14,15 @@ const SHIFT_NAMESPACE = '649c8ab6-3376-40fb-a171-afcb6050b96a'
 // so two devices that open the shift offline open the same row, and the
 // server re-derives it to refuse any other. A UUIDv5 (RFC 9562).
 export const shiftId = (registerId: Id, day: Day): Id => v5(`${registerId}/${day}`, SHIFT_NAMESPACE)
+
+// Fixed for good, like SHIFT_NAMESPACE.
+const CANCEL_NAMESPACE = 'dde2c8f2-397d-4a1c-b695-723bc00e3cb8'
+
+// The id of the `cancel` movement that brings back one sale line of a
+// cancelled receipt. Every device derives the same one, so two admins who
+// cancel a receipt offline write the same movements, and the server
+// re-derives it to refuse any other. A UUIDv5 of the sale movement's id.
+export const cancelMovementId = (saleMovementId: Id): Id => v5(saleMovementId, CANCEL_NAMESPACE)
 
 // open: a sale can go into it. closedAtMidnight: nobody closed it, and the day
 // is over, so it counts as closed with no cash counted.
@@ -43,7 +52,7 @@ export const isLateSale = (
 
 // What a shift report needs of a receipt's line: a `sale` movement whose
 // source is the receipt.
-export type ReceiptLine = Pick<StockMovement, 'productId' | 'quantityDelta' | 'unitPriceMinor' | 'sourceType' | 'sourceId'>
+export type ReceiptLine = Pick<StockMovement, 'id' | 'type' | 'productId' | 'quantityDelta' | 'unitPriceMinor' | 'sourceType' | 'sourceId'>
 
 // Rounded per line, like the daily report, so the two agree.
 const lineRevenue = (line: Pick<ReceiptLine, 'quantityDelta' | 'unitPriceMinor'>): number =>
@@ -74,7 +83,8 @@ export const paymentMethodsUsed = (payments: Payments): PaymentMethod[] => {
 
 // Money figures are after receipts' discounts and refunds, except products',
 // which are what was sold at the prices sold at: a discount is off a whole
-// receipt, and a refund is money given back, not a product unsold.
+// receipt, and a refund is money given back, not a product unsold. A
+// cancelled receipt counts nowhere.
 export interface ShiftReport {
   state: ShiftState
   receiptCount: number
@@ -88,9 +98,13 @@ export interface ShiftReport {
   bySeller: { sellerId: Id, receiptCount: number, revenueMinor: number, discountMinor: number, refundMinor: number }[]
   // Most sold first.
   products: { productId: Id, quantity: number, revenueMinor: number }[]
+  // Cash put into the drawer and taken out of it.
+  cashInMinor: number
+  cashOutMinor: number
   // The opening cash plus the cash parts of sales, less the cash refunds,
-  // made before the close. A late sale's or refund's money moved after the
-  // count, so it is left out here.
+  // made before the close, plus cash put in and less cash taken out. A late
+  // sale's or refund's money moved after the count, so it is left out here;
+  // cash entries are about the drawer, so they always count.
   expectedCashMinor: number
   countedCashMinor: number | null
   // Counted minus expected: negative is a shortage. Null until counted.
@@ -99,9 +113,9 @@ export interface ShiftReport {
   lateRefundIds: Id[]
 }
 
-// One shift's report, from the shift's receipts and their lines, and its
-// refunds. Receipts, refunds and lines of other shifts may be passed in; they
-// are left out.
+// One shift's report, from the shift's receipts and their lines, its refunds
+// and its cash entries. Those of other shifts may be passed in; they are
+// left out.
 export const shiftReport = (
   shift: Shift,
   receipts: readonly Receipt[],
@@ -109,12 +123,13 @@ export const shiftReport = (
   today: Day,
   timeZone: string,
   refunds: readonly Refund[] = [],
+  cashEntries: readonly CashEntry[] = [],
 ): ShiftReport => {
-  const own = receipts.filter((receipt) => receipt.shiftId === shift.id)
+  const own = receipts.filter((receipt) => receipt.shiftId === shift.id && receipt.cancelledAt === null)
   const ownIds = new Set(own.map((receipt) => receipt.id))
   const linesOf = new Map<Id, ReceiptLine[]>()
   for (const line of lines) {
-    if (line.sourceType !== 'receipt' || line.sourceId === null || !ownIds.has(line.sourceId)) continue
+    if (line.type !== 'sale' || line.sourceType !== 'receipt' || line.sourceId === null || !ownIds.has(line.sourceId)) continue
     linesOf.set(line.sourceId, [...linesOf.get(line.sourceId) ?? [], line])
   }
 
@@ -178,7 +193,15 @@ export const shiftReport = (
     sellers.set(refund.createdBy, { ...seller, revenueMinor: seller.revenueMinor - amount, refundMinor: seller.refundMinor + amount })
   }
 
-  const expectedCashMinor = shift.openingCashMinor + cashBeforeCloseMinor
+  let cashInMinor = 0
+  let cashOutMinor = 0
+  for (const entry of cashEntries) {
+    if (entry.shiftId !== shift.id) continue
+    if (entry.kind === 'in') cashInMinor += entry.amountMinor
+    else cashOutMinor += entry.amountMinor
+  }
+
+  const expectedCashMinor = shift.openingCashMinor + cashBeforeCloseMinor + cashInMinor - cashOutMinor
   return {
     state: shiftState(shift, today),
     receiptCount: own.length,
@@ -189,6 +212,8 @@ export const shiftReport = (
     byPaymentMethod,
     bySeller: [...sellers.values()].sort((a, b) => b.revenueMinor - a.revenueMinor),
     products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenueMinor - a.revenueMinor),
+    cashInMinor,
+    cashOutMinor,
     expectedCashMinor,
     countedCashMinor: shift.closingCashMinor,
     differenceMinor: shift.closingCashMinor === null ? null : shift.closingCashMinor - expectedCashMinor,
@@ -199,13 +224,15 @@ export const shiftReport = (
 
 // One receipt as the register's history lists it: its lines at the prices
 // sold at, what they come to, the discount, what was due, and whether it was
-// sold after the shift closed.
+// sold after the shift closed or cancelled. `lines` keeps each sale's
+// movement id, which cancelling it needs.
 export interface ShiftReceipt<R extends Receipt> {
   receipt: R
-  lines: { productId: Id, quantity: number, unitPriceMinor: number | null }[]
+  lines: { movementId: Id, productId: Id, quantity: number, unitPriceMinor: number | null }[]
   subtotalMinor: number
   totalMinor: number
   late: boolean
+  cancelled: boolean
 }
 
 // A shift's receipts, oldest first, for the register's history of the day.
@@ -218,7 +245,7 @@ export const shiftReceipts = <R extends Receipt>(
 ): ShiftReceipt<R>[] => {
   const linesOf = new Map<Id, ReceiptLine[]>()
   for (const line of lines) {
-    if (line.sourceType !== 'receipt' || line.sourceId === null) continue
+    if (line.type !== 'sale' || line.sourceType !== 'receipt' || line.sourceId === null) continue
     linesOf.set(line.sourceId, [...linesOf.get(line.sourceId) ?? [], line])
   }
   return receipts
@@ -228,10 +255,11 @@ export const shiftReceipts = <R extends Receipt>(
       const own = linesOf.get(receipt.id) ?? []
       return {
         receipt,
-        lines: own.map((line) => ({ productId: line.productId, quantity: -line.quantityDelta, unitPriceMinor: line.unitPriceMinor })),
+        lines: own.map((line) => ({ movementId: line.id, productId: line.productId, quantity: -line.quantityDelta, unitPriceMinor: line.unitPriceMinor })),
         subtotalMinor: receiptSubtotal(own),
         totalMinor: receiptDue(own, receipt.discountMinor),
         late: isLateSale(receipt.occurredAt, shift, timeZone),
+        cancelled: receipt.cancelledAt !== null,
       }
     })
 }
@@ -267,4 +295,47 @@ export const shiftRefunds = <R extends Refund>(
       totalMinor: paymentsTotal(refund.payments),
       late: isLateSale(refund.occurredAt, shift, timeZone),
     }))
+}
+
+// A shift's cash entries, oldest first, for the register's history of the day.
+// Entries of other shifts may be passed in; they are left out.
+export const shiftCashEntries = <E extends CashEntry>(shift: Shift, entries: readonly E[]): E[] =>
+  entries
+    .filter((entry) => entry.shiftId === shift.id)
+    .sort((a, b) => micros(a.occurredAt) - micros(b.occurredAt))
+
+// A corrected figure: what it was before the first correction, and who made
+// the latest one, when.
+export interface Correction<T> {
+  was: T
+  by: string | null
+  at: UtcTimestamp
+}
+
+export interface ShiftCorrections {
+  // By shift id.
+  openingCash: Map<Id, Correction<number>>
+  countedCash: Map<Id, Correction<number>>
+  // By receipt id.
+  payments: Map<Id, Correction<Payments>>
+  cancelled: Map<Id, { by: string | null, at: UtcTimestamp }>
+}
+
+// The corrections the audit log holds for shifts and receipts, so a report can
+// mark what an admin changed. Other entries may be passed in; they are left
+// out.
+export const shiftCorrections = (entries: readonly AuditLogEntry[]): ShiftCorrections => {
+  const corrections: ShiftCorrections = { openingCash: new Map(), countedCash: new Map(), payments: new Map(), cancelled: new Map() }
+  const note = <T>(map: Map<Id, Correction<T>>, id: Id, was: T, entry: AuditLogEntry) =>
+    map.set(id, { was: map.get(id)?.was ?? was, by: entry.actorName, at: entry.at })
+  for (const entry of [...entries].sort((a, b) => micros(a.at) - micros(b.at))) {
+    if (entry.entity === 'shift') {
+      if (entry.changes.openingCashMinor) note(corrections.openingCash, entry.entityId, entry.changes.openingCashMinor.old, entry)
+      if (entry.changes.closingCashMinor) note(corrections.countedCash, entry.entityId, entry.changes.closingCashMinor.old, entry)
+    } else if (entry.entity === 'receipt') {
+      if (entry.action === 'cancel') corrections.cancelled.set(entry.entityId, { by: entry.actorName, at: entry.at })
+      else note(corrections.payments, entry.entityId, entry.changes.payments.old, entry)
+    }
+  }
+  return corrections
 }

@@ -45,6 +45,14 @@ export const operationLabel = (type: OperationType): string => {
       return t('attention.operations.receiptCreate')
     case 'refund.create':
       return t('attention.operations.refundCreate')
+    case 'shift.correct':
+      return t('attention.operations.shiftCorrect')
+    case 'receipt.correctPayments':
+      return t('attention.operations.receiptCorrectPayments')
+    case 'receipt.cancel':
+      return t('attention.operations.receiptCancel')
+    case 'cashEntry.create':
+      return t('attention.operations.cashEntryCreate')
   }
 }
 

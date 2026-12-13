@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PaymentMethod, Payments, Receipt, Refund, Shift } from './entities'
+import type { AuditLogEntry, CashEntry, PaymentMethod, Payments, Receipt, Refund, Shift } from './entities'
 import type { ReceiptLine } from './shifts'
-import { isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftId, shiftReceipts, shiftRefunds, shiftReport, shiftState } from './shifts'
+import { cancelMovementId, isLateSale, paymentMethodsUsed, receiptDue, receiptSubtotal, shiftCashEntries, shiftCorrections, shiftId, shiftReceipts, shiftRefunds, shiftReport, shiftState } from './shifts'
 
 const KYIV = 'Europe/Kyiv'
 const id = (n: number) => `0190a5d0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -50,9 +50,14 @@ const receipt = (n: number, payments: Payments, createdBy: string, occurredAt = 
   currency: 'UAH',
   occurredAt,
   createdBy,
+  cancelledAt: null,
+  cancelledBy: null,
 })
 
+let lineNumber = 1000
 const line = (receiptId: string, productId: string, quantity: number, unitPriceMinor: number | null): ReceiptLine => ({
+  id: id(lineNumber++),
+  type: 'sale',
   productId,
   quantityDelta: -quantity,
   unitPriceMinor,
@@ -145,6 +150,8 @@ describe('shiftReport', () => {
         { productId: OIL, quantity: 2, revenueMinor: 72_000 },
       ],
       // 500,00 opening + 540,00 + 180,00 in cash before the close.
+      cashInMinor: 0,
+      cashOutMinor: 0,
       expectedCashMinor: 122_000,
       countedCashMinor: 79_000,
       differenceMinor: -43_000,
@@ -276,10 +283,10 @@ describe('shiftRefunds', () => {
       refund(51, paid('cash', 25_000), ANDRIY, '2026-12-12T12:00:00.000Z', closed),
     ]
     const lines = [
-      { productId: id(201), quantityDelta: 1, unitPriceMinor: 29_000, sourceType: 'refund', sourceId: id(51) },
-      { productId: id(202), quantityDelta: 2, unitPriceMinor: null, sourceType: 'refund', sourceId: id(52) },
+      { id: id(61), type: 'return' as const, productId: id(201), quantityDelta: 1, unitPriceMinor: 29_000, sourceType: 'refund', sourceId: id(51) },
+      { id: id(62), type: 'return' as const, productId: id(202), quantityDelta: 2, unitPriceMinor: null, sourceType: 'refund', sourceId: id(52) },
       // A sale's line: not a refund's.
-      { productId: id(201), quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt', sourceId: id(51) },
+      { id: id(63), type: 'sale' as const, productId: id(201), quantityDelta: -1, unitPriceMinor: 29_000, sourceType: 'receipt', sourceId: id(51) },
     ]
     expect(shiftRefunds(closed, refunds, lines, KYIV)).toStrictEqual([
       { refund: refunds[1], lines: [{ productId: id(201), quantity: 1, unitPriceMinor: 29_000 }], totalMinor: 25_000, late: false },
@@ -310,17 +317,22 @@ describe('shiftReceipts', () => {
     expect(shiftReceipts(closed, receipts, lines, KYIV)).toStrictEqual([
       {
         receipt: receipts[1],
-        lines: [{ productId: OIL, quantity: 1.5, unitPriceMinor: 36_000 }, { productId: FILTER, quantity: 1, unitPriceMinor: null }],
+        lines: [
+          { movementId: lines[0]?.id, productId: OIL, quantity: 1.5, unitPriceMinor: 36_000 },
+          { movementId: lines[1]?.id, productId: FILTER, quantity: 1, unitPriceMinor: null },
+        ],
         subtotalMinor: 54_000,
         totalMinor: 50_000,
         late: false,
+        cancelled: false,
       },
       {
         receipt: receipts[0],
-        lines: [{ productId: FILTER, quantity: 2, unitPriceMinor: 29_000 }],
+        lines: [{ movementId: lines[2]?.id, productId: FILTER, quantity: 2, unitPriceMinor: 29_000 }],
         subtotalMinor: 58_000,
         totalMinor: 58_000,
         late: true,
+        cancelled: false,
       },
     ])
   })
@@ -339,5 +351,136 @@ describe('receiptDue and paymentMethodsUsed', () => {
     expect(paymentMethodsUsed({ cashMinor: 0, cardMinor: 29_000, transferMinor: 0 })).toStrictEqual(['card'])
     expect(paymentMethodsUsed({ cashMinor: 1, cardMinor: 2, transferMinor: 3 })).toStrictEqual(['cash', 'card', 'transfer'])
     expect(paymentMethodsUsed({ cashMinor: 0, cardMinor: 0, transferMinor: 0 })).toStrictEqual([])
+  })
+})
+
+describe('cancelMovementId', () => {
+  it('is the same for a sale on every device, and differs by sale', () => {
+    expect(cancelMovementId(id(1))).toBe(cancelMovementId(id(1)))
+    expect(cancelMovementId(id(1))).not.toBe(cancelMovementId(id(2)))
+    expect(cancelMovementId(id(1))).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+})
+
+const cashEntry = (n: number, kind: CashEntry['kind'], amountMinor: number, occurredAt: string, shiftOf = shift()): CashEntry => ({
+  id: id(n),
+  tenantId: id(900),
+  createdAt: occurredAt,
+  updatedAt: occurredAt,
+  deletedAt: null,
+  version: 1,
+  shiftId: shiftOf.id,
+  kind,
+  amountMinor,
+  note: 'Постачальнику',
+  currency: 'UAH',
+  occurredAt,
+  createdBy: OLENA,
+})
+
+describe('shiftReport with corrections and cash entries', () => {
+  const OIL = id(201)
+
+  it('leaves a cancelled receipt out of every figure', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 79_000 })
+    const kept = receipt(11, paid('cash', 29_000), OLENA, '2026-12-12T09:00:00.000Z', closed)
+    const cancelled = { ...receipt(12, paid('cash', 36_000), ANDRIY, '2026-12-12T10:00:00.000Z', closed), cancelledAt: '2026-12-12T19:00:00.000Z', cancelledBy: OLENA }
+    const sold = line(id(12), OIL, 1, 36_000)
+    const lines = [
+      line(id(11), OIL, 1, 29_000),
+      sold,
+      // The cancel brought the goods back: not a sale.
+      { ...sold, id: cancelMovementId(sold.id), type: 'cancel' as const, quantityDelta: 1 },
+    ]
+
+    expect(shiftReport(closed, [kept, cancelled], lines, '2026-12-12', KYIV)).toMatchObject({
+      receiptCount: 1,
+      revenueMinor: 29_000,
+      byPaymentMethod: { cash: 29_000, card: 0, transfer: 0 },
+      bySeller: [{ sellerId: OLENA, receiptCount: 1, revenueMinor: 29_000 }],
+      products: [{ productId: OIL, quantity: 1, revenueMinor: 29_000 }],
+      // 500,00 opening + 290,00.
+      expectedCashMinor: 79_000,
+      differenceMinor: 0,
+    })
+  })
+
+  it('counts cash put in and taken out in the expected cash, also after the close', () => {
+    const closed = shift({ closedAt: '2026-12-12T18:00:00.000Z', closingCashMinor: 45_000 })
+    const entries = [
+      cashEntry(31, 'in', 10_000, '2026-12-12T08:00:00.000Z', closed),
+      cashEntry(32, 'out', 20_000, '2026-12-12T12:00:00.000Z', closed),
+      // Recorded after the close, about the drawer: counts too.
+      cashEntry(33, 'out', 5_000, '2026-12-12T18:30:00.000Z', closed),
+      // Another register's shift: left out.
+      cashEntry(34, 'out', 90_000, '2026-12-12T12:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+    ]
+
+    expect(shiftReport(closed, [], [], '2026-12-12', KYIV, [], entries)).toMatchObject({
+      revenueMinor: 0,
+      cashInMinor: 10_000,
+      cashOutMinor: 25_000,
+      // 500,00 + 100,00 − 250,00.
+      expectedCashMinor: 35_000,
+      differenceMinor: 10_000,
+    })
+  })
+})
+
+describe('shiftReceipts with a cancelled receipt', () => {
+  it('marks it cancelled and keeps its sale lines, not the cancels', () => {
+    const cancelled = { ...receipt(12, paid('cash', 36_000), ANDRIY), cancelledAt: '2026-12-12T19:00:00.000Z', cancelledBy: OLENA }
+    const sold = line(id(12), id(201), 1, 36_000)
+    const lines = [sold, { ...sold, id: cancelMovementId(sold.id), type: 'cancel' as const, quantityDelta: 1 }]
+
+    expect(shiftReceipts(shift(), [cancelled], lines, KYIV)).toStrictEqual([{
+      receipt: cancelled,
+      lines: [{ movementId: sold.id, productId: id(201), quantity: 1, unitPriceMinor: 36_000 }],
+      subtotalMinor: 36_000,
+      totalMinor: 36_000,
+      late: false,
+      cancelled: true,
+    }])
+  })
+})
+
+describe('shiftCashEntries', () => {
+  it('lists the shift\'s entries oldest first', () => {
+    const entries = [
+      cashEntry(32, 'out', 20_000, '2026-12-12T12:00:00.000Z'),
+      cashEntry(31, 'in', 10_000, '2026-12-12T08:00:00.000Z'),
+      cashEntry(34, 'out', 90_000, '2026-12-12T12:00:00.000Z', shift({ id: shiftId(OTHER_REGISTER, '2026-12-12') })),
+    ]
+    expect(shiftCashEntries(shift(), entries)).toStrictEqual([entries[1], entries[0]])
+  })
+})
+
+describe('shiftCorrections', () => {
+  const audit = (n: number, at: string, fields: object): AuditLogEntry => ({
+    id: id(n),
+    tenantId: id(900),
+    actorId: OLENA,
+    actorName: 'Олена',
+    at,
+    ...fields,
+  } as AuditLogEntry)
+
+  it('keeps what a figure was before the first correction, and who made the latest', () => {
+    const SHIFT = shift().id
+    const entries = [
+      audit(72, '2026-12-13T10:00:00.000Z', { entity: 'shift', entityId: SHIFT, action: 'correct', changes: { openingCashMinor: { old: 40_000, new: 45_000 } } }),
+      { ...audit(71, '2026-12-13T09:00:00.000Z', { entity: 'shift', entityId: SHIFT, action: 'correct', changes: { openingCashMinor: { old: 50_000, new: 40_000 }, closingCashMinor: { old: 79_000, new: 80_000 } } }), actorName: 'Андрій' },
+      audit(73, '2026-12-13T11:00:00.000Z', { entity: 'receipt', entityId: id(11), action: 'correctPayments', changes: { payments: { old: paid('cash', 29_000), new: paid('card', 29_000) } } }),
+      audit(74, '2026-12-13T12:00:00.000Z', { entity: 'receipt', entityId: id(12), action: 'cancel', changes: {} }),
+      // Not about shifts: left out.
+      audit(75, '2026-12-13T12:00:00.000Z', { entity: 'product', entityId: id(201), action: 'update', changes: { name: { old: 'A', new: 'B' } } }),
+    ]
+
+    const corrections = shiftCorrections(entries)
+    expect(corrections.openingCash.get(SHIFT)).toStrictEqual({ was: 50_000, by: 'Олена', at: '2026-12-13T10:00:00.000Z' })
+    expect(corrections.countedCash.get(SHIFT)).toStrictEqual({ was: 79_000, by: 'Андрій', at: '2026-12-13T09:00:00.000Z' })
+    expect(corrections.payments.get(id(11))).toStrictEqual({ was: paid('cash', 29_000), by: 'Олена', at: '2026-12-13T11:00:00.000Z' })
+    expect(corrections.cancelled.get(id(12))).toStrictEqual({ by: 'Олена', at: '2026-12-13T12:00:00.000Z' })
+    expect(corrections.payments.size + corrections.cancelled.size).toBe(2)
   })
 })

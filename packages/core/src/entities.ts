@@ -200,8 +200,9 @@ export const PaymentsSchema = z.object({
 export type Payments = z.infer<typeof PaymentsSchema>
 
 // A sale to one customer: its lines are `sale` movements whose source is the
-// receipt. Never edited or deleted. The seller is `createdBy`. The discount is
-// a fixed amount off the whole receipt, at most its priced subtotal
+// receipt. Never deleted; only an admin changes it afterwards, correcting how
+// it was paid or cancelling it. The seller is `createdBy`. The discount is a
+// fixed amount off the whole receipt, at most its priced subtotal
 // (receiptSubtotal); the lines keep the prices they sold at.
 export const ReceiptSchema = z.object({
   ...syncedRow,
@@ -211,6 +212,10 @@ export const ReceiptSchema = z.object({
   currency: CurrencySchema,
   occurredAt: UtcTimestampSchema,
   createdBy: IdSchema,
+  // Recorded by mistake: its goods came back as `cancel` movements, and it
+  // counts in no report. Null while it stands.
+  cancelledAt: UtcTimestampSchema.nullable(),
+  cancelledBy: IdSchema.nullable(),
 })
 export type Receipt = z.infer<typeof ReceiptSchema>
 
@@ -228,6 +233,24 @@ export const RefundSchema = z.object({
 })
 export type Refund = z.infer<typeof RefundSchema>
 
+export const CashEntryKindSchema = z.enum(['in', 'out'])
+export type CashEntryKind = z.infer<typeof CashEntryKindSchema>
+
+// Cash put into a shift's drawer or taken out of it (change brought in, a
+// supplier paid, cash taken to the bank), with why. Never edited or deleted:
+// a mistake is undone with an opposite entry. The person is `createdBy`.
+export const CashEntrySchema = z.object({
+  ...syncedRow,
+  shiftId: IdSchema,
+  kind: CashEntryKindSchema,
+  amountMinor: MoneyMinorSchema.positive(),
+  note: TextSchema,
+  currency: CurrencySchema,
+  occurredAt: UtcTimestampSchema,
+  createdBy: IdSchema,
+})
+export type CashEntry = z.infer<typeof CashEntrySchema>
+
 // Written by the server only (AUD-1), and pulled by admins.
 const auditFields = {
   id: IdSchema,
@@ -244,6 +267,8 @@ const auditFields = {
 // last-write-wins rule overwrote stays readable here.
 export const FieldChangeSchema = z.object({ old: z.unknown(), new: z.unknown() })
 export type FieldChange = z.infer<typeof FieldChangeSchema>
+
+const MoneyChangeSchema = z.object({ old: MoneyMinorSchema, new: MoneyMinorSchema })
 
 export const AuditLogEntrySchema = z.union([
   // Changed fields keyed by their camelCase name; a delete or restore changes
@@ -266,6 +291,29 @@ export const AuditLogEntrySchema = z.union([
     entity: z.literal('stock_movement'),
     action: z.literal('adjustment'),
     changes: z.object({ productId: IdSchema, quantityDelta: QuantitySchema, note: TextSchema }),
+  }),
+  // An admin corrected a shift's opening or counted cash. An ordinary close
+  // is not logged.
+  z.object({
+    ...auditFields,
+    entity: z.literal('shift'),
+    action: z.literal('correct'),
+    changes: z.object({
+      openingCashMinor: MoneyChangeSchema.optional(),
+      closingCashMinor: MoneyChangeSchema.optional(),
+    }),
+  }),
+  z.object({
+    ...auditFields,
+    entity: z.literal('receipt'),
+    action: z.literal('correctPayments'),
+    changes: z.object({ payments: z.object({ old: PaymentsSchema, new: PaymentsSchema }) }),
+  }),
+  z.object({
+    ...auditFields,
+    entity: z.literal('receipt'),
+    action: z.literal('cancel'),
+    changes: z.object({}),
   }),
 ])
 export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>

@@ -76,7 +76,8 @@ export class ShopAccess {
   async shiftRows(context: ShopContext, operations: readonly Operation[]): Promise<OverlaidShifts> {
     const { cashRegisters, shifts, receipts, refunds } = context.repositories
     const [registerRows, shiftRows, receiptRows, refundRows] = await Promise.all([cashRegisters.list(), shifts.list(), receipts.list(), refunds.list()])
-    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows, refunds: refundRows }, operations, context)
+    // TODO(corrections step 3): read the local cash entries.
+    return replayShifts({ registers: registerRows, shifts: shiftRows, receipts: receiptRows, refunds: refundRows, cashEntries: [] }, operations, context)
   }
 
   // The user's movements the local ledger does not hold yet.

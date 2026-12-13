@@ -125,6 +125,20 @@ describe('topMovers', () => {
     expect(topMovers(products, movements, { from: '2026-11-01', to: '2026-11-30' }, KYIV, 10))
       .toStrictEqual([{ product: products[1], outgoing: 5 }, { product: products[0], outgoing: 3 }])
   })
+
+  it('leaves cancelled sales out', () => {
+    const products = [product(1), product(2)]
+    const movements = [
+      move(1, 'sale', -2, '2026-11-03T08:00:00.000Z'),
+      move(1, 'cancel', 2, '2026-11-03T08:00:00.000Z'),
+      move(2, 'sale', -3, '2026-11-04T08:00:00.000Z'),
+      move(2, 'cancel', 1, '2026-11-04T08:00:00.000Z'),
+    ]
+    expect(topMovers(products, movements, { from: '2026-11-01', to: '2026-11-30' }, KYIV, 10))
+      .toStrictEqual([{ product: products[1], outgoing: 2 }])
+    expect(movementsByPeriod(movements, { from: '2026-11-01', to: '2026-11-08' }, 'week', KYIV))
+      .toStrictEqual([{ start: '2026-10-26', received: 0, outgoing: 0 }, { start: '2026-11-02', received: 0, outgoing: 2 }])
+  })
 })
 
 describe('slowStock', () => {
@@ -210,6 +224,22 @@ describe('dailySales', () => {
       { product: products[0], unitPriceMinor: 29_000, quantity: 3.5, revenueMinor: 101_500, costMinor: 73_500, marginMinor: 28_000 },
     ])
     expect(result.totals).toStrictEqual({ revenueMinor: 121_000, discountMinor: 0, refundMinor: 0, returnedCostMinor: 0, costMinor: 88_500, marginMinor: 32_500, unpricedLines: 0, uncostedLines: 0, consumedCostMinor: 0 })
+  })
+
+  it('takes a cancelled receipt\'s sales off their lines, dropping a line left with nothing sold', () => {
+    const cancelled = (productNumber: number, quantity: number, price: number | null, cost: number | null): DailyMovement =>
+      ({ ...sold(productNumber, quantity, price, cost), type: 'cancel', quantityDelta: quantity })
+    const result = dailySales(products, [
+      sold(1, 3, 29_000, 21_000),
+      cancelled(1, 1, 29_000, 21_000),
+      sold(2, 1, 19_500, 15_000),
+      cancelled(2, 1, 19_500, 15_000),
+    ], DAY, KYIV)
+    expect(result.sales).toStrictEqual([
+      { product: products[0], unitPriceMinor: 29_000, quantity: 2, revenueMinor: 58_000, costMinor: 42_000, marginMinor: 16_000 },
+    ])
+    expect(result.totals).toMatchObject({ revenueMinor: 58_000, costMinor: 42_000, marginMinor: 16_000, refundMinor: 0 })
+    expect(result.returned).toStrictEqual([])
   })
 
   it('takes the day\'s receipt discounts off revenue and margin, the lines staying at their prices', () => {

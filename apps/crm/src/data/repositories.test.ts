@@ -324,6 +324,8 @@ describe('register, shift and receipt repositories', () => {
       currency: 'UAH',
       occurredAt: '2026-12-12T10:00:00.000000Z',
       createdBy: USER,
+      cancelledAt: null,
+      cancelledBy: null,
     }
     const registers = new DexieCashRegisterRepository(db)
     const shifts = new DexieShiftRepository(db)
